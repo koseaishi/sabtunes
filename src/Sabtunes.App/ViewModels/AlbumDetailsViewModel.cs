@@ -83,22 +83,21 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        HasAlbum = true;
-        Title = album.Title;
-        Artist = album.Subtitle;
-
         var tracks = await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId));
         if (version != _loadVersion)
         {
             return;
         }
 
+        // All text changes together once loaded, so the header never mixes two albums or shifts as it fills in.
+        Title = album.Title;
         var showDisc = tracks.Select(track => track.DiscNumber).Distinct().Count() > 1;
         Tracks = tracks.Select((track, index) => new TrackRowViewModel(track, index, showDisc)).ToList();
-        Artist = tracks.Count > 0 && tracks[0].AlbumArtist.Length > 0 ? tracks[0].AlbumArtist : Artist;
+        Artist = tracks.Count > 0 && tracks[0].AlbumArtist.Length > 0 ? tracks[0].AlbumArtist : album.Artist;
         Summary = tracks.Count > 0 ? Summarize(tracks) : "";
         CoverTrackPath = tracks.Count > 0 ? tracks[0].Path : null;
         MarkPlayingRow();
+        HasAlbum = true;
     }
 
     [RelayCommand]

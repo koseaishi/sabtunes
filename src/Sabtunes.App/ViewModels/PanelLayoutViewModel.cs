@@ -25,14 +25,18 @@ public sealed class PanelLayoutViewModel
     /// <param name="delta">The change in pixels.</param>
     public void ResizeRightPanel(double delta) => Nudge(ThemeKeys.RightPanelWidth, delta);
 
-    /// <summary>Makes the queue taller (positive) or shorter.</summary>
-    /// <param name="delta">The change in pixels.</param>
-    /// <param name="panelHeight">The height shared by now playing and the queue.</param>
-    public void ResizeQueue(double delta, double panelHeight)
+    /// <summary>Gives the queue a new height.</summary>
+    /// <remarks>
+    /// Takes the height, not a change: now playing has a largest size, so the queue can be taller than its
+    /// stored share, and adding changes to that share would leave a dead zone in the drag.
+    /// </remarks>
+    /// <param name="queueHeight">The wanted height in pixels.</param>
+    /// <param name="sharedHeight">The height shared by now playing and the queue.</param>
+    public void ResizeQueue(double queueHeight, double sharedHeight)
     {
-        if (panelHeight > 0)
+        if (sharedHeight > 0)
         {
-            Nudge(ThemeKeys.QueueShare, delta / panelHeight * PercentScale);
+            _themeService.Set(ThemeKeys.QueueShare, ThemeCatalog.FormatNumber(queueHeight / sharedHeight * PercentScale));
         }
     }
 

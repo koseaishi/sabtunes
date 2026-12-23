@@ -20,10 +20,10 @@ public sealed class AlbumTileViewModel
         Title = album.Title.Length > 0 ? album.Title : UnknownAlbumTitle;
         Thumbnail = new ThumbnailReference(thumbnailPath);
 
-        var artist = album.AlbumArtist.Length > 0 ? album.AlbumArtist : UnknownArtistName;
+        Artist = album.AlbumArtist.Length > 0 ? album.AlbumArtist : UnknownArtistName;
         Subtitle = album.Year > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{artist} · {album.Year}")
-            : artist;
+            ? string.Create(CultureInfo.InvariantCulture, $"{Artist} · {album.Year}")
+            : Artist;
     }
 
     public AlbumSummary Album { get; }
@@ -32,6 +32,9 @@ public sealed class AlbumTileViewModel
 
     public string Title { get; }
 
+    public string Artist { get; }
+
+    /// <summary>The artist and, when known, the year.</summary>
     public string Subtitle { get; }
 
     public ThumbnailReference Thumbnail { get; }

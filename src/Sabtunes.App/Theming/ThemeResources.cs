@@ -21,6 +21,9 @@ internal static class ThemeResources
     private const double MinimumThinScrollBar = 3;
     private const double PercentScale = 100;
 
+    // Fits two lines but not three, for fonts with a line spacing between 1.07 and 1.6.
+    private const double TwoLinesPerFontSize = 3.2;
+
     // The scrollbar template keeps this much space between the thumb and the edge.
     private const double ScrollBarInset = 2;
 
@@ -60,6 +63,7 @@ internal static class ThemeResources
         ("TileSubtitleFontSize", theme => theme.GetNumber(ThemeKeys.TileSubtitleSize)),
         ("AlbumTitleFontSize", theme => theme.GetNumber(ThemeKeys.AlbumTitleSize)),
         ("NowPlayingTitleFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingTitleSize)),
+        ("NowPlayingTitleMaxHeight", theme => theme.GetNumber(ThemeKeys.NowPlayingTitleSize) * TwoLinesPerFontSize),
         ("NowPlayingArtistFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingArtistSize)),
         ("HeaderFontSize", theme => theme.GetNumber(ThemeKeys.HeaderSize)),
 

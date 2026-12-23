@@ -22,11 +22,17 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     // Bumped per track, so properties read for a track the user already skipped past are dropped.
     private int _loadVersion;
 
+    private string? _albumKey;
+
     [ObservableProperty]
     private bool _hasTrack;
 
     [ObservableProperty]
     private string? _trackPath;
+
+    /// <summary>Whether the whole cover is shown instead of a square cut from it.</summary>
+    [ObservableProperty]
+    private bool _isFullCoverShown;
 
     [ObservableProperty]
     private string _title = "";
@@ -154,6 +160,12 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     private async Task ShowAsync(Track? track)
     {
         var version = ++_loadVersion;
+        if (!string.Equals(_albumKey, track?.AlbumKey, StringComparison.Ordinal))
+        {
+            IsFullCoverShown = false;
+        }
+
+        _albumKey = track?.AlbumKey;
         HasTrack = track is not null;
         TrackPath = track?.Path;
         if (track is null)

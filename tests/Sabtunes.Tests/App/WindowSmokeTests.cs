@@ -20,7 +20,7 @@ public sealed class WindowSmokeTests
     [Fact]
     public void ThemeStudio_OpensAndEverySectionBindsWithoutErrors()
     {
-        var errors = RunOnStaThread(() =>
+        var errors = StaThread.Run(() =>
         {
             var application = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             application.Resources.MergedDictionaries.Add(
@@ -81,32 +81,6 @@ public sealed class WindowSmokeTests
     {
         window.UpdateLayout();
         window.Dispatcher.Invoke(DispatcherPriority.ApplicationIdle, () => { });
-    }
-
-    private static T RunOnStaThread<T>(Func<T> action)
-    {
-        T? result = default;
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                result = action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            throw new InvalidOperationException("The window failed to build: " + failure.Message, failure);
-        }
-
-        return result!;
     }
 
     private sealed class NoThemeFiles : IThemeFiles

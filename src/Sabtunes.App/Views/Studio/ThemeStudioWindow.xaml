@@ -350,8 +350,8 @@
 
       <Grid>
         <!-- Parameters -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,6,12">
-          <ScrollViewer.Style>
+        <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,0,6,12">
+          <controls:SmoothScrollViewer.Style>
             <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
               <Style.Triggers>
                 <DataTrigger Binding="{Binding IsThemesPageVisible}" Value="True">
@@ -359,16 +359,17 @@
                 </DataTrigger>
               </Style.Triggers>
             </Style>
-          </ScrollViewer.Style>
+          </controls:SmoothScrollViewer.Style>
           <StackPanel>
             <ItemsControl ItemsSource="{Binding VisibleGroups}" ItemTemplate="{StaticResource GroupTemplate}" Focusable="False" />
             <TextBlock Text="No setting matches that." Margin="6,8" Foreground="{DynamicResource SecondaryTextBrush}"
                        Visibility="{Binding VisibleGroups.Count, Converter={StaticResource ZeroToVisibleConverter}}" />
           </StackPanel>
-        </ScrollViewer>
+        </controls:SmoothScrollViewer>
 
         <!-- Themes page: presets and saved themes -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,8,12"
+        <controls:SmoothScrollViewer Style="{StaticResource {x:Type ScrollViewer}}"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,8,12"
                       Visibility="{Binding IsThemesPageVisible, Converter={StaticResource BoolToVisibility}}">
           <StackPanel>
             <TextBlock Text="BUILT IN" Style="{StaticResource StudioSectionTitleStyle}" />
@@ -401,7 +402,7 @@
             <TextBlock Margin="2,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
                        Text="Themes are small JSON files. Share one by exporting it; import a file someone sent you to try it. Every change is live and Ctrl+Z steps back through them." />
           </StackPanel>
-        </ScrollViewer>
+        </controls:SmoothScrollViewer>
       </Grid>
     </DockPanel>
   </DockPanel>

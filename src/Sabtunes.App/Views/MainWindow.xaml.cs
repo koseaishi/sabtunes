@@ -109,7 +109,7 @@ public partial class MainWindow : ChromeWindow
     private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeRightPanel(-e.HorizontalChange);
 
     private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) =>
-        _viewModel.Layout.ResizeQueue(-e.VerticalChange, RightPanel.ActualHeight);
+        _viewModel.Layout.ResizeQueue(QueueRow.ActualHeight - e.VerticalChange, NowPlayingRow.ActualHeight + QueueRow.ActualHeight);
 
     private void OnPanelDragCompleted(object sender, DragCompletedEventArgs e) => _viewModel.Layout.FinishResize();
 

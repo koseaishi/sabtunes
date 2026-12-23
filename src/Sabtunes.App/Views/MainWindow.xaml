@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:controls="clr-namespace:Sabtunes.App.Controls"
         xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
         xmlns:views="clr-namespace:Sabtunes.App.Views"
         xmlns:vwp="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
@@ -121,7 +122,7 @@
                   Width="{DynamicResource TransportCoverSize}" Height="{DynamicResource TransportCoverSize}"
                   Background="{DynamicResource TilePlaceholderBrush}"
                   views:RoundedClip.CornerRadius="{DynamicResource ControlCornerRadius}">
-            <Image views:AlbumArt.Source="{Binding Artwork}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+            <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Artwork}" />
           </Border>
           <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource TitleFontWeight}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
@@ -201,8 +202,7 @@
                     Background="{DynamicResource TilePlaceholderBrush}"
                     views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}"
                     VerticalAlignment="Top">
-              <Image views:CoverArt.TrackPath="{Binding CoverTrackPath}" Stretch="UniformToFill"
-                     RenderOptions.BitmapScalingMode="HighQuality" />
+              <Image Style="{StaticResource SquareCoverStyle}" views:CoverArt.TrackPath="{Binding CoverTrackPath}" />
             </Border>
             <StackPanel Grid.Column="1" Margin="12,0,4,0" VerticalAlignment="Bottom">
               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AlbumTitleFontSize}"
@@ -344,9 +344,7 @@
                       Height="{DynamicResource TileArtSize}"
                       Background="{DynamicResource TilePlaceholderBrush}"
                       views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
-                <Image views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}"
-                       Stretch="UniformToFill"
-                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />
               </Border>
               <StackPanel Margin="{DynamicResource TileTextMargin}">
                 <TextBlock Text="{Binding Title, Mode=OneTime}"
@@ -372,19 +370,25 @@
              ToolTip="Drag to resize" />
 
       <!-- Right panel: now playing on top, queue below -->
-      <Grid x:Name="RightPanel" Grid.Column="4" Background="{DynamicResource PanelBackgroundBrush}">
+      <Grid Grid.Column="4" Background="{DynamicResource PanelBackgroundBrush}">
         <Grid.RowDefinitions>
-          <RowDefinition Height="{DynamicResource NowPlayingRowHeight}" MinHeight="140" />
+          <!-- Never taller than a full-width cover needs, so the queue moves up when the panel is narrow -->
+          <RowDefinition x:Name="NowPlayingRow" Height="{DynamicResource NowPlayingRowHeight}"
+                         MinHeight="{Binding CompactHeight, ElementName=NowPlayingHero}"
+                         MaxHeight="{Binding FullHeight, ElementName=NowPlayingHero}" />
           <RowDefinition Height="Auto" />
-          <RowDefinition Height="{DynamicResource QueueRowHeight}" MinHeight="110" />
+          <RowDefinition x:Name="QueueRow" Height="{DynamicResource QueueRowHeight}" MinHeight="110" />
         </Grid.RowDefinitions>
 
         <!-- Now playing -->
-        <ScrollViewer Grid.Row="0" DataContext="{Binding NowPlaying}"
-                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-          <Grid Margin="{DynamicResource PanelPadding}">
+        <controls:MomentumScrollViewer x:Name="NowPlayingScroller" Grid.Row="0"
+                                        Style="{StaticResource {x:Type ScrollViewer}}"
+                                        DataContext="{Binding NowPlaying}"
+                                        ContentKey="{Binding TrackPath}"
+                                        VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid>
             <TextBlock Text="Nothing playing" Foreground="{DynamicResource SecondaryTextBrush}"
-                       HorizontalAlignment="Center" Margin="0,24,0,0">
+                       HorizontalAlignment="Center" Margin="0,40,0,0">
               <TextBlock.Style>
                 <Style TargetType="TextBlock">
                   <Style.Triggers>
@@ -397,41 +401,89 @@
             </TextBlock>
 
             <StackPanel Visibility="{Binding HasTrack, Converter={StaticResource BoolToVisibility}}">
-              <!-- Square cover as wide as the panel -->
-              <Border Background="{DynamicResource TilePlaceholderBrush}"
-                      Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}}"
-                      views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}">
-                <Image views:CoverArt.TrackPath="{Binding TrackPath}"
-                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+              <!-- Cover and names always fill the visible part; the rest is reached by scrolling.
+                   Text length is limited so a long title cannot push the queue out of the window. -->
+              <controls:NowPlayingHeroPanel x:Name="NowPlayingHero" Margin="{DynamicResource PanelPadding}"
+                                            ViewportHeight="{Binding ViewportHeight, ElementName=NowPlayingScroller}">
+                <!-- A square cut from the cover's middle; a click shows the whole cover, on the bare panel -->
+                <ToggleButton IsChecked="{Binding IsFullCoverShown}">
+                  <ToggleButton.Style>
+                    <Style TargetType="ToggleButton" BasedOn="{StaticResource CoverToggleStyle}">
+                      <Style.Triggers>
+                        <!-- Without a cover there is only the placeholder, and nothing to switch -->
+                        <DataTrigger Binding="{Binding Source, ElementName=NowPlayingCover}" Value="{x:Null}">
+                          <Setter Property="IsEnabled" Value="False" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </ToggleButton.Style>
+                  <Border views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource TilePlaceholderBrush}" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsFullCoverShown}" Value="True">
+                            <Setter Property="Background" Value="Transparent" />
+                          </DataTrigger>
+                          <!-- Last, so it wins: a track without a cover shows the placeholder in either view -->
+                          <DataTrigger Binding="{Binding Source, ElementName=NowPlayingCover}" Value="{x:Null}">
+                            <Setter Property="Background" Value="{DynamicResource TilePlaceholderBrush}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <Image x:Name="NowPlayingCover"
+                           views:CoverArt.TrackPath="{Binding TrackPath}"
+                           views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}">
+                      <Image.Style>
+                        <Style TargetType="Image" BasedOn="{StaticResource SquareCoverStyle}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFullCoverShown}" Value="True">
+                              <Setter Property="Stretch" Value="Uniform" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Image.Style>
+                    </Image>
+                  </Border>
+                </ToggleButton>
+                <StackPanel>
+                  <TextBlock Text="{Binding Title}" Margin="0,14,0,0" FontSize="{DynamicResource NowPlayingTitleFontSize}"
+                             FontWeight="{DynamicResource TitleFontWeight}" MaxHeight="{DynamicResource NowPlayingTitleMaxHeight}"
+                             TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                  <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" FontSize="{DynamicResource NowPlayingArtistFontSize}"
+                             TextTrimming="CharacterEllipsis" ToolTip="{Binding Artist}" />
+                  <TextBlock Text="{Binding Album}" Foreground="{DynamicResource SecondaryTextBrush}"
+                             TextTrimming="CharacterEllipsis" ToolTip="{Binding Album}" />
+                </StackPanel>
+              </controls:NowPlayingHeroPanel>
+
+              <Border Padding="{DynamicResource PanelPadding}">
+                <StackPanel>
+                  <Border Style="{StaticResource QualityBadgeStyle}" HorizontalAlignment="Left"
+                          Visibility="{DynamicResource QualityBadgeVisibility}">
+                    <TextBlock Text="{Binding Quality}" />
+                  </Border>
+
+                  <ItemsControl ItemsSource="{Binding Details}" Margin="0,12,0,0" Visibility="{DynamicResource DetailsVisibility}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type vm:DetailRow}">
+                        <Grid Margin="0,2">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="*" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Grid.Column="0" Text="{Binding Label}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                          <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </Border>
-
-              <TextBlock Text="{Binding Title}" Margin="0,14,0,0" FontSize="{DynamicResource NowPlayingTitleFontSize}"
-                         FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" FontSize="{DynamicResource NowPlayingArtistFontSize}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Album}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
-
-              <Border Style="{StaticResource QualityBadgeStyle}" Margin="0,10,0,0" HorizontalAlignment="Left"
-                      Visibility="{DynamicResource QualityBadgeVisibility}">
-                <TextBlock Text="{Binding Quality}" />
-              </Border>
-
-              <ItemsControl ItemsSource="{Binding Details}" Margin="0,12,0,0" Visibility="{DynamicResource DetailsVisibility}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="{x:Type vm:DetailRow}">
-                    <Grid Margin="0,2">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="96" />
-                        <ColumnDefinition Width="*" />
-                      </Grid.ColumnDefinitions>
-                      <TextBlock Grid.Column="0" Text="{Binding Label}" Foreground="{DynamicResource SecondaryTextBrush}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
             </StackPanel>
           </Grid>
-        </ScrollViewer>
+        </controls:MomentumScrollViewer>
 
         <!-- Drag to share the height between now playing and the queue -->
         <Thumb Grid.Row="1" Style="{StaticResource RowResizeThumbStyle}"

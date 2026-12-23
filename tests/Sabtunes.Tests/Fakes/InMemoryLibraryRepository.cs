@@ -7,6 +7,8 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 {
     public Dictionary<string, Track> Tracks { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    public Dictionary<long, IReadOnlyList<Track>> AlbumTracks { get; } = [];
+
     public List<AlbumArtworkSource> AlbumsNeedingArtwork { get; } = [];
 
     public List<AlbumArtworkSource> ArtworkChecked { get; } = [];
@@ -45,7 +47,7 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 
     public IReadOnlyDictionary<long, string> GetAlbumTrackText() => new Dictionary<long, string>();
 
-    public IReadOnlyList<Track> GetAlbumTracks(long albumId) => [];
+    public IReadOnlyList<Track> GetAlbumTracks(long albumId) => AlbumTracks.GetValueOrDefault(albumId, []);
 
     public IReadOnlyList<Track> GetTracksByPath(IReadOnlyList<string> paths) => [];
 
