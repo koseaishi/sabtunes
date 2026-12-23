@@ -9,4 +9,5 @@ namespace Sabtunes.Core.Domain;
 /// <param name="Title">The album title as tagged.</param>
 /// <param name="Year">The release year, or 0 when unknown.</param>
 /// <param name="TrackCount">The number of tracks in the library for this album.</param>
-public sealed record AlbumSummary(long Id, string Key, string AlbumArtist, string Title, int Year, int TrackCount);
+/// <param name="DateAddedTicks">When the album first appeared in the library, in UTC ticks.</param>
+public sealed record AlbumSummary(long Id, string Key, string AlbumArtist, string Title, int Year, int TrackCount, long DateAddedTicks = 0);

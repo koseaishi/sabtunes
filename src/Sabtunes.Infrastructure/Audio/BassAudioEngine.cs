@@ -176,12 +176,19 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
         return true;
     }
 
-    public bool Play(IAudioTrack track)
+    public bool Play(IAudioTrack track, TimeSpan startAt)
     {
         var handle = TakeHandle(track);
         lock (_gate)
         {
             ReleaseAllSources();
+
+            // Positioned before it joins the mixer, so nothing from the start of the track is heard.
+            if (startAt > TimeSpan.Zero
+                && !Bass.ChannelSetPosition(handle, Bass.ChannelSeconds2Bytes(handle, startAt.TotalSeconds)))
+            {
+                LogBassFailure("move to the resume position", Bass.LastError);
+            }
 
             // Pause first so the update thread cannot mix a block of the new track into the old buffer.
             Bass.ChannelPause(_mixer);

@@ -8,12 +8,15 @@ using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Settings;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The main window: library folders, scanning and the album grid.
+/// The main window: library folders, scanning, the album grid with search and sort, and the session
+/// restored at start.
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
@@ -23,15 +26,25 @@ public sealed partial class MainViewModel : ObservableObject
     private const string ScanCancelledStatus = "Scan cancelled";
     private const string ReadingTagsActivity = "Reading tags";
     private const string UpdatingArtworkActivity = "Updating artwork";
+    private const double VolumePercentScale = 100;
 
     private readonly LibraryScanService _scanService;
     private readonly ArtworkService _artworkService;
     private readonly ILibraryRepository _repository;
     private readonly IThumbnailStore _thumbnailStore;
-    private readonly IUserSettingsStore _settingsStore;
+    private readonly UserSettingsService _settings;
+    private readonly PlaybackService _playback;
     private readonly IFolderPicker _folderPicker;
     private readonly IMessenger _messenger;
     private readonly ILogger<MainViewModel> _logger;
+
+    // Every album in the library; Albums is this list filtered by the search and sorted.
+    private IReadOnlyList<AlbumTileViewModel> _allAlbums = [];
+    private AlbumSearchIndex _searchIndex = AlbumSearchIndex.Empty;
+    private int _filterVersion;
+
+    // While the grid's list is replaced, the ListView clears its selection; that must not close the album panel.
+    private bool _isReplacingAlbums;
 
     [ObservableProperty]
     private IReadOnlyList<AlbumTileViewModel> _albums = [];
@@ -44,6 +57,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _statusText = "";
+
+    [ObservableProperty]
+    private string _searchText = "";
+
+    [ObservableProperty]
+    private AlbumSortOption _selectedSort = AlbumSortOption.All[0];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddFolderCommand))]
@@ -62,24 +81,28 @@ public sealed partial class MainViewModel : ObservableObject
         ArtworkService artworkService,
         ILibraryRepository repository,
         IThumbnailStore thumbnailStore,
-        IUserSettingsStore settingsStore,
+        UserSettingsService settings,
+        PlaybackService playback,
         IFolderPicker folderPicker,
         IMessenger messenger,
         PlayerViewModel player,
         AlbumDetailsViewModel albumDetails,
         NowPlayingViewModel nowPlaying,
         QueueViewModel queue,
+        PanelLayoutViewModel layout,
         ILogger<MainViewModel> logger)
     {
         Player = player;
         AlbumDetails = albumDetails;
         NowPlaying = nowPlaying;
         Queue = queue;
+        Layout = layout;
         _scanService = scanService;
         _artworkService = artworkService;
         _repository = repository;
         _thumbnailStore = thumbnailStore;
-        _settingsStore = settingsStore;
+        _settings = settings;
+        _playback = playback;
         _folderPicker = folderPicker;
         _messenger = messenger;
         _logger = logger;
@@ -93,14 +116,71 @@ public sealed partial class MainViewModel : ObservableObject
 
     public QueueViewModel Queue { get; }
 
+    public PanelLayoutViewModel Layout { get; }
+
     /// <summary>Stops any running scan; called when the window closes.</summary>
     public void CancelBackgroundWork() => RescanCommand.Cancel();
 
+    /// <summary>Saves the window placement, volume, sort order and queue for the next start.</summary>
+    /// <param name="placement">Where the window is, or <see langword="null"/> to keep the saved placement.</param>
+    public void SaveSession(WindowPlacement? placement)
+    {
+        try
+        {
+            if (!IsInitialized)
+            {
+                // Closed while still loading: the queue, volume and sort were never restored, so saving them
+                // now would replace the last session with empty defaults.
+                _settings.Update(settings => settings with { Window = placement ?? settings.Window });
+                return;
+            }
+
+            var session = CaptureSession();
+            _settings.Update(settings => settings with
+            {
+                Window = placement ?? settings.Window,
+                Volume = Player.VolumePercent / VolumePercentScale,
+                Session = session,
+                AlbumSort = SelectedSort.Order.ToString(),
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogSessionNotSaved(ex.Message);
+        }
+    }
+
     // A single click on an album opens it in the album panel.
-    partial void OnSelectedAlbumChanged(AlbumTileViewModel? value) => AlbumDetails.ShowCommand.Execute(value);
+    partial void OnSelectedAlbumChanged(AlbumTileViewModel? value)
+    {
+        if (!_isReplacingAlbums)
+        {
+            AlbumDetails.ShowCommand.Execute(value);
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => RefilterAlbums();
+
+    partial void OnSelectedSortChanged(AlbumSortOption value) => RefilterAlbums();
+
+    // async void: called from property-change handlers. Errors are logged so typing never takes the app down.
+    private async void RefilterAlbums()
+    {
+        try
+        {
+            await ApplyFilterAsync();
+        }
+        catch (Exception ex)
+        {
+            LogFilterFailed(ex);
+        }
+    }
 
     [RelayCommand]
     private void CloseAlbum() => SelectedAlbum = null;
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = "";
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -109,11 +189,14 @@ public sealed partial class MainViewModel : ObservableObject
         var settings = await Task.Run(() =>
         {
             _repository.Initialize();
-            return _settingsStore.Load();
+            return _settings.Current;
         });
 
         MusicFolders = settings.MusicFolders;
+        Player.VolumePercent = Math.Clamp(settings.Volume, 0, 1) * VolumePercentScale;
+        SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
         await ReloadAlbumsAsync();
+        await RestoreSessionAsync(settings.Session);
         IsInitialized = true;
         await StartRescanAsync();
     }
@@ -174,8 +257,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task SaveFoldersAsync(IReadOnlyList<string> folders)
     {
-        var settings = new UserSettings { MusicFolders = folders };
-        await Task.Run(() => _settingsStore.Save(settings));
+        await Task.Run(() => _settings.Update(settings => settings with { MusicFolders = folders }));
         MusicFolders = folders;
     }
 
@@ -207,25 +289,133 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ReloadAlbumsAsync()
     {
         var stopwatch = Stopwatch.StartNew();
-        var tiles = await Task.Run(() => _repository.GetAlbums()
-            .Select(album => new AlbumTileViewModel(album, _thumbnailStore.GetThumbnailPath(album.Key)))
-            .ToList());
+        (_allAlbums, _searchIndex) = await Task.Run(() =>
+        {
+            var albums = _repository.GetAlbums();
+            var tiles = albums.Select(album => new AlbumTileViewModel(album, _thumbnailStore.GetThumbnailPath(album.Key))).ToList();
+            return ((IReadOnlyList<AlbumTileViewModel>)tiles, AlbumSearchIndex.Build(albums, _repository.GetAlbumTrackText()));
+        });
 
-        // A reload replaces every tile; keep the user's selection on the same album.
-        var selectedAlbumId = SelectedAlbum?.AlbumId;
-        Albums = tiles;
-        SelectedAlbum = selectedAlbumId is { } albumId ? tiles.Find(tile => tile.AlbumId == albumId) : null;
-        LogAlbumsLoaded(tiles.Count, stopwatch.ElapsedMilliseconds);
+        await ApplyFilterAsync();
+        LogAlbumsLoaded(_allAlbums.Count, stopwatch.ElapsedMilliseconds);
     }
 
-    private string DescribeLibrary() =>
-        MusicFolders.Count == 0 && Albums.Count == 0
-            ? NoFoldersStatus
-            : string.Create(CultureInfo.CurrentCulture, $"{Albums.Count:N0} albums");
+    private async Task ApplyFilterAsync()
+    {
+        var version = ++_filterVersion;
+        var all = _allAlbums;
+        var index = _searchIndex;
+        var search = SearchText;
+        var order = SelectedSort.Order;
+        var tiles = await Task.Run(() => AlbumQuery.Apply(all, tile => tile.Album, search, order, index));
+        if (version != _filterVersion)
+        {
+            // Typing moved on while this ran; the newer filter replaces it.
+            return;
+        }
+
+        // A new list replaces every tile; keep the selection on the same album if it is still shown.
+        var selectedAlbumId = SelectedAlbum?.AlbumId;
+        _isReplacingAlbums = true;
+        try
+        {
+            Albums = tiles;
+            SelectedAlbum = selectedAlbumId is { } albumId ? tiles.FirstOrDefault(tile => tile.AlbumId == albumId) : null;
+        }
+        finally
+        {
+            _isReplacingAlbums = false;
+        }
+
+        if (IsInitialized && !IsScanning)
+        {
+            StatusText = DescribeLibrary();
+        }
+    }
+
+    private async Task RestoreSessionAsync(PlaybackSession? session)
+    {
+        if (session is null || session.QueuePaths.Count == 0)
+        {
+            return;
+        }
+
+        var found = await Task.Run(() => _repository.GetTracksByPath(session.QueuePaths));
+        var byPath = new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase);
+        foreach (var track in found)
+        {
+            byPath.TryAdd(track.Path, track);
+        }
+
+        // Rebuild the queue in its saved order, dropping files no longer in the library.
+        var tracks = new List<Track>(session.QueuePaths.Count);
+        var currentIndex = -1;
+        for (var i = 0; i < session.QueuePaths.Count; i++)
+        {
+            if (!byPath.TryGetValue(session.QueuePaths[i], out var track))
+            {
+                continue;
+            }
+
+            if (i == session.CurrentIndex)
+            {
+                currentIndex = tracks.Count;
+            }
+
+            tracks.Add(track);
+        }
+
+        var position = currentIndex >= 0 ? TimeSpan.FromSeconds(session.PositionSeconds) : TimeSpan.Zero;
+        _playback.Restore(tracks, Math.Max(currentIndex, 0), position);
+    }
+
+    private PlaybackSession? CaptureSession()
+    {
+        var queue = _playback.Queue;
+        if (queue.Count == 0)
+        {
+            return null;
+        }
+
+        var paths = queue.Select(item => item.Track.Path).ToList();
+        var currentIndex = _playback.CurrentItem is { } current ? Math.Max(0, IndexOf(queue, current)) : 0;
+        return new PlaybackSession(paths, currentIndex, _playback.Position.TotalSeconds);
+    }
+
+    private static int IndexOf(IReadOnlyList<QueueItem> queue, QueueItem item)
+    {
+        for (var i = 0; i < queue.Count; i++)
+        {
+            if (queue[i] == item)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private string DescribeLibrary()
+    {
+        if (MusicFolders.Count == 0 && _allAlbums.Count == 0)
+        {
+            return NoFoldersStatus;
+        }
+
+        return Albums.Count == _allAlbums.Count
+            ? string.Create(CultureInfo.CurrentCulture, $"{_allAlbums.Count:N0} albums")
+            : string.Create(CultureInfo.CurrentCulture, $"{Albums.Count:N0} of {_allAlbums.Count:N0} albums");
+    }
 
     private static string FormatProgress(string activity, ScanProgress report) =>
         string.Create(CultureInfo.CurrentCulture, $"{activity}… {report.Processed:N0} of {report.Total:N0}");
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {AlbumCount} albums in {ElapsedMs} ms")]
     private partial void LogAlbumsLoaded(int albumCount, long elapsedMs);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Filtering the album grid failed")]
+    private partial void LogFilterFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the session: {Reason}")]
+    private partial void LogSessionNotSaved(string reason);
 }

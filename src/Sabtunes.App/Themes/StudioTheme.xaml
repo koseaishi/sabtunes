@@ -1,0 +1,373 @@
+<!--
+  The Theme Studio's own look (the Saberkratia studio palette). It sets the same resource keys the theme
+  drives, so the shared control styles in Theme.xaml draw the studio in these fixed colours: a theme being
+  edited can never make the editor itself unreadable.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:controls="clr-namespace:Sabtunes.App.Controls">
+
+  <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FF171B24" />
+  <SolidColorBrush x:Key="TitleBarBrush" Color="#FF12161E" />
+  <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="#FF12161E" />
+  <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FF12161E" />
+  <SolidColorBrush x:Key="SeparatorBrush" Color="#21E4D9D5" />
+  <SolidColorBrush x:Key="TilePlaceholderBrush" Color="#FF202633" />
+  <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FFE4D9D5" />
+  <SolidColorBrush x:Key="SecondaryTextBrush" Color="#94E4D9D5" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#FFF4D17D" />
+  <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#FF202633" />
+  <SolidColorBrush x:Key="ControlBorderBrush" Color="#21E4D9D5" />
+  <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#FF202633" />
+  <SolidColorBrush x:Key="SelectedBackgroundBrush" Color="#FF283043" />
+  <SolidColorBrush x:Key="MenuBackgroundBrush" Color="#FF283043" />
+  <SolidColorBrush x:Key="SliderFillBrush" Color="#FFF4D17D" />
+  <SolidColorBrush x:Key="SliderTrackBrush" Color="#FF283043" />
+  <SolidColorBrush x:Key="SliderKnobBrush" Color="#FFFDE3BA" />
+  <SolidColorBrush x:Key="ScrollThumbBrush" Color="#FF343B4C" />
+  <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#FF414A84" />
+  <SolidColorBrush x:Key="ScrollTrackBrush" Color="#00000000" />
+  <SolidColorBrush x:Key="CaptionHoverBrush" Color="#FF283043" />
+  <SolidColorBrush x:Key="CloseHoverBrush" Color="#FFC42B1C" />
+
+  <!-- Studio-only colours -->
+  <SolidColorBrush x:Key="StudioCardBrush" Color="#FF202633" />
+  <SolidColorBrush x:Key="StudioCardHighBrush" Color="#FF283043" />
+  <SolidColorBrush x:Key="StudioCreamBrush" Color="#FFFDE3BA" />
+  <SolidColorBrush x:Key="StudioIndigoBrush" Color="#FF414A84" />
+
+  <FontFamily x:Key="UiFontFamily">Segoe UI</FontFamily>
+  <sys:Double x:Key="BaseFontSize">13</sys:Double>
+  <sys:Double x:Key="HeaderFontSize">15</sys:Double>
+  <FontWeight x:Key="TitleFontWeight">SemiBold</FontWeight>
+  <sys:Double x:Key="TitleBarHeight">52</sys:Double>
+  <sys:Double x:Key="IconFontSize">14</sys:Double>
+  <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+  <CornerRadius x:Key="MenuCornerRadius">12</CornerRadius>
+  <CornerRadius x:Key="RowCornerRadius">6</CornerRadius>
+  <CornerRadius x:Key="BadgeCornerRadius">10</CornerRadius>
+  <Thickness x:Key="RowPadding">8,5</Thickness>
+  <sys:Double x:Key="ScrollBarWidth">8</sys:Double>
+  <sys:Double x:Key="ScrollBarRestingWidth">4</sys:Double>
+  <sys:Double x:Key="ScrollBarTotalWidth">10</sys:Double>
+  <sys:Double x:Key="SliderTrackHeight">4</sys:Double>
+  <CornerRadius x:Key="SliderTrackCornerRadius">2</CornerRadius>
+  <sys:Double x:Key="SliderKnobSize">12</sys:Double>
+  <sys:Double x:Key="SliderHeight">20</sys:Double>
+
+  <DrawingBrush x:Key="StudioCheckerBrush" TileMode="Tile" Viewport="0,0,8,8" ViewportUnits="Absolute">
+    <DrawingBrush.Drawing>
+      <DrawingGroup>
+        <GeometryDrawing Brush="#FFCCCCCC" Geometry="M0,0 H2 V2 H0Z" />
+        <GeometryDrawing Brush="#FF888888" Geometry="M0,0 H1 V1 H0Z M1,1 H2 V2 H1Z" />
+      </DrawingGroup>
+    </DrawingBrush.Drawing>
+  </DrawingBrush>
+
+  <!-- Top bar icon buttons -->
+  <Style x:Key="StudioTopButtonStyle" TargetType="Button">
+    <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Chrome" Background="Transparent" CornerRadius="8">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Chrome" Property="Opacity" Value="0.35" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="StudioTopSeparatorStyle" TargetType="Border">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Margin" Value="6,0" />
+    <Setter Property="Background" Value="{DynamicResource SeparatorBrush}" />
+  </Style>
+
+  <!-- Primary text button (yellow) -->
+  <Style x:Key="StudioPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Background" Value="{DynamicResource StudioIndigoBrush}" />
+    <Setter Property="BorderBrush" Value="#80F4D17D" />
+    <Setter Property="Foreground" Value="{DynamicResource StudioCreamBrush}" />
+    <Setter Property="Padding" Value="14,5" />
+  </Style>
+
+  <!-- Rail -->
+  <Style x:Key="RailListStyle" TargetType="ListBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="6,10" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+  </Style>
+
+  <Style x:Key="RailItemStyle" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Chrome" Background="Transparent" CornerRadius="10" Padding="0,8,0,6">
+            <ContentPresenter HorizontalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardHighBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Collapsible group title -->
+  <Style x:Key="GroupHeaderStyle" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Chrome" Background="Transparent" CornerRadius="6" Padding="6,7">
+            <DockPanel>
+              <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10"
+                         VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" RenderTransformOrigin="0.5,0.5">
+                <TextBlock.RenderTransform>
+                  <RotateTransform Angle="-90" />
+                </TextBlock.RenderTransform>
+              </TextBlock>
+              <ContentPresenter VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="FontWeight" Value="Bold" />
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </DockPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Chevron" Property="RenderTransform">
+                <Setter.Value>
+                  <RotateTransform Angle="0" />
+                </Setter.Value>
+              </Setter>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Small round buttons in parameter rows (reset) -->
+  <Style x:Key="StudioMiniButtonStyle" TargetType="Button">
+    <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Chrome" Background="Transparent" CornerRadius="12">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardHighBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The small "?" that shows help on hover -->
+  <Style x:Key="TipBadgeStyle" TargetType="Border">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SeparatorBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Help" />
+    <Setter Property="ToolTipService.InitialShowDelay" Value="150" />
+    <Setter Property="ToolTipService.ShowDuration" Value="20000" />
+  </Style>
+
+  <!-- Colour swatch toggle -->
+  <Style x:Key="SwatchToggleStyle" TargetType="ToggleButton">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Grid>
+            <Border CornerRadius="7" Background="{StaticResource StudioCheckerBrush}" />
+            <Border x:Name="Chrome" CornerRadius="7" Background="{TemplateBinding Background}"
+                    BorderThickness="1" BorderBrush="{DynamicResource SeparatorBrush}" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              <Setter TargetName="Chrome" Property="BorderThickness" Value="2" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Small swatch buttons in the picker's palettes -->
+  <Style x:Key="PaletteSwatchStyle" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Margin" Value="0,0,6,6" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid>
+            <Border CornerRadius="5" Background="{StaticResource StudioCheckerBrush}" />
+            <Border x:Name="Chrome" CornerRadius="5" Background="{TemplateBinding Background}"
+                    BorderThickness="1" BorderBrush="{DynamicResource SeparatorBrush}" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StudioCreamBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Segmented choice: one row of buttons, the chosen one lit -->
+  <Style x:Key="SegmentedListStyle" TargetType="ListBox">
+    <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBox">
+          <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="3">
+            <ItemsPresenter />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <UniformGrid Rows="1" />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="ItemContainerStyle">
+      <Setter.Value>
+        <Style TargetType="ListBoxItem">
+          <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+          <Setter Property="Cursor" Value="Hand" />
+          <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Chrome" Background="Transparent" CornerRadius="6" Padding="6,4">
+                  <ContentPresenter HorizontalAlignment="Center" />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioIndigoBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource StudioCreamBrush}" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Theme cards on the Themes page -->
+  <Style x:Key="ThemeCardButtonStyle" TargetType="Button">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Chrome" Background="{DynamicResource StudioCardBrush}" CornerRadius="10" Padding="10"
+                  BorderThickness="1" BorderBrush="Transparent">
+            <ContentPresenter />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="#80F4D17D" />
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource StudioCardHighBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="StudioSectionTitleStyle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Margin" Value="2,4,0,10" />
+  </Style>
+
+  <!-- Number fields: a cream value on a card, like pudi's drag fields. Implicit styles only match the exact
+       type, so the subclass needs its own, based on the text box. -->
+  <Style TargetType="controls:ScrubNumberBox" BasedOn="{StaticResource {x:Type TextBox}}">
+    <Setter Property="Background" Value="{StaticResource StudioCardBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource StudioCreamBrush}" />
+    <Setter Property="FontFamily" Value="Consolas" />
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Padding" Value="8,5" />
+  </Style>
+
+</ResourceDictionary>

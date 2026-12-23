@@ -61,9 +61,17 @@ internal sealed partial class LibraryRepository
         """;
 
     private const string SelectAlbumsSql = """
-        SELECT id, key, album_artist, title, year, track_count
+        SELECT id, key, album_artist, title, year, track_count, date_added_ticks
         FROM albums
         ORDER BY album_artist COLLATE NOCASE, year, title COLLATE NOCASE;
+        """;
+
+    // One row per album: every track's title and artist, one per line.
+    private const string SelectAlbumTrackTextSql = """
+        SELECT a.id, group_concat(t.title || char(10) || t.artist, char(10))
+        FROM tracks t
+        JOIN albums a ON a.key = t.album_key
+        GROUP BY a.id;
         """;
 
     private const string SelectAlbumTracksSql = """
@@ -74,6 +82,15 @@ internal sealed partial class LibraryRepository
         JOIN albums a ON a.key = t.album_key
         WHERE a.id = $album_id
         ORDER BY t.disc_number, t.track_number, t.path;
+        """;
+
+    // json_each takes the whole path list as one parameter; the comparison uses the column's NOCASE collation.
+    private const string SelectTracksByPathSql = """
+        SELECT path, size, modified_ticks, title, artist, album_artist, album,
+               disc_number, track_number, year, genre, duration_ms,
+               replaygain_track_db, replaygain_album_db
+        FROM tracks
+        WHERE path IN (SELECT value FROM json_each($paths));
         """;
 
     private const string SelectAlbumsNeedingArtworkSql = """

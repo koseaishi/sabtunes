@@ -357,4 +357,71 @@ public sealed class PlaybackServiceTests : IDisposable
     }
 
     private IEnumerable<string> QueuePaths() => _service.Queue.Select(item => item.Track.Path);
+
+    [Fact]
+    public void Restore_ShowsTheTrackWithoutPlaying()
+    {
+        _service.Restore(TestTracks.Many("a", "b", "c"), 1, TimeSpan.FromSeconds(42));
+
+        Assert.Equal("b", _service.CurrentTrack?.Path);
+        Assert.Equal(3, _service.Queue.Count);
+        Assert.Empty(_engine.Played);
+        Assert.Equal(PlayerState.Stopped, _service.State);
+        Assert.Equal(TimeSpan.FromSeconds(42), _service.Position);
+        Assert.Equal(TimeSpan.FromMinutes(3), _service.Duration);
+    }
+
+    [Fact]
+    public async Task Restore_ThenPlay_StartsWhereItStopped()
+    {
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+
+        await _service.TogglePauseAsync();
+
+        Assert.Equal(["a"], _engine.Played.Select(track => track.Path));
+        Assert.Equal(TimeSpan.FromSeconds(42), _engine.LastStartAt);
+    }
+
+    [Fact]
+    public async Task Restore_SeekBeforePlaying_MovesTheResumePoint()
+    {
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42));
+
+        _service.Seek(TimeSpan.FromSeconds(90));
+        await _service.TogglePauseAsync();
+
+        Assert.Equal(TimeSpan.FromSeconds(90), _engine.LastStartAt);
+    }
+
+    [Fact]
+    public async Task Restore_PlayingAnotherTrack_StartsItFromTheBeginning()
+    {
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+
+        await _service.PlayItemAsync(_service.Queue[1]);
+        Assert.Equal(TimeSpan.Zero, _engine.LastStartAt);
+
+        // The saved point is used up: going back to the first track starts it from the top too.
+        await _service.PlayItemAsync(_service.Queue[0]);
+        Assert.Equal(TimeSpan.Zero, _engine.LastStartAt);
+    }
+
+    [Fact]
+    public async Task Restore_AfterTheQueueWasUsed_DoesNothing()
+    {
+        await _service.PlayAsync(TestTracks.Many("x"), 0);
+
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+
+        Assert.Equal("x", _service.CurrentTrack?.Path);
+        Assert.Single(_service.Queue);
+    }
+
+    [Fact]
+    public void Restore_PositionPastTheEnd_StartsFromTheTop()
+    {
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromMinutes(10));
+
+        Assert.Equal(TimeSpan.Zero, _service.Position);
+    }
 }

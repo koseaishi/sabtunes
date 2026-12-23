@@ -54,6 +54,36 @@ public sealed class LibraryRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void GetTracksByPath_KeepsTheRequestedOrderAndSkipsMissingFiles()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac"), CreateTrack(@"C:\M\02.flac"), CreateTrack(@"C:\M\03.flac")]);
+
+        var tracks = _repository.GetTracksByPath([@"C:\M\03.flac", @"C:\M\gone.flac", @"c:\m\01.FLAC", @"C:\M\03.flac"]);
+
+        Assert.Equal([@"C:\M\03.flac", @"C:\M\01.flac", @"C:\M\03.flac"], tracks.Select(track => track.Path));
+    }
+
+    [Fact]
+    public void GetAlbumTrackText_ListsTrackTitlesAndArtistsPerAlbum()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac"), CreateTrack(@"C:\M\02.flac")]);
+        _repository.RebuildAlbums(Now);
+        var album = Assert.Single(_repository.GetAlbums());
+        var tracks = _repository.GetAlbumTracks(album.Id);
+
+        var text = _repository.GetAlbumTrackText()[album.Id];
+
+        Assert.All(tracks, track =>
+        {
+            Assert.Contains(track.Title, text, StringComparison.Ordinal);
+            Assert.Contains(track.Artist, text, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void GetTracksByPath_Empty_ReturnsEmpty() => Assert.Empty(_repository.GetTracksByPath([]));
+
+    [Fact]
     public void RebuildAlbums_GroupsTracksByAlbumKey()
     {
         _repository.UpsertTracks(

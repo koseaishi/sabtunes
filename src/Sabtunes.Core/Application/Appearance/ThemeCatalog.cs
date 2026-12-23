@@ -1,0 +1,283 @@
+using System.Globalization;
+
+namespace Sabtunes.Core.Application.Appearance;
+
+/// <summary>
+/// Every parameter a theme can change, in the order the Theme Studio shows them, and the rules for valid values.
+/// </summary>
+public static class ThemeCatalog
+{
+    /// <summary>Theme Studio section: colours.</summary>
+    public const string ColorsSection = "Colours";
+
+    /// <summary>Theme Studio section: fonts and text sizes.</summary>
+    public const string TextSection = "Text";
+
+    /// <summary>Theme Studio section: the album grid.</summary>
+    public const string GridSection = "Album grid";
+
+    /// <summary>Theme Studio section: panels and bars.</summary>
+    public const string LayoutSection = "Layout";
+
+    /// <summary>Theme Studio section: track lists and the queue.</summary>
+    public const string ListsSection = "Lists";
+
+    /// <summary>Theme Studio section: scrollbars, sliders and buttons.</summary>
+    public const string ControlsSection = "Controls";
+
+    private const string Pixels = "px";
+    private const string Percent = "%";
+    private const string TrueText = "true";
+    private const string FalseText = "false";
+
+    private static readonly ThemeChoice[] Weights =
+    [
+        new("Normal", "Normal"),
+        new("Medium", "Medium"),
+        new("SemiBold", "Semibold"),
+        new("Bold", "Bold"),
+    ];
+
+    private static readonly ThemeChoice[] SpacingModes =
+    [
+        new("Uniform", "Even"),
+        new("BetweenItemsOnly", "Between"),
+        new("StartAndEndOnly", "Edges"),
+        new("None", "Packed"),
+    ];
+
+    // Static initializers run in text order: the choice arrays above must come before this list.
+    private static readonly List<ThemeParameter> AllParameters = BuildParameters();
+
+    private static readonly Dictionary<string, ThemeParameter> ByKey =
+        AllParameters.ToDictionary(parameter => parameter.Key, StringComparer.Ordinal);
+
+    /// <summary>Gets every parameter, grouped by section and group in display order.</summary>
+    public static IReadOnlyList<ThemeParameter> Parameters => AllParameters;
+
+    /// <summary>Gets the section names in display order.</summary>
+    public static IReadOnlyList<string> Sections { get; } =
+        AllParameters.Select(parameter => parameter.Section).Distinct().ToList();
+
+    /// <summary>Finds a parameter by key.</summary>
+    /// <param name="key">The parameter key.</param>
+    /// <param name="parameter">The parameter, when the key is known.</param>
+    /// <returns><see langword="true"/> when the key is known.</returns>
+    public static bool TryGet(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ThemeParameter? parameter) =>
+        ByKey.TryGetValue(key, out parameter);
+
+    /// <summary>Gets a parameter by key.</summary>
+    /// <param name="key">The parameter key.</param>
+    /// <returns>The parameter.</returns>
+    /// <exception cref="KeyNotFoundException">The key is not a theme parameter.</exception>
+    public static ThemeParameter Get(string key) =>
+        ByKey.TryGetValue(key, out var parameter)
+            ? parameter
+            : throw new KeyNotFoundException($"'{key}' is not a theme parameter.");
+
+    /// <summary>
+    /// Turns a value into the canonical form for its parameter: colours as hex, numbers clamped and snapped
+    /// to the step, toggles as true/false, choices matched case-insensitively. Anything unusable becomes the default.
+    /// </summary>
+    /// <param name="parameter">The parameter.</param>
+    /// <param name="value">The value to check.</param>
+    /// <returns>The canonical value.</returns>
+    public static string Normalize(ThemeParameter parameter, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(parameter);
+
+        return parameter.Kind switch
+        {
+            ThemeParameterKind.Color => ThemeColor.TryParse(value, out var color) ? color.ToString() : parameter.DefaultValue,
+            ThemeParameterKind.Number => NormalizeNumber(parameter, value),
+            ThemeParameterKind.Toggle => bool.TryParse(value, out var on) ? FormatToggle(on) : parameter.DefaultValue,
+            ThemeParameterKind.Choice => parameter.Choices
+                .FirstOrDefault(choice => string.Equals(choice.Value, value?.Trim(), StringComparison.OrdinalIgnoreCase))?.Value
+                ?? parameter.DefaultValue,
+            ThemeParameterKind.Font => string.IsNullOrWhiteSpace(value) ? parameter.DefaultValue : value.Trim(),
+            _ => parameter.DefaultValue,
+        };
+    }
+
+    /// <summary>Formats a number the way theme files store it.</summary>
+    /// <param name="value">The number.</param>
+    /// <returns>The text.</returns>
+    public static string FormatNumber(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>Formats a toggle the way theme files store it.</summary>
+    /// <param name="value">The toggle state.</param>
+    /// <returns>The text.</returns>
+    public static string FormatToggle(bool value) => value ? TrueText : FalseText;
+
+    private static string NormalizeNumber(ThemeParameter parameter, string? value)
+    {
+        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
+        {
+            return parameter.DefaultValue;
+        }
+
+        var snapped = parameter.Step > 0 ? Math.Round(number / parameter.Step) * parameter.Step : number;
+        return FormatNumber(Math.Clamp(snapped, parameter.Minimum, parameter.Maximum));
+    }
+
+    private static List<ThemeParameter> BuildParameters() =>
+    [
+        // Colours
+        Color(ThemeKeys.WindowColor, "Backgrounds", "Window", "#1B1B1D", "Behind the album grid."),
+        Color(ThemeKeys.TitleBarColor, "Backgrounds", "Title bar", "#1A1A1D"),
+        Color(ThemeKeys.BarColor, "Backgrounds", "Toolbar and player bar", "#232326"),
+        Color(ThemeKeys.PanelColor, "Backgrounds", "Side panels", "#202023", "The album panel and the now playing / queue panel."),
+        Color(ThemeKeys.SeparatorColor, "Backgrounds", "Dividers", "#2E2E33", "Lines between areas, and the panel resize handles."),
+        Color(ThemeKeys.TilePlaceholderColor, "Backgrounds", "Missing cover", "#2C2C30", "Shown while a cover loads, or when an album has none."),
+        Color(ThemeKeys.TextColor, "Text", "Text", "#EDEDED"),
+        Color(ThemeKeys.MutedTextColor, "Text", "Quiet text", "#9A9AA0", "Artists, durations, labels and the status line."),
+        Color(ThemeKeys.AccentColor, "Text", "Accent", "#45A7DC", "The playing track, hovered buttons and resize handles."),
+        Color(ThemeKeys.ControlColor, "Controls", "Buttons and fields", "#333338"),
+        Color(ThemeKeys.ControlBorderColor, "Controls", "Borders", "#45454B"),
+        Color(ThemeKeys.HoverColor, "Controls", "Hover", "#2A2A2E", "Rows and tiles under the mouse."),
+        Color(ThemeKeys.SelectedColor, "Controls", "Selected", "#3A3A40"),
+        Color(ThemeKeys.MenuColor, "Controls", "Menus", "#2A2A2E", "Right-click menus and drop-downs."),
+        Color(ThemeKeys.SliderFillColor, "Seek and volume", "Played part", "#E07B3C"),
+        Color(ThemeKeys.SliderTrackColor, "Seek and volume", "Rest of the bar", "#333338"),
+        Color(ThemeKeys.SliderKnobColor, "Seek and volume", "Knob", "#EDEDED"),
+        Color(ThemeKeys.ScrollThumbColor, "Scrollbars", "Thumb", "#48484F"),
+        Color(ThemeKeys.ScrollThumbHoverColor, "Scrollbars", "Thumb, hovered", "#6C6C75"),
+        Color(ThemeKeys.ScrollTrackColor, "Scrollbars", "Track", "#00000000", "Fully clear by default, so only the thumb shows."),
+        Color(ThemeKeys.CaptionHoverColor, "Title bar buttons", "Hover", "#2E2E33", "Minimize and maximize under the mouse."),
+        Color(ThemeKeys.CloseHoverColor, "Title bar buttons", "Close, hovered", "#C42B1C"),
+
+        // Text
+        Font(ThemeKeys.UiFont, "Fonts", "Font", "Yu Gothic UI"),
+        Number(TextSection, ThemeKeys.BaseFontSize, "Fonts", "Base size", "13", 10, 20, 0.5, tip: "Every text that has no size of its own."),
+        Choice(TextSection, ThemeKeys.TitleWeight, "Fonts", "Title weight", "SemiBold", Weights, "Titles in panels, lists and the player bar."),
+        Number(TextSection, ThemeKeys.TileTitleSize, "Album grid", "Title size", "13", 9, 24, 0.5),
+        Choice(TextSection, ThemeKeys.TileTitleWeight, "Album grid", "Title weight", "SemiBold", Weights),
+        Number(TextSection, ThemeKeys.TileSubtitleSize, "Album grid", "Artist size", "12", 8, 22, 0.5),
+        Number(TextSection, ThemeKeys.AlbumTitleSize, "Panels", "Album title", "19", 11, 32, 0.5),
+        Number(TextSection, ThemeKeys.NowPlayingTitleSize, "Panels", "Now playing title", "19.5", 11, 36, 0.5),
+        Number(TextSection, ThemeKeys.NowPlayingArtistSize, "Panels", "Now playing artist", "17.5", 10, 28, 0.5),
+        Number(TextSection, ThemeKeys.HeaderSize, "Panels", "Headers", "17", 10, 28, 0.5, tip: "\"Queue\" and other panel headers."),
+
+        // Album grid
+        Number(GridSection, ThemeKeys.GridArtSize, "Tiles", "Cover size", "139", 80, 400, tip: "Covers are cached at 256 px, so very large tiles look softer."),
+        Number(GridSection, ThemeKeys.GridTilePadding, "Tiles", "Tile padding", "8", 0, 32),
+        Number(GridSection, ThemeKeys.GridPadding, "Tiles", "Grid padding", "0", 0, 64, tip: "Space between the grid and its edges."),
+        Choice(GridSection, ThemeKeys.GridSpacing, "Tiles", "Spare space", "Uniform", SpacingModes,
+            "Where the width left over in each row goes: evenly around tiles, only between them, only at the edges, or nowhere."),
+        Number(GridSection, ThemeKeys.GridTileCorner, "Tiles", "Highlight corners", "4", 0, 24),
+        Number(GridSection, ThemeKeys.GridArtCorner, "Tiles", "Cover corners", "0", 0, 40),
+        Toggle(GridSection, ThemeKeys.GridShowTitle, "Text", "Show titles", true),
+        Toggle(GridSection, ThemeKeys.GridShowSubtitle, "Text", "Show artists", true),
+        Number(GridSection, ThemeKeys.GridTextGap, "Text", "Gap under cover", "6", 0, 24),
+
+        // Layout
+        Number(LayoutSection, ThemeKeys.TitleBarHeight, "Window", "Title bar height", "34", 28, 60),
+        Number(LayoutSection, ThemeKeys.ToolbarPadding, "Window", "Toolbar padding", "4", 2, 24),
+        Toggle(LayoutSection, ThemeKeys.ShowFolders, "Window", "Show library folders", false, "The folder chips in the toolbar."),
+        Number(LayoutSection, ThemeKeys.AlbumPanelWidth, "Album panel", "Width", "521", 260, 760,
+            tip: "You can also drag the panel's right edge in the main window."),
+        Number(LayoutSection, ThemeKeys.AlbumCoverSize, "Album panel", "Cover size", "177", 64, 320),
+        Number(LayoutSection, ThemeKeys.RightPanelWidth, "Now playing and queue", "Width", "429", 280, 820,
+            tip: "You can also drag the panel's left edge in the main window."),
+        Number(LayoutSection, ThemeKeys.QueueShare, "Now playing and queue", "Queue height", "49", 15, 85, unit: Percent,
+            tip: "You can also drag the line above the queue."),
+        Toggle(LayoutSection, ThemeKeys.ShowQualityBadge, "Now playing and queue", "Quality badge", true),
+        Toggle(LayoutSection, ThemeKeys.ShowDetails, "Now playing and queue", "File details", true),
+        Number(LayoutSection, ThemeKeys.PanelPadding, "Now playing and queue", "Panel padding", "16", 4, 40),
+        Number(LayoutSection, ThemeKeys.TransportCoverSize, "Player bar", "Cover size", "61", 32, 120),
+        Number(LayoutSection, ThemeKeys.TransportInfoWidth, "Player bar", "Track info width", "320", 180, 560),
+        Number(LayoutSection, ThemeKeys.VolumeWidth, "Player bar", "Volume width", "200", 100, 400),
+        Number(LayoutSection, ThemeKeys.TransportPadding, "Player bar", "Padding", "5", 2, 24),
+        Number(LayoutSection, ThemeKeys.ControlCorner, "Corners", "Buttons and fields", "4", 0, 20),
+        Number(LayoutSection, ThemeKeys.CoverCorner, "Corners", "Large covers", "1", 0, 40),
+        Number(LayoutSection, ThemeKeys.MenuCorner, "Corners", "Menus", "7", 0, 20),
+        Number(LayoutSection, ThemeKeys.BadgeCorner, "Corners", "Badges and chips", "6", 0, 20),
+
+        // Lists
+        Number(ListsSection, ThemeKeys.RowPadding, "Rows", "Row padding", "2", 0, 16, tip: "Height added above and below each track."),
+        Number(ListsSection, ThemeKeys.RowCorner, "Rows", "Highlight corners", "2", 0, 16),
+        Number(ListsSection, ThemeKeys.NumberColumnWidth, "Rows", "Number column", "36", 20, 72),
+        Toggle(ListsSection, ThemeKeys.ShowTrackArtist, "Rows", "Artist under titles", true,
+            "In the album panel, for tracks whose artist differs from the album artist."),
+        Number(ListsSection, ThemeKeys.PlayedOpacity, "Queue", "Played tracks", "50", 10, 100, unit: Percent,
+            tip: "How strongly tracks already played still show."),
+
+        // Controls
+        Number(ControlsSection, ThemeKeys.ScrollBarWidth, "Scrollbars", "Width", "10", 4, 20),
+        Toggle(ControlsSection, ThemeKeys.ScrollBarAutoThin, "Scrollbars", "Thin until hovered", true),
+        Number(ControlsSection, ThemeKeys.SliderTrackHeight, "Seek and volume", "Bar thickness", "4", 2, 12),
+        Number(ControlsSection, ThemeKeys.SliderKnobSize, "Seek and volume", "Knob size", "12", 0, 24, tip: "0 hides the knob."),
+        Number(ControlsSection, ThemeKeys.IconSize, "Player buttons", "Icon size", "16", 10, 28),
+        Number(ControlsSection, ThemeKeys.PlayButtonSize, "Player buttons", "Play button", "44", 28, 72),
+    ];
+
+    private static ThemeParameter Color(string key, string group, string label, string value, string tip = "") => new()
+    {
+        Key = key,
+        Section = ColorsSection,
+        Group = group,
+        Label = label,
+        Kind = ThemeParameterKind.Color,
+        DefaultValue = value,
+        Tip = tip,
+    };
+
+    private static ThemeParameter Number(
+        string section,
+        string key,
+        string group,
+        string label,
+        string value,
+        double minimum,
+        double maximum,
+        double step = 1,
+        string unit = Pixels,
+        string tip = "") => new()
+    {
+        Key = key,
+        Section = section,
+        Group = group,
+        Label = label,
+        Kind = ThemeParameterKind.Number,
+        DefaultValue = value,
+        Minimum = minimum,
+        Maximum = maximum,
+        Step = step,
+        Unit = unit,
+        Tip = tip,
+    };
+
+    private static ThemeParameter Toggle(string section, string key, string group, string label, bool value, string tip = "") => new()
+    {
+        Key = key,
+        Section = section,
+        Group = group,
+        Label = label,
+        Kind = ThemeParameterKind.Toggle,
+        DefaultValue = FormatToggle(value),
+        Tip = tip,
+    };
+
+    private static ThemeParameter Choice(
+        string section, string key, string group, string label, string value, IReadOnlyList<ThemeChoice> choices, string tip = "") => new()
+    {
+        Key = key,
+        Section = section,
+        Group = group,
+        Label = label,
+        Kind = ThemeParameterKind.Choice,
+        DefaultValue = value,
+        Choices = choices,
+        Tip = tip,
+    };
+
+    private static ThemeParameter Font(string key, string group, string label, string value) => new()
+    {
+        Key = key,
+        Section = TextSection,
+        Group = group,
+        Label = label,
+        Kind = ThemeParameterKind.Font,
+        DefaultValue = value,
+    };
+}

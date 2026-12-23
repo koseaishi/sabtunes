@@ -17,6 +17,8 @@ public sealed class StoragePaths
         DatabasePath = Path.Join(dataRoot, "library.db");
         ThumbnailRoot = Path.Join(dataRoot, "thumbs");
         SettingsPath = Path.Join(dataRoot, "settings.json");
+        ActiveThemePath = Path.Join(dataRoot, "theme.json");
+        ThemesRoot = Path.Join(dataRoot, "themes");
     }
 
     /// <summary>Gets the folder that holds all app data.</summary>
@@ -30,6 +32,12 @@ public sealed class StoragePaths
 
     /// <summary>Gets the user settings file path.</summary>
     public string SettingsPath { get; }
+
+    /// <summary>Gets the file that holds the theme in use.</summary>
+    public string ActiveThemePath { get; }
+
+    /// <summary>Gets the folder of the user's saved themes.</summary>
+    public string ThemesRoot { get; }
 
     /// <summary>Creates the default paths under <c>%APPDATA%\Sabtunes</c>.</summary>
     /// <returns>The default storage paths.</returns>

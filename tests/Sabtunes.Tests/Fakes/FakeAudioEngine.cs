@@ -72,9 +72,12 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
         return true;
     }
 
-    public bool Play(IAudioTrack track)
+    public TimeSpan LastStartAt { get; private set; }
+
+    public bool Play(IAudioTrack track, TimeSpan startAt)
     {
         DropNext();
+        LastStartAt = startAt;
         Played.Add((FakeAudioTrack)track);
         State = PlayerState.Playing;
         return true;

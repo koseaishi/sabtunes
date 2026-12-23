@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Domain;
@@ -111,10 +112,27 @@ internal sealed partial class LibraryRepository : ILibraryRepository
                 AlbumArtist: reader.GetString(2),
                 Title: reader.GetString(3),
                 Year: reader.GetInt32(4),
-                TrackCount: reader.GetInt32(5)));
+                TrackCount: reader.GetInt32(5),
+                DateAddedTicks: reader.GetInt64(6)));
         }
 
         return albums;
+    }
+
+    public IReadOnlyDictionary<long, string> GetAlbumTrackText()
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAlbumTrackTextSql;
+        using var reader = command.ExecuteReader();
+
+        var text = new Dictionary<long, string>();
+        while (reader.Read())
+        {
+            text[reader.GetInt64(0)] = reader.IsDBNull(1) ? "" : reader.GetString(1);
+        }
+
+        return text;
     }
 
     public IReadOnlyList<Track> GetAlbumTracks(long albumId)
@@ -132,6 +150,30 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         }
 
         return tracks;
+    }
+
+    public IReadOnlyList<Track> GetTracksByPath(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0)
+        {
+            return [];
+        }
+
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectTracksByPathSql;
+        command.Parameters.AddWithValue("$paths", JsonSerializer.Serialize(paths));
+        using var reader = command.ExecuteReader();
+
+        var found = new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            var track = ReadTrack(reader);
+            found[track.Path] = track;
+        }
+
+        return paths.Select(path => found.GetValueOrDefault(path)).OfType<Track>().ToList();
     }
 
     public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork()

@@ -42,8 +42,9 @@ public interface IAudioEngine
 
     /// <summary>Stops whatever is playing and starts this track.</summary>
     /// <param name="track">An opened track.</param>
+    /// <param name="startAt">Where in the track to start; <see cref="TimeSpan.Zero"/> for the beginning.</param>
     /// <returns><see langword="false"/> when the track could not be started (the reason is logged).</returns>
-    bool Play(IAudioTrack track);
+    bool Play(IAudioTrack track, TimeSpan startAt);
 
     /// <summary>
     /// Sets the track to start the instant the current one ends, replacing a queued track that has not started.

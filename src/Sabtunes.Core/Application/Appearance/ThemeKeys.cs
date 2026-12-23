@@ -1,0 +1,217 @@
+namespace Sabtunes.Core.Application.Appearance;
+
+/// <summary>
+/// The keys of every theme parameter, as theme files store them. <see cref="ThemeCatalog"/> describes each one.
+/// </summary>
+public static class ThemeKeys
+{
+    /// <summary>Window background.</summary>
+    public const string WindowColor = "color.window";
+
+    /// <summary>Title bar background.</summary>
+    public const string TitleBarColor = "color.titleBar";
+
+    /// <summary>Toolbar and transport bar background.</summary>
+    public const string BarColor = "color.bars";
+
+    /// <summary>Album panel and right panel background.</summary>
+    public const string PanelColor = "color.panels";
+
+    /// <summary>Divider lines and splitters.</summary>
+    public const string SeparatorColor = "color.separator";
+
+    /// <summary>Shown where an album has no cover.</summary>
+    public const string TilePlaceholderColor = "color.tilePlaceholder";
+
+    /// <summary>Main text.</summary>
+    public const string TextColor = "color.text";
+
+    /// <summary>Secondary text: artists, durations, labels.</summary>
+    public const string MutedTextColor = "color.textMuted";
+
+    /// <summary>Accent: the playing track, hovered borders.</summary>
+    public const string AccentColor = "color.accent";
+
+    /// <summary>Buttons, fields and badges.</summary>
+    public const string ControlColor = "color.control";
+
+    /// <summary>Control borders.</summary>
+    public const string ControlBorderColor = "color.controlBorder";
+
+    /// <summary>Hovered rows and tiles.</summary>
+    public const string HoverColor = "color.hover";
+
+    /// <summary>Selected rows and tiles.</summary>
+    public const string SelectedColor = "color.selected";
+
+    /// <summary>Context menu and drop-down background.</summary>
+    public const string MenuColor = "color.menu";
+
+    /// <summary>The played part of the seek and volume bars.</summary>
+    public const string SliderFillColor = "color.sliderFill";
+
+    /// <summary>The rest of the seek and volume bars.</summary>
+    public const string SliderTrackColor = "color.sliderTrack";
+
+    /// <summary>The seek and volume knob.</summary>
+    public const string SliderKnobColor = "color.sliderKnob";
+
+    /// <summary>Scrollbar thumb.</summary>
+    public const string ScrollThumbColor = "color.scrollThumb";
+
+    /// <summary>Scrollbar thumb while hovered or dragged.</summary>
+    public const string ScrollThumbHoverColor = "color.scrollThumbHover";
+
+    /// <summary>Scrollbar track.</summary>
+    public const string ScrollTrackColor = "color.scrollTrack";
+
+    /// <summary>Hovered minimize and maximize buttons.</summary>
+    public const string CaptionHoverColor = "color.captionHover";
+
+    /// <summary>Hovered close button.</summary>
+    public const string CloseHoverColor = "color.closeHover";
+
+    /// <summary>The interface font.</summary>
+    public const string UiFont = "font.ui";
+
+    /// <summary>Base text size.</summary>
+    public const string BaseFontSize = "font.size";
+
+    /// <summary>Album tile title size.</summary>
+    public const string TileTitleSize = "font.tileTitleSize";
+
+    /// <summary>Album tile title weight.</summary>
+    public const string TileTitleWeight = "font.tileTitleWeight";
+
+    /// <summary>Album tile artist line size.</summary>
+    public const string TileSubtitleSize = "font.tileSubtitleSize";
+
+    /// <summary>Album panel title size.</summary>
+    public const string AlbumTitleSize = "font.albumTitleSize";
+
+    /// <summary>Now playing title size.</summary>
+    public const string NowPlayingTitleSize = "font.nowPlayingTitleSize";
+
+    /// <summary>Now playing artist size.</summary>
+    public const string NowPlayingArtistSize = "font.nowPlayingArtistSize";
+
+    /// <summary>Panel headers such as "Queue".</summary>
+    public const string HeaderSize = "font.headerSize";
+
+    /// <summary>Weight of titles in panels and lists.</summary>
+    public const string TitleWeight = "font.titleWeight";
+
+    /// <summary>Cover size in the album grid.</summary>
+    public const string GridArtSize = "grid.artSize";
+
+    /// <summary>Space around each album tile.</summary>
+    public const string GridTilePadding = "grid.tilePadding";
+
+    /// <summary>Space around the whole grid.</summary>
+    public const string GridPadding = "grid.padding";
+
+    /// <summary>How spare width is shared between tiles.</summary>
+    public const string GridSpacing = "grid.spacing";
+
+    /// <summary>Corner radius of the tile highlight.</summary>
+    public const string GridTileCorner = "grid.tileCorner";
+
+    /// <summary>Corner radius of the covers in the grid.</summary>
+    public const string GridArtCorner = "grid.artCorner";
+
+    /// <summary>Gap between the cover and the title.</summary>
+    public const string GridTextGap = "grid.textGap";
+
+    /// <summary>Show album titles under covers.</summary>
+    public const string GridShowTitle = "grid.showTitle";
+
+    /// <summary>Show artists under covers.</summary>
+    public const string GridShowSubtitle = "grid.showSubtitle";
+
+    /// <summary>Title bar height.</summary>
+    public const string TitleBarHeight = "layout.titleBarHeight";
+
+    /// <summary>Show the library folder chips in the toolbar.</summary>
+    public const string ShowFolders = "layout.showFolders";
+
+    /// <summary>Toolbar padding.</summary>
+    public const string ToolbarPadding = "layout.toolbarPadding";
+
+    /// <summary>Album panel width.</summary>
+    public const string AlbumPanelWidth = "layout.albumPanelWidth";
+
+    /// <summary>Album panel cover size.</summary>
+    public const string AlbumCoverSize = "layout.albumCoverSize";
+
+    /// <summary>Right panel width.</summary>
+    public const string RightPanelWidth = "layout.rightPanelWidth";
+
+    /// <summary>Share of the right panel's height the queue takes, in percent.</summary>
+    public const string QueueShare = "layout.queueShare";
+
+    /// <summary>Padding inside the side panels.</summary>
+    public const string PanelPadding = "layout.panelPadding";
+
+    /// <summary>Corner radius of the large covers.</summary>
+    public const string CoverCorner = "layout.coverCorner";
+
+    /// <summary>Show the now playing file details.</summary>
+    public const string ShowDetails = "layout.showDetails";
+
+    /// <summary>Show the quality badge.</summary>
+    public const string ShowQualityBadge = "layout.showQualityBadge";
+
+    /// <summary>Transport bar cover size.</summary>
+    public const string TransportCoverSize = "layout.transportCoverSize";
+
+    /// <summary>Width of the track info in the transport bar.</summary>
+    public const string TransportInfoWidth = "layout.transportInfoWidth";
+
+    /// <summary>Volume slider width.</summary>
+    public const string VolumeWidth = "layout.volumeWidth";
+
+    /// <summary>Transport bar padding.</summary>
+    public const string TransportPadding = "layout.transportPadding";
+
+    /// <summary>Corner radius of buttons and fields.</summary>
+    public const string ControlCorner = "layout.controlCorner";
+
+    /// <summary>Corner radius of menus.</summary>
+    public const string MenuCorner = "layout.menuCorner";
+
+    /// <summary>Corner radius of badges and chips.</summary>
+    public const string BadgeCorner = "layout.badgeCorner";
+
+    /// <summary>Vertical padding of track and queue rows.</summary>
+    public const string RowPadding = "list.rowPadding";
+
+    /// <summary>Corner radius of row highlights.</summary>
+    public const string RowCorner = "list.rowCorner";
+
+    /// <summary>Width of the track number column.</summary>
+    public const string NumberColumnWidth = "list.numberWidth";
+
+    /// <summary>Show the artist line under track titles.</summary>
+    public const string ShowTrackArtist = "list.showArtist";
+
+    /// <summary>Opacity of already played queue rows, in percent.</summary>
+    public const string PlayedOpacity = "list.playedOpacity";
+
+    /// <summary>Scrollbar width.</summary>
+    public const string ScrollBarWidth = "scroll.width";
+
+    /// <summary>Keep scrollbars thin until hovered.</summary>
+    public const string ScrollBarAutoThin = "scroll.autoThin";
+
+    /// <summary>Seek and volume bar thickness.</summary>
+    public const string SliderTrackHeight = "slider.trackHeight";
+
+    /// <summary>Seek and volume knob size.</summary>
+    public const string SliderKnobSize = "slider.knobSize";
+
+    /// <summary>Transport icon size.</summary>
+    public const string IconSize = "button.iconSize";
+
+    /// <summary>Play button size.</summary>
+    public const string PlayButtonSize = "button.playSize";
+}

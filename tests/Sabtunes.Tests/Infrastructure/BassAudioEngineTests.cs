@@ -54,7 +54,7 @@ public sealed class BassAudioEngineTests : IDisposable
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(600)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromMilliseconds(600)), 0, out var second, out _));
 
-        Assert.True(_engine.Play(first));
+        Assert.True(_engine.Play(first, TimeSpan.Zero));
         Assert.True(_engine.TryQueueNext(second));
         Assert.Equal(PlayerState.Playing, _engine.State);
 
@@ -72,7 +72,7 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("short.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("late.wav", TimeSpan.FromSeconds(2)), 0, out var late, out _));
-        _engine.Play(first);
+        _engine.Play(first, TimeSpan.Zero);
 
         // The track's data is used up but its end is not heard yet: the "last half-second" window.
         await WaitUntilAsync(() => _engine.IsMixingSourceExhausted);
@@ -89,7 +89,7 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first);
+        _engine.Play(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
 
         await WaitUntilAsync(() => _engine.IsNextCommitted);
@@ -105,7 +105,7 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(1500)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first);
+        _engine.Play(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
         await WaitUntilAsync(() => _engine.IsNextCommitted);
 
@@ -122,7 +122,7 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first);
+        _engine.Play(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
         await WaitUntilAsync(() => _engine.IsNextCommitted);
 
@@ -144,7 +144,7 @@ public sealed class BassAudioEngineTests : IDisposable
 
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(800)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromMilliseconds(800)), 0, out var second, out _));
-        _engine.Play(first);
+        _engine.Play(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
 
         Assert.True(_engine.ClearNext());
@@ -159,7 +159,7 @@ public sealed class BassAudioEngineTests : IDisposable
         var ended = new TaskCompletionSource();
         _engine.PlaybackEnded += (_, _) => ended.TrySetResult();
         Assert.True(_engine.TryOpen(WriteSineWav("long.wav", TimeSpan.FromSeconds(30)), 0, out var track, out _));
-        _engine.Play(track);
+        _engine.Play(track, TimeSpan.Zero);
 
         _engine.Seek(TimeSpan.FromSeconds(29));
 
@@ -172,7 +172,7 @@ public sealed class BassAudioEngineTests : IDisposable
     {
         Assert.True(_engine.TryOpen(WriteSineWav("long.wav", TimeSpan.FromSeconds(3)), 0, out var track, out _));
 
-        _engine.Play(track);
+        _engine.Play(track, TimeSpan.Zero);
         await Task.Delay(TimeSpan.FromMilliseconds(700));
 
         Assert.True(_engine.Position > TimeSpan.Zero);

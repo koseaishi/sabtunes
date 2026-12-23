@@ -15,6 +15,7 @@ public sealed class AlbumTileViewModel
     {
         ArgumentNullException.ThrowIfNull(album);
 
+        Album = album;
         AlbumId = album.Id;
         Title = album.Title.Length > 0 ? album.Title : UnknownAlbumTitle;
         Thumbnail = new ThumbnailReference(thumbnailPath);
@@ -24,6 +25,8 @@ public sealed class AlbumTileViewModel
             ? string.Create(CultureInfo.InvariantCulture, $"{artist} · {album.Year}")
             : artist;
     }
+
+    public AlbumSummary Album { get; }
 
     public long AlbumId { get; }
 

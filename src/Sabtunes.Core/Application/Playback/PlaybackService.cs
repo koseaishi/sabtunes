@@ -41,6 +41,10 @@ public sealed partial class PlaybackService : IDisposable
     // The item being opened to become _next.
     private QueueItem? _openingNext;
 
+    // A track restored from the last session, not opened yet, and where it was stopped.
+    private QueueItem? _resumeItem;
+    private TimeSpan _resumePosition;
+
     // Bumped when a newer action makes files still being opened irrelevant.
     private int _startVersion;
     private int _followVersion;
@@ -83,10 +87,10 @@ public sealed partial class PlaybackService : IDisposable
     public PlayerState State => _engine.State;
 
     /// <summary>Gets the position in the current track.</summary>
-    public TimeSpan Position => _engine.Position;
+    public TimeSpan Position => IsResumePending ? _resumePosition : _engine.Position;
 
     /// <summary>Gets the length of the current track.</summary>
-    public TimeSpan Duration => _engine.Duration;
+    public TimeSpan Duration => IsResumePending && _resumeItem is { } resume ? resume.Track.Duration : _engine.Duration;
 
     /// <summary>Gets or sets the volume, from 0 to 1.</summary>
     public double Volume
@@ -97,6 +101,33 @@ public sealed partial class PlaybackService : IDisposable
 
     // Queue actions apply relative to the track being started if there is one, else the one playing.
     private QueueItem? Anchor => _starting ?? _current;
+
+    // The restored track is shown as current but only opened when the user presses play.
+    private bool IsResumePending =>
+        _resumeItem is not null && _resumeItem == _current && _starting is null && _engine.State == PlayerState.Stopped;
+
+    /// <summary>
+    /// Puts back the queue from the last session without playing: the current track is shown, and play
+    /// starts it where it was stopped. Does nothing once the queue has been used.
+    /// </summary>
+    /// <param name="tracks">The queue.</param>
+    /// <param name="currentIndex">The track that was current.</param>
+    /// <param name="position">Where in that track playback was.</param>
+    public void Restore(IReadOnlyList<Track> tracks, int currentIndex, TimeSpan position)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (tracks.Count == 0 || _queue.Count > 0 || _current is not null || _starting is not null)
+        {
+            return;
+        }
+
+        _queue.AddRange(tracks.Select(track => new QueueItem(track)));
+        _current = _queue[Math.Clamp(currentIndex, 0, _queue.Count - 1)];
+        _resumeItem = _current;
+        _resumePosition = position < TimeSpan.Zero || position >= _current.Track.Duration ? TimeSpan.Zero : position;
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Replaces the queue and starts playing at the given track.</summary>
     /// <param name="tracks">The new queue.</param>
@@ -249,9 +280,9 @@ public sealed partial class PlaybackService : IDisposable
         }
 
         var previous = ItemBefore(anchor);
-        if (_starting is null && (previous is null || _engine.Position > RestartThreshold))
+        if (_starting is null && (previous is null || Position > RestartThreshold))
         {
-            _engine.Seek(TimeSpan.Zero);
+            Seek(TimeSpan.Zero);
             return Task.CompletedTask;
         }
 
@@ -260,7 +291,16 @@ public sealed partial class PlaybackService : IDisposable
 
     /// <summary>Moves the current track to a position.</summary>
     /// <param name="position">The new position.</param>
-    public void Seek(TimeSpan position) => _engine.Seek(position);
+    public void Seek(TimeSpan position)
+    {
+        if (IsResumePending)
+        {
+            _resumePosition = position;
+            return;
+        }
+
+        _engine.Seek(position);
+    }
 
     /// <inheritdoc/>
     public void Dispose()
@@ -344,6 +384,11 @@ public sealed partial class PlaybackService : IDisposable
         _followVersion++;
         _openingNext = null;
 
+        // Any start uses up the restored position: it applies only if the restored track is the one started.
+        var resumeItem = _resumeItem;
+        var resumePosition = _resumePosition;
+        _resumeItem = null;
+
         for (QueueItem? candidate = item; candidate is not null; candidate = ItemAfter(candidate))
         {
             _starting = candidate;
@@ -355,7 +400,8 @@ public sealed partial class PlaybackService : IDisposable
                 return;
             }
 
-            if (audio is null || !_engine.Play(audio))
+            var startAt = candidate == resumeItem ? resumePosition : TimeSpan.Zero;
+            if (audio is null || !_engine.Play(audio, startAt))
             {
                 continue;
             }

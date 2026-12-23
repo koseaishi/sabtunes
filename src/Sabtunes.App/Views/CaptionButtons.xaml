@@ -1,0 +1,32 @@
+<UserControl x:Class="Sabtunes.App.Views.CaptionButtons"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
+  <!-- Minimize, maximize/restore and close, drawn by us. Commands are handled by ChromeWindow. -->
+  <StackPanel Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+    <Button Style="{StaticResource CaptionButtonStyle}" Content="&#xE921;" ToolTip="Minimize"
+            Command="{x:Static SystemCommands.MinimizeWindowCommand}" />
+    <!-- Defaults are setters, not attributes: attributes would win over the trigger and the button would never become restore. -->
+    <Button x:Name="MaximizeButton">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+          <Setter Property="Content" Value="&#xE922;" />
+          <Setter Property="ToolTip" Value="Maximize" />
+          <Setter Property="Command" Value="{x:Static SystemCommands.MaximizeWindowCommand}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+              <Setter Property="Content" Value="&#xE923;" />
+              <Setter Property="ToolTip" Value="Restore" />
+              <Setter Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="NoResize">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+    <Button Style="{StaticResource CloseCaptionButtonStyle}" Content="&#xE8BB;" ToolTip="Close"
+            Command="{x:Static SystemCommands.CloseWindowCommand}" />
+  </StackPanel>
+</UserControl>

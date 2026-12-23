@@ -6,9 +6,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Hosting;
 using Sabtunes.App.Services;
+using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
+using Sabtunes.App.ViewModels.Studio;
 using Sabtunes.App.Views;
 using Sabtunes.Core;
+using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Infrastructure;
 
 namespace Sabtunes.App;
@@ -37,6 +40,11 @@ public partial class App : Application
         RegisterGlobalExceptionHandlers();
         LogStarting(_logger, typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown");
 
+        // The theme's resources must exist before any window is built from them.
+        _host.Services.GetRequiredService<ThemeService>().Initialize();
+        _host.Services.GetRequiredService<ThemeApplier>().Attach(Resources);
+        _host.Services.GetRequiredService<ThemeAutoSave>().Start();
+
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
@@ -48,6 +56,8 @@ public partial class App : Application
         {
             LogExiting(_logger, e.ApplicationExitCode);
         }
+
+        _host?.Services.GetService<ThemeService>()?.SaveActive();
 
         // Disposing the host flushes and closes the log file.
         _host?.Dispose();
@@ -70,8 +80,16 @@ public partial class App : Application
         builder.Services.AddSingleton<AlbumDetailsViewModel>();
         builder.Services.AddSingleton<NowPlayingViewModel>();
         builder.Services.AddSingleton<QueueViewModel>();
+        builder.Services.AddSingleton<PanelLayoutViewModel>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainWindow>();
+
+        builder.Services.AddSingleton<ThemeApplier>();
+        builder.Services.AddSingleton<ThemeAutoSave>();
+        builder.Services.AddSingleton<IThemeFiles, WpfThemeFiles>();
+        builder.Services.AddTransient<ThemeStudioViewModel>();
+        builder.Services.AddSingleton<ThemeStudioLauncher>();
+        builder.Services.AddSingleton<SystemMediaSession>();
 
         return builder.Build();
     }

@@ -1,0 +1,184 @@
+using System.Windows;
+using System.Windows.Media;
+using Sabtunes.Core.Application.Appearance;
+using WpfToolkit.Controls;
+
+namespace Sabtunes.App.Theming;
+
+/// <summary>
+/// Turns theme values into the WPF resources the views use through <c>DynamicResource</c>.
+/// One theme value can feed several resources (a tile's size depends on its cover, padding and text).
+/// </summary>
+internal static class ThemeResources
+{
+    // Rows and chips keep fixed side padding; the theme sets the vertical part.
+    private const double RowSidePadding = 8;
+    private const double BarSidePadding = 12;
+    private const double SliderHitHeight = 20;
+    private const double SliderKnobClearance = 8;
+    private const double PlayIconScale = 0.45;
+    private const double ThinScrollBarScale = 0.4;
+    private const double MinimumThinScrollBar = 3;
+    private const double PercentScale = 100;
+
+    // The scrollbar template keeps this much space between the thumb and the edge.
+    private const double ScrollBarInset = 2;
+
+    /// <summary>Gets every resource the theme drives, with how to build it from a theme.</summary>
+    public static IReadOnlyList<(string Key, Func<Theme, object> Create)> All { get; } =
+    [
+        // Colours
+        ("WindowBackgroundBrush", theme => Brush(theme, ThemeKeys.WindowColor)),
+        ("TitleBarBrush", theme => Brush(theme, ThemeKeys.TitleBarColor)),
+        ("ToolbarBackgroundBrush", theme => Brush(theme, ThemeKeys.BarColor)),
+        ("PanelBackgroundBrush", theme => Brush(theme, ThemeKeys.PanelColor)),
+        ("SeparatorBrush", theme => Brush(theme, ThemeKeys.SeparatorColor)),
+        ("TilePlaceholderBrush", theme => Brush(theme, ThemeKeys.TilePlaceholderColor)),
+        ("PrimaryTextBrush", theme => Brush(theme, ThemeKeys.TextColor)),
+        ("SecondaryTextBrush", theme => Brush(theme, ThemeKeys.MutedTextColor)),
+        ("AccentBrush", theme => Brush(theme, ThemeKeys.AccentColor)),
+        ("ControlBackgroundBrush", theme => Brush(theme, ThemeKeys.ControlColor)),
+        ("ControlBorderBrush", theme => Brush(theme, ThemeKeys.ControlBorderColor)),
+        ("HoverBackgroundBrush", theme => Brush(theme, ThemeKeys.HoverColor)),
+        ("SelectedBackgroundBrush", theme => Brush(theme, ThemeKeys.SelectedColor)),
+        ("MenuBackgroundBrush", theme => Brush(theme, ThemeKeys.MenuColor)),
+        ("SliderFillBrush", theme => Brush(theme, ThemeKeys.SliderFillColor)),
+        ("SliderTrackBrush", theme => Brush(theme, ThemeKeys.SliderTrackColor)),
+        ("SliderKnobBrush", theme => Brush(theme, ThemeKeys.SliderKnobColor)),
+        ("ScrollThumbBrush", theme => Brush(theme, ThemeKeys.ScrollThumbColor)),
+        ("ScrollThumbHoverBrush", theme => Brush(theme, ThemeKeys.ScrollThumbHoverColor)),
+        ("ScrollTrackBrush", theme => Brush(theme, ThemeKeys.ScrollTrackColor)),
+        ("CaptionHoverBrush", theme => Brush(theme, ThemeKeys.CaptionHoverColor)),
+        ("CloseHoverBrush", theme => Brush(theme, ThemeKeys.CloseHoverColor)),
+
+        // Text
+        ("UiFontFamily", theme => new FontFamily(theme.GetValue(ThemeKeys.UiFont))),
+        ("BaseFontSize", theme => theme.GetNumber(ThemeKeys.BaseFontSize)),
+        ("TitleFontWeight", theme => Weight(theme, ThemeKeys.TitleWeight)),
+        ("TileTitleFontSize", theme => theme.GetNumber(ThemeKeys.TileTitleSize)),
+        ("TileTitleFontWeight", theme => Weight(theme, ThemeKeys.TileTitleWeight)),
+        ("TileSubtitleFontSize", theme => theme.GetNumber(ThemeKeys.TileSubtitleSize)),
+        ("AlbumTitleFontSize", theme => theme.GetNumber(ThemeKeys.AlbumTitleSize)),
+        ("NowPlayingTitleFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingTitleSize)),
+        ("NowPlayingArtistFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingArtistSize)),
+        ("HeaderFontSize", theme => theme.GetNumber(ThemeKeys.HeaderSize)),
+
+        // Album grid
+        ("TileArtSize", theme => theme.GetNumber(ThemeKeys.GridArtSize)),
+        ("AlbumTileSize", TileSize),
+        ("TilePadding", theme => new Thickness(theme.GetNumber(ThemeKeys.GridTilePadding))),
+        ("AlbumGridPadding", theme => new Thickness(theme.GetNumber(ThemeKeys.GridPadding))),
+        ("AlbumGridSpacingMode", theme => Enum.Parse<SpacingMode>(theme.GetValue(ThemeKeys.GridSpacing))),
+        ("TileCornerRadius", theme => Corner(theme, ThemeKeys.GridTileCorner)),
+        ("TileArtCornerRadius", theme => Corner(theme, ThemeKeys.GridArtCorner)),
+        ("TileTextMargin", theme => new Thickness(0, theme.GetNumber(ThemeKeys.GridTextGap), 0, 0)),
+        ("TileTitleVisibility", theme => Visible(theme, ThemeKeys.GridShowTitle)),
+        ("TileSubtitleVisibility", theme => Visible(theme, ThemeKeys.GridShowSubtitle)),
+
+        // Layout
+        ("TitleBarHeight", theme => theme.GetNumber(ThemeKeys.TitleBarHeight)),
+        ("ToolbarPadding", theme => BarPadding(theme, ThemeKeys.ToolbarPadding)),
+        ("FoldersVisibility", theme => Visible(theme, ThemeKeys.ShowFolders)),
+        ("AlbumPanelWidth", theme => theme.GetNumber(ThemeKeys.AlbumPanelWidth)),
+        ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
+        ("AlbumCoverColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.AlbumCoverSize))),
+        ("RightPanelWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.RightPanelWidth))),
+        ("RightPanelMinWidth", _ => ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Minimum),
+        ("RightPanelMaxWidth", _ => ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Maximum),
+        ("NowPlayingRowHeight", theme => new GridLength(PercentScale - theme.GetNumber(ThemeKeys.QueueShare), GridUnitType.Star)),
+        ("QueueRowHeight", theme => new GridLength(theme.GetNumber(ThemeKeys.QueueShare), GridUnitType.Star)),
+        ("PanelPadding", theme => new Thickness(theme.GetNumber(ThemeKeys.PanelPadding))),
+        ("CoverCornerRadius", theme => Corner(theme, ThemeKeys.CoverCorner)),
+        ("QualityBadgeVisibility", theme => Visible(theme, ThemeKeys.ShowQualityBadge)),
+        ("DetailsVisibility", theme => Visible(theme, ThemeKeys.ShowDetails)),
+        ("TransportCoverSize", theme => theme.GetNumber(ThemeKeys.TransportCoverSize)),
+        ("TransportInfoWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.TransportInfoWidth))),
+        ("VolumeWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.VolumeWidth))),
+        ("TransportPadding", theme => BarPadding(theme, ThemeKeys.TransportPadding)),
+        ("ControlCornerRadius", theme => Corner(theme, ThemeKeys.ControlCorner)),
+        ("MenuCornerRadius", theme => Corner(theme, ThemeKeys.MenuCorner)),
+        ("BadgeCornerRadius", theme => Corner(theme, ThemeKeys.BadgeCorner)),
+
+        // Lists
+        ("RowPadding", theme => new Thickness(RowSidePadding, theme.GetNumber(ThemeKeys.RowPadding), RowSidePadding, theme.GetNumber(ThemeKeys.RowPadding))),
+        ("RowCornerRadius", theme => Corner(theme, ThemeKeys.RowCorner)),
+        ("NumberColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.NumberColumnWidth))),
+        ("TrackArtistVisibility", theme => Visible(theme, ThemeKeys.ShowTrackArtist)),
+        ("PlayedOpacity", theme => theme.GetNumber(ThemeKeys.PlayedOpacity) / PercentScale),
+
+        // Controls
+        ("ScrollBarWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth)),
+        ("ScrollBarRestingWidth", theme => ScrollBarRestingWidth(theme)),
+        ("ScrollBarTotalWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset),
+        ("SliderTrackHeight", theme => theme.GetNumber(ThemeKeys.SliderTrackHeight)),
+        ("SliderTrackCornerRadius", theme => new CornerRadius(theme.GetNumber(ThemeKeys.SliderTrackHeight) / 2)),
+        ("SliderKnobSize", theme => theme.GetNumber(ThemeKeys.SliderKnobSize)),
+        ("SliderHeight", theme => Math.Max(SliderHitHeight, theme.GetNumber(ThemeKeys.SliderKnobSize) + SliderKnobClearance)),
+        ("IconFontSize", theme => theme.GetNumber(ThemeKeys.IconSize)),
+        ("PlayButtonSize", theme => theme.GetNumber(ThemeKeys.PlayButtonSize)),
+        ("PlayIconFontSize", theme => Math.Round(theme.GetNumber(ThemeKeys.PlayButtonSize) * PlayIconScale)),
+    ];
+
+    /// <summary>Builds a frozen brush from a colour value.</summary>
+    /// <param name="color">The colour.</param>
+    /// <returns>The brush.</returns>
+    public static SolidColorBrush ToBrush(ThemeColor color)
+    {
+        var brush = new SolidColorBrush(ToColor(color));
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>Converts a theme colour to a WPF colour.</summary>
+    /// <param name="color">The colour.</param>
+    /// <returns>The WPF colour.</returns>
+    public static Color ToColor(ThemeColor color) => Color.FromArgb(color.A, color.R, color.G, color.B);
+
+    private static SolidColorBrush Brush(Theme theme, string key) => ToBrush(theme.GetColor(key));
+
+    private static CornerRadius Corner(Theme theme, string key) => new(theme.GetNumber(key));
+
+    private static Visibility Visible(Theme theme, string key) => theme.GetToggle(key) ? Visibility.Visible : Visibility.Collapsed;
+
+    private static Thickness BarPadding(Theme theme, string key) =>
+        new(BarSidePadding, theme.GetNumber(key), BarSidePadding, theme.GetNumber(key));
+
+    private static FontWeight Weight(Theme theme, string key) =>
+        new FontWeightConverter().ConvertFromInvariantString(theme.GetValue(key)) is FontWeight weight ? weight : FontWeights.Normal;
+
+    private static double ScrollBarRestingWidth(Theme theme)
+    {
+        var width = theme.GetNumber(ThemeKeys.ScrollBarWidth);
+        return theme.GetToggle(ThemeKeys.ScrollBarAutoThin)
+            ? Math.Max(MinimumThinScrollBar, Math.Round(width * ThinScrollBarScale))
+            : width;
+    }
+
+    // Tile = padding + cover + gap + the text lines shown, measured with the theme's font.
+    private static object TileSize(Theme theme)
+    {
+        var padding = theme.GetNumber(ThemeKeys.GridTilePadding);
+        var art = theme.GetNumber(ThemeKeys.GridArtSize);
+        var lineSpacing = new FontFamily(theme.GetValue(ThemeKeys.UiFont)).LineSpacing;
+        var showTitle = theme.GetToggle(ThemeKeys.GridShowTitle);
+        var showSubtitle = theme.GetToggle(ThemeKeys.GridShowSubtitle);
+
+        var text = 0.0;
+        if (showTitle)
+        {
+            text += theme.GetNumber(ThemeKeys.TileTitleSize) * lineSpacing;
+        }
+
+        if (showSubtitle)
+        {
+            text += theme.GetNumber(ThemeKeys.TileSubtitleSize) * lineSpacing;
+        }
+
+        if (showTitle || showSubtitle)
+        {
+            text += theme.GetNumber(ThemeKeys.GridTextGap);
+        }
+
+        return new Size(art + (2 * padding), Math.Ceiling(art + (2 * padding) + text) + 1);
+    }
+}

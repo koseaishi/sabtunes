@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Settings;
 
 namespace Sabtunes.Core;
 
@@ -20,6 +22,8 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ArtworkService>();
         services.AddOptions<PlaybackOptions>();
         services.AddSingleton<PlaybackService>();
+        services.AddSingleton<ThemeService>();
+        services.AddSingleton<UserSettingsService>();
         return services;
     }
 }
