@@ -66,6 +66,16 @@ internal sealed partial class LibraryRepository
         ORDER BY album_artist COLLATE NOCASE, year, title COLLATE NOCASE;
         """;
 
+    private const string SelectAlbumTracksSql = """
+        SELECT t.path, t.size, t.modified_ticks, t.title, t.artist, t.album_artist, t.album,
+               t.disc_number, t.track_number, t.year, t.genre, t.duration_ms,
+               t.replaygain_track_db, t.replaygain_album_db
+        FROM tracks t
+        JOIN albums a ON a.key = t.album_key
+        WHERE a.id = $album_id
+        ORDER BY t.disc_number, t.track_number, t.path;
+        """;
+
     private const string SelectAlbumsNeedingArtworkSql = """
         SELECT id, key, cover_track_path, source_modified_ticks
         FROM albums

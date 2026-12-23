@@ -1,0 +1,35 @@
+using System.Globalization;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.App.ViewModels;
+
+/// <summary>
+/// One tile in the album grid. Immutable and small: the grid may hold tens of thousands.
+/// </summary>
+public sealed class AlbumTileViewModel
+{
+    private const string UnknownAlbumTitle = "Unknown album";
+    private const string UnknownArtistName = "Unknown artist";
+
+    public AlbumTileViewModel(AlbumSummary album, string thumbnailPath)
+    {
+        ArgumentNullException.ThrowIfNull(album);
+
+        AlbumId = album.Id;
+        Title = album.Title.Length > 0 ? album.Title : UnknownAlbumTitle;
+        Thumbnail = new ThumbnailReference(thumbnailPath);
+
+        var artist = album.AlbumArtist.Length > 0 ? album.AlbumArtist : UnknownArtistName;
+        Subtitle = album.Year > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{artist} · {album.Year}")
+            : artist;
+    }
+
+    public long AlbumId { get; }
+
+    public string Title { get; }
+
+    public string Subtitle { get; }
+
+    public ThumbnailReference Thumbnail { get; }
+}

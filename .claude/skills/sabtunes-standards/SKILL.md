@@ -126,6 +126,7 @@ Rules follow Stephen Cleary's async best practices and David Fowler's AsyncGuida
 - `async void` only for event handlers. Wrap their body in try/catch-and-log; an exception escaping `async void` crashes the app.
 - Accept a `CancellationToken` (last parameter, named `cancellationToken`) on every operation that can be long or user-cancelled: scans, artwork loading, DB queries, searches, network.
 - Library code in `Core` and `Infrastructure` uses `ConfigureAwait(false)`. ViewModels and Views do not (they must resume on the UI thread).
+- Exception: a Core service documented as UI-thread-affine (e.g. `PlaybackService`, which owns the play queue and raises events the UI binds to) writes `ConfigureAwait(true)` explicitly, so the intent is visible and CA2007 stays satisfied.
 - `Task.Run` is for CPU-bound or blocking work called from the UI layer. Do not wrap already-async APIs in it.
 - No fire-and-forget without an owner. Background work runs in a hosted service, a `Channel<T>` consumer, or a tracked task whose exceptions are observed and logged.
 - Microsoft.Data.Sqlite async methods run synchronously. See `references/data-and-io.md` for how to keep DB work off the UI thread.

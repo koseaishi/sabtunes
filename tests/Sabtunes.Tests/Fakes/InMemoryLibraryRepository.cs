@@ -43,6 +43,8 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 
     public IReadOnlyList<AlbumSummary> GetAlbums() => [];
 
+    public IReadOnlyList<Track> GetAlbumTracks(long albumId) => [];
+
     public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork() => AlbumsNeedingArtwork.ToList();
 
     public void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums) => ArtworkChecked.AddRange(albums);

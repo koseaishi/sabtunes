@@ -86,6 +86,27 @@ public sealed class LibraryRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void GetAlbumTracks_ReturnsTracksInDiscAndTrackOrder()
+    {
+        _repository.UpsertTracks(
+        [
+            CreateTrack(@"C:\M\A\d2-01.flac", discNumber: 2, trackNumber: 1),
+            CreateTrack(@"C:\M\A\d1-02.flac", discNumber: 1, trackNumber: 2),
+            CreateTrack(@"C:\M\A\d1-01.flac", discNumber: 1, trackNumber: 1),
+            CreateTrack(@"C:\M\B\01.flac", album: "Other"),
+        ]);
+        _repository.RebuildAlbums(Now);
+        var album = _repository.GetAlbums().Single(summary => summary.Title == "Album");
+
+        var tracks = _repository.GetAlbumTracks(album.Id);
+
+        Assert.Equal(
+            [@"C:\M\A\d1-01.flac", @"C:\M\A\d1-02.flac", @"C:\M\A\d2-01.flac"],
+            tracks.Select(track => track.Path));
+        Assert.Equal(TimeSpan.FromMinutes(3), tracks[0].Duration);
+    }
+
+    [Fact]
     public void RebuildAlbums_KeepsAlbumIdWhenTracksChange()
     {
         _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac")]);

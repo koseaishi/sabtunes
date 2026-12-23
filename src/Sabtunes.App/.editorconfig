@@ -1,0 +1,3 @@
+[*.cs]
+# View layer must resume on the UI thread, so no ConfigureAwait(false) here.
+dotnet_diagnostic.CA2007.severity = none

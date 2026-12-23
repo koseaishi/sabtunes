@@ -72,5 +72,9 @@ dotnet_naming_style.pascal.capitalization = pascal_case
 # Library code resumes off the UI thread (see sabtunes-standards: Async).
 dotnet_diagnostic.CA2007.severity = warning
 
+# CA1716 guards against names that are keywords in other .NET languages (e.g. VB's Stop, Resume, Error).
+# Sabtunes is C#-only and ships no library for other languages, so player-natural names win.
+dotnet_diagnostic.CA1716.severity = none
+
 # Internal infrastructure classes are created by the DI container, which CA1812 cannot see.
 dotnet_diagnostic.CA1812.severity = none

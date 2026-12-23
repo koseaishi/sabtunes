@@ -117,6 +117,23 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         return albums;
     }
 
+    public IReadOnlyList<Track> GetAlbumTracks(long albumId)
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAlbumTracksSql;
+        command.Parameters.AddWithValue("$album_id", albumId);
+        using var reader = command.ExecuteReader();
+
+        var tracks = new List<Track>();
+        while (reader.Read())
+        {
+            tracks.Add(ReadTrack(reader));
+        }
+
+        return tracks;
+    }
+
     public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork()
     {
         using var connection = _connectionFactory.Open();
@@ -206,6 +223,25 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         parameters["$replaygain_track_db"].Value = (object?)track.ReplayGainTrackDb ?? DBNull.Value;
         parameters["$replaygain_album_db"].Value = (object?)track.ReplayGainAlbumDb ?? DBNull.Value;
     }
+
+    // Column order matches SelectAlbumTracksSql.
+    private static Track ReadTrack(SqliteDataReader reader) => new()
+    {
+        Path = reader.GetString(0),
+        SizeBytes = reader.GetInt64(1),
+        ModifiedUtc = FromTicks(reader.GetInt64(2)),
+        Title = reader.GetString(3),
+        Artist = reader.GetString(4),
+        AlbumArtist = reader.GetString(5),
+        Album = reader.GetString(6),
+        DiscNumber = reader.GetInt32(7),
+        TrackNumber = reader.GetInt32(8),
+        Year = reader.GetInt32(9),
+        Genre = reader.GetString(10),
+        Duration = TimeSpan.FromMilliseconds(reader.GetInt64(11)),
+        ReplayGainTrackDb = reader.IsDBNull(12) ? null : reader.GetDouble(12),
+        ReplayGainAlbumDb = reader.IsDBNull(13) ? null : reader.GetDouble(13),
+    };
 
     private static DateTime FromTicks(long ticks) => new(ticks, DateTimeKind.Utc);
 }

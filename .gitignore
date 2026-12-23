@@ -425,6 +425,8 @@ test-results/
 # Mac bundle stuff
 *.dmg
 *.app
+# Git on Windows matches case-insensitively, so *.app also hides the Sabtunes.App project folder.
+!/src/Sabtunes.App/
 
 # content below from: https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
 # General
@@ -482,3 +484,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# BASS native libraries (fetched by tools/Get-BassLibraries.ps1, not redistributed)
+lib/bass/
+

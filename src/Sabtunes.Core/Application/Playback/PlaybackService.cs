@@ -1,0 +1,486 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.Core.Application.Playback;
+
+/// <summary>
+/// The play queue: what plays now, what plays next, and keeping the following track ready for gapless playback.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Thread-affine like <see cref="IAudioEngine"/>: use it from the UI thread only. Unlike other Core services
+/// its awaits resume on the calling thread (<c>ConfigureAwait(true)</c>) because its state is not synchronized.
+/// </para>
+/// <para>
+/// Queue entries are tracked by identity (<see cref="QueueItem"/>), never by index: files take a while to open,
+/// and the user can reorder the queue meanwhile. Every await is followed by a version check so a slow open
+/// that a newer action made irrelevant is dropped.
+/// </para>
+/// </remarks>
+public sealed partial class PlaybackService : IDisposable
+{
+    // Past this point "previous" restarts the track instead, as most players do.
+    private static readonly TimeSpan RestartThreshold = TimeSpan.FromSeconds(3);
+
+    private readonly IAudioEngine _engine;
+    private readonly PlaybackOptions _options;
+    private readonly ILogger<PlaybackService> _logger;
+    private readonly List<QueueItem> _queue = [];
+
+    // The item the user hears (or heard last, once playback ended).
+    private QueueItem? _current;
+
+    // The item being opened to replace _current; queue actions anchor on it so they apply to what is coming.
+    private QueueItem? _starting;
+
+    // The item handed to the engine to follow _current, and the opened audio that identifies it in engine events.
+    private QueueItem? _next;
+    private IAudioTrack? _nextAudio;
+
+    // The item being opened to become _next.
+    private QueueItem? _openingNext;
+
+    // Bumped when a newer action makes files still being opened irrelevant.
+    private int _startVersion;
+    private int _followVersion;
+
+    /// <summary>Initializes a new instance of the <see cref="PlaybackService"/> class.</summary>
+    /// <param name="engine">Plays audio.</param>
+    /// <param name="options">Playback settings.</param>
+    /// <param name="logger">The logger.</param>
+    public PlaybackService(IAudioEngine engine, IOptions<PlaybackOptions> options, ILogger<PlaybackService> logger)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        _engine = engine;
+        _options = options.Value;
+        _logger = logger;
+
+        _engine.TrackAdvanced += OnTrackAdvanced;
+        _engine.PlaybackEnded += OnPlaybackEnded;
+    }
+
+    /// <summary>Raised when a different track becomes current.</summary>
+    public event EventHandler? CurrentTrackChanged;
+
+    /// <summary>Raised when playing, paused or stopped changes.</summary>
+    public event EventHandler? StateChanged;
+
+    /// <summary>Raised when entries are added to or removed from the queue.</summary>
+    public event EventHandler? QueueChanged;
+
+    /// <summary>Gets the current queue entry, or <see langword="null"/> when nothing has been played.</summary>
+    public QueueItem? CurrentItem => _current;
+
+    /// <summary>Gets the current track, or <see langword="null"/> when nothing has been played.</summary>
+    public Track? CurrentTrack => _current?.Track;
+
+    /// <summary>Gets the play queue, including tracks already played.</summary>
+    public IReadOnlyList<QueueItem> Queue => _queue;
+
+    /// <summary>Gets the playback state.</summary>
+    public PlayerState State => _engine.State;
+
+    /// <summary>Gets the position in the current track.</summary>
+    public TimeSpan Position => _engine.Position;
+
+    /// <summary>Gets the length of the current track.</summary>
+    public TimeSpan Duration => _engine.Duration;
+
+    /// <summary>Gets or sets the volume, from 0 to 1.</summary>
+    public double Volume
+    {
+        get => _engine.Volume;
+        set => _engine.Volume = Math.Clamp(value, 0, 1);
+    }
+
+    // Queue actions apply relative to the track being started if there is one, else the one playing.
+    private QueueItem? Anchor => _starting ?? _current;
+
+    /// <summary>Replaces the queue and starts playing at the given track.</summary>
+    /// <param name="tracks">The new queue.</param>
+    /// <param name="startIndex">The track to start with; unplayable tracks are skipped forward.</param>
+    /// <returns>A task that completes once playback started (or nothing was playable).</returns>
+    public Task PlayAsync(IReadOnlyList<Track> tracks, int startIndex)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(startIndex, tracks.Count);
+
+        _queue.Clear();
+        _queue.AddRange(tracks.Select(track => new QueueItem(track)));
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        return StartAsync(_queue[startIndex]);
+    }
+
+    /// <summary>Inserts tracks to play next, or plays them if nothing is queued or playback has ended.</summary>
+    /// <param name="tracks">The tracks to insert.</param>
+    /// <returns>A task that completes once the following track is ready.</returns>
+    public Task PlayNextAsync(IReadOnlyList<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (tracks.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        // If the engine is already playing into the queued track, that track is effectively current.
+        var anchor = (_starting is null ? WithdrawNext() : null) ?? Anchor;
+        var anchorIndex = IndexOf(anchor);
+        if (anchorIndex < 0)
+        {
+            return PlayAsync(tracks, 0);
+        }
+
+        var inserted = tracks.Select(track => new QueueItem(track)).ToList();
+        _queue.InsertRange(anchorIndex + 1, inserted);
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+
+        // Playback already ran off the end of the queue: carry on with what was just inserted.
+        return _starting is null && _engine.State == PlayerState.Stopped
+            ? StartAsync(inserted[0])
+            : RefreshFollowingAsync();
+    }
+
+    /// <summary>Appends tracks to the queue, or plays them if nothing is playing.</summary>
+    /// <param name="tracks">The tracks to append.</param>
+    /// <returns>A task that completes once the following track is ready.</returns>
+    public Task EnqueueAsync(IReadOnlyList<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (tracks.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (IndexOf(Anchor) < 0)
+        {
+            return PlayAsync(tracks, 0);
+        }
+
+        var firstAdded = new QueueItem(tracks[0]);
+        _queue.Add(firstAdded);
+        _queue.AddRange(tracks.Skip(1).Select(track => new QueueItem(track)));
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+
+        // Playback already ran off the end of the queue: carry on with what was just added.
+        return _starting is null && _engine.State == PlayerState.Stopped
+            ? StartAsync(firstAdded)
+            : RefreshFollowingAsync();
+    }
+
+    /// <summary>Starts playing a queue entry.</summary>
+    /// <param name="item">An entry of <see cref="Queue"/>.</param>
+    /// <returns>A task that completes once playback started.</returns>
+    public Task PlayItemAsync(QueueItem item) => IndexOf(item) >= 0 ? StartAsync(item) : Task.CompletedTask;
+
+    /// <summary>Removes an entry from the queue. The playing track cannot be removed.</summary>
+    /// <param name="item">An entry of <see cref="Queue"/>.</param>
+    /// <returns>A task that completes once the following track is ready again.</returns>
+    public Task RemoveAsync(QueueItem item)
+    {
+        if (item == _current || item == _starting || (item == _next && WithdrawNext() is not null))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!_queue.Remove(item))
+        {
+            return Task.CompletedTask;
+        }
+
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Removes every entry except the playing track (and a following track already starting).</summary>
+    /// <returns>A task that completes once the queued track is cleared.</returns>
+    public Task ClearAsync()
+    {
+        var committedNext = WithdrawNext();
+        var removed = _queue.RemoveAll(item => item != _current && item != _starting && item != committedNext);
+        if (removed == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Pauses, resumes, or restarts the current track after playback ended.</summary>
+    /// <returns>A task that completes once the change took effect.</returns>
+    public Task TogglePauseAsync()
+    {
+        switch (_engine.State)
+        {
+            case PlayerState.Playing:
+                _engine.Pause();
+                StateChanged?.Invoke(this, EventArgs.Empty);
+                return Task.CompletedTask;
+            case PlayerState.Paused:
+                _engine.Resume();
+                StateChanged?.Invoke(this, EventArgs.Empty);
+                return Task.CompletedTask;
+            default:
+                if (_starting is not null)
+                {
+                    return Task.CompletedTask;
+                }
+
+                var restart = IndexOf(_current) >= 0 ? _current : _queue.FirstOrDefault();
+                return restart is null ? Task.CompletedTask : StartAsync(restart);
+        }
+    }
+
+    /// <summary>Skips to the next track in the queue.</summary>
+    /// <returns>A task that completes once the next track started.</returns>
+    public Task NextAsync() => ItemAfter(Anchor) is { } next ? StartAsync(next) : Task.CompletedTask;
+
+    /// <summary>Restarts the current track, or goes to the previous one near the start of a track.</summary>
+    /// <returns>A task that completes once the previous track started.</returns>
+    public Task PreviousAsync()
+    {
+        var anchor = Anchor;
+        if (anchor is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var previous = ItemBefore(anchor);
+        if (_starting is null && (previous is null || _engine.Position > RestartThreshold))
+        {
+            _engine.Seek(TimeSpan.Zero);
+            return Task.CompletedTask;
+        }
+
+        return previous is null ? Task.CompletedTask : StartAsync(previous);
+    }
+
+    /// <summary>Moves the current track to a position.</summary>
+    /// <param name="position">The new position.</param>
+    public void Seek(TimeSpan position) => _engine.Seek(position);
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _engine.TrackAdvanced -= OnTrackAdvanced;
+        _engine.PlaybackEnded -= OnPlaybackEnded;
+    }
+
+    /// <summary>Moves on to the track the engine already started gaplessly.</summary>
+    /// <param name="audio">The opened track the engine reports as now playing.</param>
+    internal Task HandleTrackAdvancedAsync(IAudioTrack audio)
+    {
+        if (_next is null || !ReferenceEquals(audio, _nextAudio))
+        {
+            LogUnexpectedAdvance();
+            return Task.CompletedTask;
+        }
+
+        _current = _next;
+        _next = null;
+        _nextAudio = null;
+        CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Continues after the engine ran out of audio.</summary>
+    internal Task HandlePlaybackEndedAsync()
+    {
+        // Whatever was being prepared for the finished track is no use now.
+        _followVersion++;
+        _openingNext = null;
+        _next = null;
+        _nextAudio = null;
+
+        // The following track was not ready in time (slow drive, or queued at the last moment): start it now.
+        if (_starting is null && ItemAfter(_current) is { } following)
+        {
+            return StartAsync(following);
+        }
+
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return Task.CompletedTask;
+    }
+
+    private int IndexOf(QueueItem? item) => item is null ? -1 : _queue.IndexOf(item);
+
+    // Takes the queued track back from the engine if it has not started. Returns it if it has: the engine is
+    // already playing into it (the handoff window, or paused right at the end), so it must stay in the queue.
+    private QueueItem? WithdrawNext()
+    {
+        if (_next is null)
+        {
+            return null;
+        }
+
+        if (!_engine.ClearNext())
+        {
+            return _next;
+        }
+
+        _next = null;
+        _nextAudio = null;
+        return null;
+    }
+
+    private QueueItem? ItemAfter(QueueItem? item)
+    {
+        var index = IndexOf(item);
+        return index >= 0 && index + 1 < _queue.Count ? _queue[index + 1] : null;
+    }
+
+    private QueueItem? ItemBefore(QueueItem item)
+    {
+        var index = IndexOf(item);
+        return index > 0 ? _queue[index - 1] : null;
+    }
+
+    private async Task StartAsync(QueueItem item)
+    {
+        var version = ++_startVersion;
+        _followVersion++;
+        _openingNext = null;
+
+        for (QueueItem? candidate = item; candidate is not null; candidate = ItemAfter(candidate))
+        {
+            _starting = candidate;
+            var audio = await OpenAsync(candidate.Track).ConfigureAwait(true);
+            if (version != _startVersion)
+            {
+                // A newer start (another click) won; drop this one.
+                audio?.Dispose();
+                return;
+            }
+
+            if (audio is null || !_engine.Play(audio))
+            {
+                continue;
+            }
+
+            _starting = null;
+            _current = candidate;
+            _next = null;
+            _nextAudio = null;
+            CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            await QueueFollowingAsync(ItemAfter(candidate)).ConfigureAwait(true);
+            return;
+        }
+
+        _starting = null;
+        _current = null;
+        _engine.Stop();
+        CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Makes the engine's queued track match the queue after a change.
+    private Task RefreshFollowingAsync()
+    {
+        if (_starting is not null || _current is null || _engine.State == PlayerState.Stopped)
+        {
+            // A start in progress queues its own following track; a stopped engine has nothing to follow.
+            return Task.CompletedTask;
+        }
+
+        var wanted = ItemAfter(_current);
+        if (wanted is not null && (wanted == _next || wanted == _openingNext))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (WithdrawNext() is not null)
+        {
+            // Already playing into it; the TrackAdvanced that follows refreshes again.
+            return Task.CompletedTask;
+        }
+
+        return QueueFollowingAsync(wanted);
+    }
+
+    private async Task QueueFollowingAsync(QueueItem? first)
+    {
+        var followVersion = ++_followVersion;
+        var startVersion = _startVersion;
+
+        for (var candidate = first; candidate is not null; candidate = ItemAfter(candidate))
+        {
+            _openingNext = candidate;
+            var audio = await OpenAsync(candidate.Track).ConfigureAwait(true);
+            if (followVersion != _followVersion || startVersion != _startVersion)
+            {
+                audio?.Dispose();
+                return;
+            }
+
+            if (audio is null)
+            {
+                continue;
+            }
+
+            _openingNext = null;
+            if (_engine.TryQueueNext(audio))
+            {
+                _next = candidate;
+                _nextAudio = audio;
+            }
+
+            // On false the engine is mid-handoff or stopped; its TrackAdvanced or PlaybackEnded event decides next.
+            return;
+        }
+
+        _openingNext = null;
+    }
+
+    private Task<IAudioTrack?> OpenAsync(Track track)
+    {
+        var gainDb = ReplayGain.GetGainDb(track, _options);
+        return Task.Run(() =>
+        {
+            if (_engine.TryOpen(track.Path, gainDb, out var opened, out var error))
+            {
+                return opened;
+            }
+
+            LogTrackUnplayable(track.Path, error);
+            return null;
+        });
+    }
+
+    // async void: engine event handlers. Errors are logged so a failed preload never takes the app down.
+    private async void OnTrackAdvanced(object? sender, AudioTrackEventArgs e)
+    {
+        try
+        {
+            await HandleTrackAdvancedAsync(e.Track).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            LogQueueUpdateFailed(ex);
+        }
+    }
+
+    private async void OnPlaybackEnded(object? sender, EventArgs e)
+    {
+        try
+        {
+            await HandlePlaybackEndedAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            LogQueueUpdateFailed(ex);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cannot play {Path}: {Reason}")]
+    private partial void LogTrackUnplayable(string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to prepare the next track")]
+    private partial void LogQueueUpdateFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The audio engine advanced to a track the queue did not hand it")]
+    private partial void LogUnexpectedAdvance();
+}

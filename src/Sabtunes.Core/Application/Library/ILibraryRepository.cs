@@ -33,6 +33,11 @@ public interface ILibraryRepository
     /// <returns>The albums.</returns>
     IReadOnlyList<AlbumSummary> GetAlbums();
 
+    /// <summary>Gets an album's tracks in play order (disc, then track number).</summary>
+    /// <param name="albumId">The album's database id.</param>
+    /// <returns>The tracks; empty when the album does not exist.</returns>
+    IReadOnlyList<Track> GetAlbumTracks(long albumId);
+
     /// <summary>Gets albums whose thumbnail is missing or older than their tracks.</summary>
     /// <returns>The albums to process.</returns>
     IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork();

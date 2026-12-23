@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.Core;
 
@@ -17,6 +18,8 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<LibraryScanService>();
         services.AddSingleton<ArtworkService>();
+        services.AddOptions<PlaybackOptions>();
+        services.AddSingleton<PlaybackService>();
         return services;
     }
 }

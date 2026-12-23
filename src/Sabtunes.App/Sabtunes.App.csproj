@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Sabtunes</AssemblyName>
+    <RootNamespace>Sabtunes.App</RootNamespace>
+    <!-- BASS native DLLs (Phase 2) are x64 only. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- XML docs are required in Core only (see sabtunes-standards). -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.*" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="8.*" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.*" />
+    <PackageReference Include="VirtualizingWrapPanel" Version="2.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sabtunes.Core\Sabtunes.Core.csproj" />
+    <ProjectReference Include="..\Sabtunes.Infrastructure\Sabtunes.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <!-- BASS native libraries: fetched by tools/Get-BassLibraries.ps1, copied next to Sabtunes.exe. -->
+  <ItemGroup>
+    <None Include="..\..\lib\bass\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="RequireBassLibraries" BeforeTargets="Build" Condition="!Exists('..\..\lib\bass\bass.dll')">
+    <Error Text="BASS libraries are missing. Run tools\Get-BassLibraries.ps1 once from the repository root." />
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sabtunes.Tests" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+</Project>
