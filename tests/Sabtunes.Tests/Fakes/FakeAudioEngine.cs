@@ -13,6 +13,8 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     private readonly ManualResetEventSlim _openGate = new(initialState: false);
 
+    private int _openCount;
+
     public event EventHandler<AudioTrackEventArgs>? TrackAdvanced
     {
         add { }
@@ -49,12 +51,16 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     public void ReleaseOpens() => _openGate.Set();
 
+    /// <summary>Gets how many files were opened.</summary>
+    public int OpenCount => Volatile.Read(ref _openCount);
+
     public bool TryOpen(
         string path,
         double gainDb,
         [NotNullWhen(true)] out IAudioTrack? track,
         [NotNullWhen(false)] out string? error)
     {
+        Interlocked.Increment(ref _openCount);
         if (SlowPaths.Contains(path) && !_openGate.Wait(GateTimeout))
         {
             throw new TimeoutException($"Test never released the open of {path}.");

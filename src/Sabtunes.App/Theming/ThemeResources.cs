@@ -37,6 +37,7 @@ internal static class ThemeResources
         ("PrimaryTextBrush", theme => Brush(theme, ThemeKeys.TextColor)),
         ("SecondaryTextBrush", theme => Brush(theme, ThemeKeys.MutedTextColor)),
         ("AccentBrush", theme => Brush(theme, ThemeKeys.AccentColor)),
+        ("SearchMatchBrush", theme => Brush(theme, ThemeKeys.SearchMatchColor)),
         ("ControlBackgroundBrush", theme => Brush(theme, ThemeKeys.ControlColor)),
         ("ControlBorderBrush", theme => Brush(theme, ThemeKeys.ControlBorderColor)),
         ("HoverBackgroundBrush", theme => Brush(theme, ThemeKeys.HoverColor)),
@@ -74,12 +75,18 @@ internal static class ThemeResources
         ("TileTextMargin", theme => new Thickness(0, theme.GetNumber(ThemeKeys.GridTextGap), 0, 0)),
         ("TileTitleVisibility", theme => Visible(theme, ThemeKeys.GridShowTitle)),
         ("TileSubtitleVisibility", theme => Visible(theme, ThemeKeys.GridShowSubtitle)),
+        ("GroupHeaderVisibility", theme => Visible(theme, ThemeKeys.GridShowGroups)),
+        ("GroupHeaderFontSize", theme => theme.GetNumber(ThemeKeys.GridGroupHeaderSize)),
+        ("GroupHeaderMargin", theme => new Thickness(
+            theme.GetNumber(ThemeKeys.GridTilePadding), theme.GetNumber(ThemeKeys.GridGroupGap), 0, 2)),
 
         // Layout
         ("TitleBarHeight", theme => theme.GetNumber(ThemeKeys.TitleBarHeight)),
         ("ToolbarPadding", theme => BarPadding(theme, ThemeKeys.ToolbarPadding)),
         ("FoldersVisibility", theme => Visible(theme, ThemeKeys.ShowFolders)),
         ("AlbumPanelWidth", theme => theme.GetNumber(ThemeKeys.AlbumPanelWidth)),
+        ("SidebarVisibility", theme => Visible(theme, ThemeKeys.ShowSidebar)),
+        ("SidebarWidth", theme => theme.GetNumber(ThemeKeys.SidebarWidth)),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
         ("AlbumCoverColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.AlbumCoverSize))),
         ("RightPanelWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.RightPanelWidth))),

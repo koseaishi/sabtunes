@@ -1,0 +1,383 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.App.ViewModels;
+
+/// <summary>
+/// The playlists sidebar: the list, making, renaming, deleting, ordering, importing and exporting playlists,
+/// and which playlist (if any) is open in the middle of the window.
+/// </summary>
+public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
+{
+    // A new auto-playlist starts as "added in the last month", which shows songs right away.
+    private const int NewAutoPlaylistDays = 30;
+
+    private readonly PlaylistService _playlists;
+    private readonly PlaybackService _playback;
+    private readonly TrackResolver _resolver;
+    private readonly IPlaylistFiles _files;
+    private readonly ILogger<PlaylistsViewModel> _logger;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLibraryShown))]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistShown))]
+    private PlaylistItemViewModel? _selectedItem;
+
+    // The playlists songs can be added to (not auto-playlists), for "Add to playlist" menus.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasManualItems))]
+    private IReadOnlyList<PlaylistItemViewModel> _manualItems = [];
+
+    [ObservableProperty]
+    private string _notice = "";
+
+    public PlaylistsViewModel(
+        PlaylistService playlists,
+        PlaybackService playback,
+        TrackResolver resolver,
+        IPlaylistFiles files,
+        PlaylistViewModel view,
+        ILogger<PlaylistsViewModel> logger)
+    {
+        _playlists = playlists;
+        _playback = playback;
+        _resolver = resolver;
+        _files = files;
+        _logger = logger;
+        View = view;
+        _playlists.PlaylistsChanged += OnPlaylistsChanged;
+    }
+
+    public ObservableCollection<PlaylistItemViewModel> Items { get; } = [];
+
+    /// <summary>Gets the open playlist's view.</summary>
+    public PlaylistViewModel View { get; }
+
+    /// <summary>Gets whether the album grid is shown (no playlist open).</summary>
+    public bool IsLibraryShown => SelectedItem is null;
+
+    /// <summary>Gets whether a playlist is open instead of the album grid.</summary>
+    public bool IsPlaylistShown => SelectedItem is not null;
+
+    public bool HasManualItems => ManualItems.Count > 0;
+
+    /// <summary>Loads the playlists.</summary>
+    /// <returns>A task that completes once they are listed.</returns>
+    public Task LoadAsync() => _playlists.LoadAsync();
+
+    public void Dispose() => _playlists.PlaylistsChanged -= OnPlaylistsChanged;
+
+    [RelayCommand]
+    private void ShowLibrary() => SelectedItem = null;
+
+    [RelayCommand]
+    private async Task PlayAsync(PlaylistItemViewModel? item)
+    {
+        if (item is not null && await _resolver.ResolveAsync([item]) is { Count: > 0 } tracks)
+        {
+            await _playback.PlayAsync(tracks, 0);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayNextAsync(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            await _playback.PlayNextAsync(await _resolver.ResolveAsync([item]));
+        }
+    }
+
+    [RelayCommand]
+    private async Task QueueAsync(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            await _playback.EnqueueAsync(await _resolver.ResolveAsync([item]));
+        }
+    }
+
+    [RelayCommand]
+    private async Task NewPlaylistAsync()
+    {
+        var playlist = await _playlists.CreateAsync();
+        var item = Find(playlist);
+        SelectedItem = item;
+        BeginRename(item);
+    }
+
+    [RelayCommand]
+    private async Task NewAutoPlaylistAsync()
+    {
+        var playlist = await _playlists.CreateAsync(rule: new AutoPlaylistRule { AddedWithinDays = NewAutoPlaylistDays });
+        SelectedItem = Find(playlist);
+        View.ToggleRuleEditorCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task ImportAsync()
+    {
+        Notice = "";
+        Playlist? last = null;
+        foreach (var path in _files.PickFilesToImport())
+        {
+            try
+            {
+                var content = await _files.ReadAsync(path);
+                var paths = M3uFormat.Parse(content, Path.GetDirectoryName(path) ?? "");
+                last = await _playlists.ImportAsync(Path.GetFileNameWithoutExtension(path), paths);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                LogImportFailed(path, ex);
+                Notice = $"Could not import {Path.GetFileName(path)}";
+            }
+        }
+
+        if (last is not null)
+        {
+            SelectedItem = Find(last);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportAsync(PlaylistItemViewModel? item)
+    {
+        if (item is null || _files.PickExportPath(item.Name) is not { } path)
+        {
+            return;
+        }
+
+        try
+        {
+            var contents = await _playlists.GetContentsAsync(item.Playlist);
+            await _files.WriteAsync(path, M3uFormat.Write(contents.Entries.Select(entry => entry.Track)));
+            Notice = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogExportFailed(path, ex);
+            Notice = $"Could not export {item.Name}";
+        }
+    }
+
+    [RelayCommand]
+    private static void BeginRename(PlaylistItemViewModel? item)
+    {
+        // F2 while already renaming must not throw away what was typed.
+        if (item is null || item.IsRenaming)
+        {
+            return;
+        }
+
+        item.EditName = item.Name;
+        item.IsRenaming = true;
+    }
+
+    [RelayCommand]
+    private async Task CommitRenameAsync(PlaylistItemViewModel? item)
+    {
+        // Enter and the focus loss that follows both commit; only the first counts.
+        if (item is not { IsRenaming: true })
+        {
+            return;
+        }
+
+        item.IsRenaming = false;
+        await _playlists.RenameAsync(item.Playlist, item.EditName);
+    }
+
+    [RelayCommand]
+    private static void CancelRename(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            item.IsRenaming = false;
+        }
+    }
+
+    [RelayCommand]
+    private static void AskDelete(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            item.IsConfirmingDelete = true;
+        }
+    }
+
+    [RelayCommand]
+    private static void CancelDelete(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            item.IsConfirmingDelete = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ConfirmDeleteAsync(PlaylistItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        item.IsConfirmingDelete = false;
+        if (SelectedItem == item)
+        {
+            SelectedItem = null;
+        }
+
+        await _playlists.DeleteAsync(item.Playlist);
+    }
+
+    [RelayCommand]
+    private void EditRule(PlaylistItemViewModel? item)
+    {
+        if (item is { IsAuto: true })
+        {
+            SelectedItem = item;
+            if (!View.IsEditingRule)
+            {
+                View.ToggleRuleEditorCommand.Execute(null);
+            }
+        }
+    }
+
+    // Adds picked songs to a playlist, or to a new one that then waits for its name.
+    [RelayCommand]
+    private async Task AddToPlaylistAsync(PlaylistAddition? addition)
+    {
+        if (addition is null || addition.Playlist is { IsAuto: true })
+        {
+            return;
+        }
+
+        var tracks = await _resolver.ResolveAsync(addition.Items);
+        if (tracks.Count == 0)
+        {
+            return;
+        }
+
+        if (addition.Playlist is { } item)
+        {
+            await _playlists.AddAsync(item.Playlist, tracks);
+            return;
+        }
+
+        var playlist = await _playlists.CreateAsync();
+        await _playlists.AddAsync(playlist, tracks);
+        BeginRename(Find(playlist));
+    }
+
+    // Playlists dropped in the sidebar move; songs and albums dropped onto a playlist are added to it.
+    [RelayCommand(CanExecute = nameof(CanDrop))]
+    private async Task DropAsync(ItemsDrop? drop)
+    {
+        if (drop is null)
+        {
+            return;
+        }
+
+        var moving = drop.Items.OfType<PlaylistItemViewModel>().ToList();
+        if (moving.Count > 0)
+        {
+            await _playlists.MoveAsync(moving.Select(item => item.Playlist).ToList(), drop.Index);
+            return;
+        }
+
+        if (drop.Target is PlaylistItemViewModel target)
+        {
+            await AddToPlaylistAsync(new PlaylistAddition(target, drop.Items));
+        }
+    }
+
+    private static bool CanDrop(ItemsDrop? drop) =>
+        drop is not null
+        && (drop.Items.All(item => item is PlaylistItemViewModel) || drop.Target is PlaylistItemViewModel { IsAuto: false });
+
+    partial void OnSelectedItemChanged(PlaylistItemViewModel? value)
+    {
+        if (value is null)
+        {
+            View.Close();
+        }
+        else
+        {
+            OpenInView(value.Playlist);
+        }
+    }
+
+    // async void: called from property and event handlers; a failed load is logged and the list stays empty.
+    private async void OpenInView(Playlist playlist)
+    {
+        try
+        {
+            await View.OpenAsync(playlist);
+        }
+        catch (Exception ex)
+        {
+            LogOpenFailed(playlist.Name, ex);
+            Notice = $"Could not open {playlist.Name}";
+        }
+    }
+
+    // Keeps one view model per playlist, so selection and an open rename survive changes elsewhere.
+    private void OnPlaylistsChanged(object? sender, EventArgs e)
+    {
+        var existing = Items.ToDictionary(item => item.Playlist.Id);
+        var wanted = _playlists.Playlists
+            .Select(playlist => existing.TryGetValue(playlist.Id, out var item) ? Update(item, playlist) : new PlaylistItemViewModel(playlist))
+            .ToList();
+
+        for (var i = Items.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(Items[i]))
+            {
+                Items.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var at = Items.IndexOf(wanted[i]);
+            if (at < 0)
+            {
+                Items.Insert(i, wanted[i]);
+            }
+            else if (at != i)
+            {
+                Items.Move(at, i);
+            }
+        }
+
+        ManualItems = Items.Where(item => !item.IsAuto).ToList();
+        if (SelectedItem is { } selected)
+        {
+            OpenInView(selected.Playlist);
+        }
+    }
+
+    private static PlaylistItemViewModel Update(PlaylistItemViewModel item, Playlist playlist)
+    {
+        item.Playlist = playlist;
+        return item;
+    }
+
+    private PlaylistItemViewModel? Find(Playlist playlist) => Items.FirstOrDefault(item => item.Playlist.Id == playlist.Id);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not open the playlist {Name}")]
+    private partial void LogOpenFailed(string name, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not import the playlist {Path}")]
+    private partial void LogImportFailed(string path, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not export the playlist to {Path}")]
+    private partial void LogExportFailed(string path, Exception exception);
+}

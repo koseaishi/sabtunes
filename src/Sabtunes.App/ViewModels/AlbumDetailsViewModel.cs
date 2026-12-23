@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Domain;
@@ -14,9 +15,14 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
 {
     private readonly PlaybackService _playback;
     private readonly ILibraryRepository _repository;
+    private readonly IShell _shell;
 
     // Bumped per selection, so a slow load for an album the user already moved past is dropped.
     private int _loadVersion;
+
+    private TrackSearchMatch _searchMatch = new(null);
+    private string _albumTitle = "";
+    private string _albumArtist = "";
 
     [ObservableProperty]
     private bool _hasAlbum;
@@ -39,14 +45,23 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     private TrackRowViewModel? _selectedTrack;
 
-    public AlbumDetailsViewModel(PlaybackService playback, ILibraryRepository repository)
+    public AlbumDetailsViewModel(PlaybackService playback, ILibraryRepository repository, IShell shell)
     {
         _playback = playback;
         _repository = repository;
+        _shell = shell;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
     }
 
     public void Dispose() => _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+
+    /// <summary>Points out the songs the album grid's search found.</summary>
+    /// <param name="search">The search text.</param>
+    public void SetSearch(string? search)
+    {
+        _searchMatch = new TrackSearchMatch(search);
+        MarkSearchMatches();
+    }
 
     internal static string Summarize(IReadOnlyList<Track> tracks)
     {
@@ -98,7 +113,10 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
         Artist = tracks.Count > 0 && tracks[0].AlbumArtist.Length > 0 ? tracks[0].AlbumArtist : Artist;
         Summary = tracks.Count > 0 ? Summarize(tracks) : "";
         CoverTrackPath = tracks.Count > 0 ? tracks[0].Path : null;
+        _albumTitle = album.Album.Title;
+        _albumArtist = album.Album.AlbumArtist;
         MarkPlayingRow();
+        MarkSearchMatches();
     }
 
     [RelayCommand]
@@ -111,16 +129,37 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     private Task QueueAlbumAsync() => _playback.EnqueueAsync(AllTracks());
 
     [RelayCommand]
-    private Task PlayTrackAsync(TrackRowViewModel? row) =>
-        row is null ? Task.CompletedTask : PlayFromAsync(row.Index);
+    private Task ShuffleAlbumAsync()
+    {
+        var tracks = AllTracks().ToArray();
+        Random.Shared.Shuffle(tracks);
+        return tracks.Length > 0 ? _playback.PlayAsync(tracks, 0) : Task.CompletedTask;
+    }
+
+    // The track commands take one row (double-click) or the list's selected rows (menu, keys).
+    [RelayCommand]
+    private Task PlayTrackAsync(object? selection) =>
+        Selected(selection) is [var first, ..] ? PlayFromAsync(first.Index) : Task.CompletedTask;
 
     [RelayCommand]
-    private Task PlayTrackNextAsync(TrackRowViewModel? row) =>
-        row is null ? Task.CompletedTask : _playback.PlayNextAsync([row.Track]);
+    private Task PlayTrackNextAsync(object? selection) => _playback.PlayNextAsync(SelectedTracks(selection));
 
     [RelayCommand]
-    private Task QueueTrackAsync(TrackRowViewModel? row) =>
-        row is null ? Task.CompletedTask : _playback.EnqueueAsync([row.Track]);
+    private Task QueueTrackAsync(object? selection) => _playback.EnqueueAsync(SelectedTracks(selection));
+
+    [RelayCommand]
+    private void OpenFolder(object? selection)
+    {
+        var row = Selected(selection) is [var first, ..] ? first : Tracks.Count > 0 ? Tracks[0] : null;
+        if (row is not null)
+        {
+            _shell.ShowInFolder(row.Track.Path);
+        }
+    }
+
+    private List<TrackRowViewModel> Selected(object? selection) => Selection.InOrder(selection, Tracks);
+
+    private List<Track> SelectedTracks(object? selection) => Selected(selection).Select(row => row.Track).ToList();
 
     private Task PlayFromAsync(int index)
     {
@@ -131,6 +170,14 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     private List<Track> AllTracks() => Tracks.Select(row => row.Track).ToList();
 
     private void OnCurrentTrackChanged(object? sender, EventArgs e) => MarkPlayingRow();
+
+    private void MarkSearchMatches()
+    {
+        foreach (var row in Tracks)
+        {
+            row.IsSearchMatch = _searchMatch.IsMatch(row.Track, _albumTitle, _albumArtist);
+        }
+    }
 
     private void MarkPlayingRow()
     {

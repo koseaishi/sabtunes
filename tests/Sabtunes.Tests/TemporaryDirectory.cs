@@ -17,8 +17,20 @@ internal sealed class TemporaryDirectory : IDisposable
 
     public void Dispose()
     {
-        // Pooled connections keep the database file open; release them so the folder can be deleted.
-        SqliteConnection.ClearAllPools();
-        Directory.Delete(Path, recursive: true);
+        // Pooled connections keep the database file open; release them so the folder can be deleted. A load still
+        // running in the background (view models load on the thread pool) holds its connection a moment longer.
+        for (var attempt = 1; ; attempt++)
+        {
+            SqliteConnection.ClearAllPools();
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(25);
+            }
+        }
     }
 }

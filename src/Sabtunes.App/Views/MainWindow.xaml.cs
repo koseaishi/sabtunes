@@ -49,6 +49,7 @@ public partial class MainWindow : ChromeWindow
         SeekBar.LostMouseCapture += OnSeekBarLostMouseCapture;
 
         _viewModel.Queue.PropertyChanged += OnQueuePropertyChanged;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         SourceInitialized += (_, _) => _mediaSession.Attach(this);
         Loaded += OnLoaded;
@@ -153,6 +154,81 @@ public partial class MainWindow : ChromeWindow
     {
         var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
         return new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized);
+    }
+
+    // An album opened from elsewhere (the queue's "Show album") is scrolled into view; clicks are already visible.
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.SelectedAlbum) && _viewModel.SelectedAlbum is { } album)
+        {
+            Dispatcher.BeginInvoke(() => AlbumGrid.ScrollIntoView(album));
+        }
+    }
+
+    // "Add to playlist" submenu: adds what is selected in the list the menu was opened on.
+    private void OnAddToPlaylistClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: PlaylistItemViewModel playlist } item && PickedItems(item) is { Length: > 0 } items)
+        {
+            _viewModel.Playlists.AddToPlaylistCommand.Execute(new PlaylistAddition(playlist, items));
+        }
+    }
+
+    private void OnNewPlaylistFromSelection(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && PickedItems(item) is { Length: > 0 } items)
+        {
+            _viewModel.Playlists.AddToPlaylistCommand.Execute(new PlaylistAddition(null, items));
+        }
+    }
+
+    // The selected items of the list whose context menu holds this menu item, in display order.
+    private static object[]? PickedItems(MenuItem item)
+    {
+        DependencyObject? node = item;
+        while (node is not null and not System.Windows.Controls.ContextMenu)
+        {
+            node = ItemsControl.ItemsControlFromItemContainer(node) ?? LogicalTreeHelper.GetParent(node);
+        }
+
+        return node is System.Windows.Controls.ContextMenu { PlacementTarget: ListBox list }
+            ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
+            : null;
+    }
+
+    private void OnSidebarMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { ContextMenu: { } menu } button)
+        {
+            menu.DataContext = button.DataContext;
+            menu.PlacementTarget = button;
+            menu.Placement = PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void OnSidebarDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeSidebar(e.HorizontalChange);
+
+    // The inline rename box takes the keyboard as soon as it appears, with the old name selected.
+    private void OnRenameBoxVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is TextBox { IsVisible: true } box)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                box.Focus();
+                box.SelectAll();
+            });
+        }
+    }
+
+    // Clicking elsewhere keeps the typed name, as in Explorer.
+    private void OnRenameBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (sender is TextBox { DataContext: PlaylistItemViewModel item })
+        {
+            _viewModel.Playlists.CommitRenameCommand.Execute(item);
+        }
     }
 
     // Keep the playing track visible as playback moves through the queue.

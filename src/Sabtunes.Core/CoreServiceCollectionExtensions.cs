@@ -3,6 +3,7 @@ using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Settings;
 
 namespace Sabtunes.Core;
@@ -22,6 +23,8 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ArtworkService>();
         services.AddOptions<PlaybackOptions>();
         services.AddSingleton<PlaybackService>();
+        services.AddSingleton<PlaylistService>();
+        services.AddSingleton<PlayStatsRecorder>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<UserSettingsService>();
         return services;

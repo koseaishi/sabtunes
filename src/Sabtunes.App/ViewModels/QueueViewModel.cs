@@ -2,6 +2,9 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using Sabtunes.App.Messages;
+using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.App.ViewModels;
@@ -12,6 +15,9 @@ namespace Sabtunes.App.ViewModels;
 public sealed partial class QueueViewModel : ObservableObject, IDisposable
 {
     private readonly PlaybackService _playback;
+    private readonly IMessenger _messenger;
+    private readonly IShell _shell;
+    private readonly TrackResolver _resolver;
     private readonly Dictionary<QueueItem, QueueRowViewModel> _rowsByItem = [];
 
     [ObservableProperty]
@@ -23,9 +29,12 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _summary = "";
 
-    public QueueViewModel(PlaybackService playback)
+    public QueueViewModel(PlaybackService playback, IMessenger messenger, IShell shell, TrackResolver resolver)
     {
         _playback = playback;
+        _messenger = messenger;
+        _resolver = resolver;
+        _shell = shell;
         _playback.QueueChanged += OnQueueChanged;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
     }
@@ -38,16 +47,74 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
     }
 
+    /// <summary>Moves rows to a place in the queue (dragging rows within it).</summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="index">The drop position, counted in rows before the move.</param>
+    /// <returns>A task that completes once the following track is ready again.</returns>
+    public Task MoveRowsAsync(IEnumerable<QueueRowViewModel> rows, int index) =>
+        _playback.MoveAsync(rows.Select(row => row.Item).ToList(), index);
+
+    // Queue rows dropped on the queue move; albums, songs and playlists are inserted where they were dropped.
     [RelayCommand]
-    private Task PlayRowAsync(QueueRowViewModel? row) =>
-        row is null ? Task.CompletedTask : _playback.PlayItemAsync(row.Item);
+    private async Task DropAsync(ItemsDrop? drop)
+    {
+        if (drop is null)
+        {
+            return;
+        }
+
+        var rows = drop.Items.OfType<QueueRowViewModel>().ToList();
+        if (rows.Count > 0)
+        {
+            await MoveRowsAsync(rows, drop.Index);
+            return;
+        }
+
+        var tracks = await _resolver.ResolveAsync(drop.Items);
+        if (tracks.Count > 0)
+        {
+            await _playback.InsertAsync(tracks, drop.Index);
+        }
+    }
+
+    // The row commands take one row (double-click) or the list's selected rows (menu, keys).
+    [RelayCommand]
+    private Task PlayRowAsync(object? selection) =>
+        Selected(selection) is [var first, ..] ? _playback.PlayItemAsync(first.Item) : Task.CompletedTask;
 
     [RelayCommand]
-    private Task RemoveRowAsync(QueueRowViewModel? row) =>
-        row is null ? Task.CompletedTask : _playback.RemoveAsync(row.Item);
+    private Task PlayRowsNextAsync(object? selection) => _playback.MoveToNextAsync(SelectedItems(selection));
+
+    [RelayCommand]
+    private Task RemoveRowAsync(object? selection) => _playback.RemoveAsync(SelectedItems(selection));
+
+    [RelayCommand]
+    private void ShowAlbum(object? selection)
+    {
+        if (Selected(selection) is [var first, ..])
+        {
+            _messenger.Send(new ShowAlbumMessage(first.Item.Track.AlbumKey));
+        }
+    }
+
+    [RelayCommand]
+    private void OpenFolder(object? selection)
+    {
+        if (Selected(selection) is [var first, ..])
+        {
+            _shell.ShowInFolder(first.Item.Track.Path);
+        }
+    }
+
+    [RelayCommand]
+    private Task ClearPlayedAsync() => _playback.ClearPlayedAsync();
 
     [RelayCommand]
     private Task ClearAsync() => _playback.ClearAsync();
+
+    private List<QueueRowViewModel> Selected(object? selection) => Selection.InOrder(selection, Rows);
+
+    private List<QueueItem> SelectedItems(object? selection) => Selected(selection).Select(row => row.Item).ToList();
 
     private void OnQueueChanged(object? sender, EventArgs e)
     {

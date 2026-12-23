@@ -424,4 +424,171 @@ public sealed class PlaybackServiceTests : IDisposable
 
         Assert.Equal(TimeSpan.Zero, _service.Position);
     }
+
+    [Fact]
+    public async Task MoveAsync_ReordersAndRequeuesTheFollowingTrack()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 0);
+
+        await _service.MoveAsync([_service.Queue[3]], 1);
+
+        Assert.Equal(["a", "d", "b", "c"], QueuePaths());
+        Assert.Equal("d", _engine.QueuedNext?.Path);
+    }
+
+    [Fact]
+    public async Task MoveAsync_SeveralItems_KeepTheirOrder()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d", "e"), 0);
+
+        await _service.MoveAsync([_service.Queue[4], _service.Queue[2]], _service.Queue.Count);
+
+        Assert.Equal(["a", "b", "d", "c", "e"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task MoveAsync_PlayingTrack_StaysPut()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c"), 0);
+
+        await _service.MoveAsync([_service.Queue[0]], 3);
+
+        Assert.Equal(["a", "b", "c"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task MoveAsync_BetweenPlayingAndCommittedNext_GoesAfterTheCommittedTrack()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 0);
+        _engine.NextCommitted = true;
+
+        await _service.MoveAsync([_service.Queue[3]], 1);
+
+        Assert.Equal(["a", "b", "d", "c"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task MoveToNextAsync_PutsItemsRightAfterTheCurrentTrack()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 1);
+
+        await _service.MoveToNextAsync([_service.Queue[0], _service.Queue[3]]);
+
+        Assert.Equal(["b", "a", "d", "c"], QueuePaths());
+        Assert.Equal("a", _engine.QueuedNext?.Path);
+    }
+
+    [Fact]
+    public async Task InsertAsync_AtAPosition()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c"), 0);
+
+        await _service.InsertAsync(TestTracks.Many("x", "y"), 2);
+
+        Assert.Equal(["a", "b", "x", "y", "c"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task InsertAsync_RightAfterCurrent_RequeuesTheFollowingTrack()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b"), 0);
+
+        await _service.InsertAsync(TestTracks.Many("x"), 1);
+
+        Assert.Equal("x", _engine.QueuedNext?.Path);
+    }
+
+    [Fact]
+    public async Task InsertAsync_BeforeCommittedNext_GoesAfterIt()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c"), 0);
+        _engine.NextCommitted = true;
+
+        await _service.InsertAsync(TestTracks.Many("x"), 1);
+
+        Assert.Equal(["a", "b", "x", "c"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task EnqueueAsync_AfterRestore_DoesNotStartPlaying()
+    {
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42));
+
+        await _service.EnqueueAsync(TestTracks.Many("b"));
+        await _service.PlayNextAsync(TestTracks.Many("c"));
+
+        Assert.Empty(_engine.Played);
+        Assert.Equal(["a", "c", "b"], QueuePaths());
+        Assert.Equal(TimeSpan.FromSeconds(42), _service.Position);
+    }
+
+    [Fact]
+    public async Task ClearPlayedAsync_RemovesOnlyWhatCameBefore()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 2);
+
+        await _service.ClearPlayedAsync();
+
+        Assert.Equal(["c", "d"], QueuePaths());
+        Assert.Equal("c", _service.CurrentTrack?.Path);
+    }
+
+    [Fact]
+    public async Task TrackFinished_OnGaplessAdvanceAndAtTheEnd()
+    {
+        var finished = new List<string>();
+        _service.TrackFinished += (_, e) => finished.Add(e.Track.Path);
+        await _service.PlayAsync(TestTracks.Many("a", "b"), 0);
+
+        await _service.HandleTrackAdvancedAsync(_engine.SimulateAdvance());
+        _engine.SimulateEnd();
+        await _service.HandlePlaybackEndedAsync();
+
+        Assert.Equal(["a", "b"], finished);
+    }
+
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(100, true)]
+    public async Task TrackFinished_SkippingCountsOnlyPastHalf(int seconds, bool counts)
+    {
+        var finished = new List<string>();
+        _service.TrackFinished += (_, e) => finished.Add(e.Track.Path);
+        await _service.PlayAsync(TestTracks.Many("a", "b"), 0);
+        _engine.Position = TimeSpan.FromSeconds(seconds);
+
+        await _service.NextAsync();
+
+        Assert.Equal(counts ? ["a"] : [], finished);
+    }
+
+    [Fact]
+    public async Task TrackFinished_LeavingATrackThatThenRunsOut_CountsOnce()
+    {
+        var finished = new List<string>();
+        _service.TrackFinished += (_, e) => finished.Add(e.Track.Path);
+        await _service.PlayAsync(TestTracks.Many("a", "b"), 0);
+        _engine.Position = TimeSpan.FromSeconds(170);
+        _engine.SlowPaths.Add("b");
+
+        // "a" is counted when the user leaves it; it then runs out while "b" is still opening.
+        var starting = _service.NextAsync();
+        await _service.HandlePlaybackEndedAsync();
+        _engine.ReleaseOpens();
+        await starting;
+
+        Assert.Equal(["a"], finished);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_SeveralRows_PreparesTheFollowingTrackOnce()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 0);
+        var opensBefore = _engine.OpenCount;
+
+        await _service.RemoveAsync(_service.Queue.Skip(1).Take(2).ToList());
+
+        Assert.Equal(["a", "d"], QueuePaths());
+        Assert.Equal(opensBefore + 1, _engine.OpenCount);
+    }
 }

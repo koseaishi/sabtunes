@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
@@ -24,6 +25,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly PlaybackService _playback;
     private readonly ILibraryRepository _repository;
     private readonly IThumbnailStore _thumbnailStore;
+    private readonly IShell _shell;
     private readonly ILogger<PlayerViewModel> _logger;
     private readonly PeriodicTimer _refreshTimer = new(PositionRefreshInterval);
     private readonly Task _refreshLoop;
@@ -62,11 +64,13 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         PlaybackService playback,
         ILibraryRepository repository,
         IThumbnailStore thumbnailStore,
+        IShell shell,
         ILogger<PlayerViewModel> logger)
     {
         _playback = playback;
         _repository = repository;
         _thumbnailStore = thumbnailStore;
+        _shell = shell;
         _logger = logger;
 
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
@@ -136,6 +140,26 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task QueueAlbumAsync(AlbumTileViewModel? album) =>
         await _playback.EnqueueAsync(await LoadAlbumTracksAsync(album));
+
+    [RelayCommand]
+    private async Task ShuffleAlbumAsync(AlbumTileViewModel? album)
+    {
+        var tracks = (await LoadAlbumTracksAsync(album)).ToArray();
+        Random.Shared.Shuffle(tracks);
+        if (tracks.Length > 0)
+        {
+            await _playback.PlayAsync(tracks, 0);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenAlbumFolderAsync(AlbumTileViewModel? album)
+    {
+        if ((await LoadAlbumTracksAsync(album)) is [var first, ..])
+        {
+            _shell.ShowInFolder(first.Path);
+        }
+    }
 
     private async Task<IReadOnlyList<Track>> LoadAlbumTracksAsync(AlbumTileViewModel? album) =>
         album is null ? [] : await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId));

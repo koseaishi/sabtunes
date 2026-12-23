@@ -119,6 +119,22 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         return albums;
     }
 
+    public IReadOnlyList<Track> GetAllTracks()
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAllTracksSql;
+        using var reader = command.ExecuteReader();
+
+        var tracks = new List<Track>();
+        while (reader.Read())
+        {
+            tracks.Add(ReadTrack(reader));
+        }
+
+        return tracks;
+    }
+
     public IReadOnlyDictionary<long, string> GetAlbumTrackText()
     {
         using var connection = _connectionFactory.Open();

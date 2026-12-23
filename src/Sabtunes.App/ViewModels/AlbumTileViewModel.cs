@@ -35,4 +35,10 @@ public sealed class AlbumTileViewModel
     public string Subtitle { get; }
 
     public ThumbnailReference Thumbnail { get; }
+
+    /// <summary>
+    /// Gets or sets the group header the tile shows under. Set by the main view model before each new album list
+    /// is shown (the grid groups when the list arrives), so it needs no change notification.
+    /// </summary>
+    public string GroupName { get; set; } = "";
 }

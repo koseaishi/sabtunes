@@ -93,6 +93,13 @@ internal sealed partial class LibraryRepository
         WHERE path IN (SELECT value FROM json_each($paths));
         """;
 
+    private const string SelectAllTracksSql = """
+        SELECT path, size, modified_ticks, title, artist, album_artist, album,
+               disc_number, track_number, year, genre, duration_ms,
+               replaygain_track_db, replaygain_album_db
+        FROM tracks;
+        """;
+
     private const string SelectAlbumsNeedingArtworkSql = """
         SELECT id, key, cover_track_path, source_modified_ticks
         FROM albums
