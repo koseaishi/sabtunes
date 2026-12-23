@@ -1,0 +1,211 @@
+using Microsoft.Data.Sqlite;
+using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.Infrastructure.Data;
+
+/// <summary>
+/// SQLite storage for tracks and the precomputed albums table.
+/// </summary>
+internal sealed partial class LibraryRepository : ILibraryRepository
+{
+    private readonly SqliteConnectionFactory _connectionFactory;
+
+    public LibraryRepository(SqliteConnectionFactory connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
+
+    public void Initialize()
+    {
+        using var connection = _connectionFactory.Open();
+        DatabaseMigrator.Migrate(connection);
+    }
+
+    public IReadOnlyDictionary<string, FileStamp> GetFileStamps()
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectFileStampsSql;
+        using var reader = command.ExecuteReader();
+
+        var stamps = new Dictionary<string, FileStamp>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            stamps[reader.GetString(0)] = new FileStamp(reader.GetInt64(1), FromTicks(reader.GetInt64(2)));
+        }
+
+        return stamps;
+    }
+
+    public void UpsertTracks(IReadOnlyCollection<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (tracks.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = _connectionFactory.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = CreateUpsertTrackCommand(connection, transaction);
+
+        foreach (var track in tracks)
+        {
+            BindTrack(command, track);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void RemoveTracks(IReadOnlyCollection<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = _connectionFactory.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = DeleteTrackSql;
+        var pathParameter = command.Parameters.Add("$path", SqliteType.Text);
+
+        foreach (var path in paths)
+        {
+            pathParameter.Value = path;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void RebuildAlbums(DateTime nowUtc)
+    {
+        using var connection = _connectionFactory.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = RebuildAlbumsSql;
+        command.Parameters.AddWithValue("$now_ticks", nowUtc.Ticks);
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    public IReadOnlyList<AlbumSummary> GetAlbums()
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAlbumsSql;
+        using var reader = command.ExecuteReader();
+
+        var albums = new List<AlbumSummary>();
+        while (reader.Read())
+        {
+            albums.Add(new AlbumSummary(
+                Id: reader.GetInt64(0),
+                Key: reader.GetString(1),
+                AlbumArtist: reader.GetString(2),
+                Title: reader.GetString(3),
+                Year: reader.GetInt32(4),
+                TrackCount: reader.GetInt32(5)));
+        }
+
+        return albums;
+    }
+
+    public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork()
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAlbumsNeedingArtworkSql;
+        using var reader = command.ExecuteReader();
+
+        var albums = new List<AlbumArtworkSource>();
+        while (reader.Read())
+        {
+            albums.Add(new AlbumArtworkSource(
+                AlbumId: reader.GetInt64(0),
+                AlbumKey: reader.GetString(1),
+                CoverTrackPath: reader.GetString(2),
+                SourceModifiedUtc: FromTicks(reader.GetInt64(3))));
+        }
+
+        return albums;
+    }
+
+    public void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums)
+    {
+        ArgumentNullException.ThrowIfNull(albums);
+        if (albums.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = _connectionFactory.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = MarkArtworkCheckedSql;
+        var ticksParameter = command.Parameters.Add("$ticks", SqliteType.Integer);
+        var idParameter = command.Parameters.Add("$id", SqliteType.Integer);
+
+        foreach (var album in albums)
+        {
+            ticksParameter.Value = album.SourceModifiedUtc.Ticks;
+            idParameter.Value = album.AlbumId;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    private static SqliteCommand CreateUpsertTrackCommand(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = UpsertTrackSql;
+
+        command.Parameters.Add("$path", SqliteType.Text);
+        command.Parameters.Add("$size", SqliteType.Integer);
+        command.Parameters.Add("$modified_ticks", SqliteType.Integer);
+        command.Parameters.Add("$album_key", SqliteType.Text);
+        command.Parameters.Add("$title", SqliteType.Text);
+        command.Parameters.Add("$artist", SqliteType.Text);
+        command.Parameters.Add("$album_artist", SqliteType.Text);
+        command.Parameters.Add("$album", SqliteType.Text);
+        command.Parameters.Add("$disc_number", SqliteType.Integer);
+        command.Parameters.Add("$track_number", SqliteType.Integer);
+        command.Parameters.Add("$year", SqliteType.Integer);
+        command.Parameters.Add("$genre", SqliteType.Text);
+        command.Parameters.Add("$duration_ms", SqliteType.Integer);
+        command.Parameters.Add("$replaygain_track_db", SqliteType.Real);
+        command.Parameters.Add("$replaygain_album_db", SqliteType.Real);
+        return command;
+    }
+
+    private static void BindTrack(SqliteCommand command, Track track)
+    {
+        var parameters = command.Parameters;
+        parameters["$path"].Value = track.Path;
+        parameters["$size"].Value = track.SizeBytes;
+        parameters["$modified_ticks"].Value = track.ModifiedUtc.Ticks;
+        parameters["$album_key"].Value = track.AlbumKey;
+        parameters["$title"].Value = track.Title;
+        parameters["$artist"].Value = track.Artist;
+        parameters["$album_artist"].Value = track.AlbumArtist;
+        parameters["$album"].Value = track.Album;
+        parameters["$disc_number"].Value = track.DiscNumber;
+        parameters["$track_number"].Value = track.TrackNumber;
+        parameters["$year"].Value = track.Year;
+        parameters["$genre"].Value = track.Genre;
+        parameters["$duration_ms"].Value = (long)track.Duration.TotalMilliseconds;
+        parameters["$replaygain_track_db"].Value = (object?)track.ReplayGainTrackDb ?? DBNull.Value;
+        parameters["$replaygain_album_db"].Value = (object?)track.ReplayGainAlbumDb ?? DBNull.Value;
+    }
+
+    private static DateTime FromTicks(long ticks) => new(ticks, DateTimeKind.Utc);
+}

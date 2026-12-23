@@ -1,0 +1,49 @@
+using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.Tests.Fakes;
+
+internal sealed class InMemoryLibraryRepository : ILibraryRepository
+{
+    public Dictionary<string, Track> Tracks { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<AlbumArtworkSource> AlbumsNeedingArtwork { get; } = [];
+
+    public List<AlbumArtworkSource> ArtworkChecked { get; } = [];
+
+    public int RebuildCount { get; private set; }
+
+    public void Initialize()
+    {
+    }
+
+    public IReadOnlyDictionary<string, FileStamp> GetFileStamps() =>
+        Tracks.Values.ToDictionary(
+            track => track.Path,
+            track => new FileStamp(track.SizeBytes, track.ModifiedUtc),
+            StringComparer.OrdinalIgnoreCase);
+
+    public void UpsertTracks(IReadOnlyCollection<Track> tracks)
+    {
+        foreach (var track in tracks)
+        {
+            Tracks[track.Path] = track;
+        }
+    }
+
+    public void RemoveTracks(IReadOnlyCollection<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            Tracks.Remove(path);
+        }
+    }
+
+    public void RebuildAlbums(DateTime nowUtc) => RebuildCount++;
+
+    public IReadOnlyList<AlbumSummary> GetAlbums() => [];
+
+    public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork() => AlbumsNeedingArtwork.ToList();
+
+    public void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums) => ArtworkChecked.AddRange(albums);
+}

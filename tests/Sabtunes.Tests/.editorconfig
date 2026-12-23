@@ -1,0 +1,5 @@
+[*.cs]
+# xUnit tests should not use ConfigureAwait(false) (xUnit1030).
+dotnet_diagnostic.CA2007.severity = none
+# Test method names use Method_Scenario_Expected with underscores.
+dotnet_diagnostic.CA1707.severity = none

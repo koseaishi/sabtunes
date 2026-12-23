@@ -1,0 +1,77 @@
+﻿namespace Sabtunes.Infrastructure.Data;
+
+internal sealed partial class LibraryRepository
+{
+    private const string SelectFileStampsSql = "SELECT path, size, modified_ticks FROM tracks;";
+
+    private const string UpsertTrackSql = """
+        INSERT INTO tracks (
+            path, size, modified_ticks, album_key, title, artist, album_artist, album,
+            disc_number, track_number, year, genre, duration_ms, replaygain_track_db, replaygain_album_db)
+        VALUES (
+            $path, $size, $modified_ticks, $album_key, $title, $artist, $album_artist, $album,
+            $disc_number, $track_number, $year, $genre, $duration_ms, $replaygain_track_db, $replaygain_album_db)
+        ON CONFLICT (path) DO UPDATE SET
+            size = excluded.size,
+            modified_ticks = excluded.modified_ticks,
+            album_key = excluded.album_key,
+            title = excluded.title,
+            artist = excluded.artist,
+            album_artist = excluded.album_artist,
+            album = excluded.album,
+            disc_number = excluded.disc_number,
+            track_number = excluded.track_number,
+            year = excluded.year,
+            genre = excluded.genre,
+            duration_ms = excluded.duration_ms,
+            replaygain_track_db = excluded.replaygain_track_db,
+            replaygain_album_db = excluded.replaygain_album_db;
+        """;
+
+    private const string DeleteTrackSql = "DELETE FROM tracks WHERE path = $path;";
+
+    // One row per album key: display values and cover track come from the album's first track
+    // (lowest disc, then track number); year and modification time are the album-wide maximum.
+    private const string RebuildAlbumsSql = """
+        WITH ranked AS (
+            SELECT
+                album_key,
+                album_artist,
+                album,
+                path,
+                ROW_NUMBER() OVER (PARTITION BY album_key ORDER BY disc_number, track_number, path) AS album_rank,
+                MAX(year) OVER (PARTITION BY album_key) AS album_year,
+                COUNT(*) OVER (PARTITION BY album_key) AS track_count,
+                MAX(modified_ticks) OVER (PARTITION BY album_key) AS source_modified_ticks
+            FROM tracks
+        )
+        INSERT INTO albums (key, album_artist, title, year, track_count, cover_track_path, source_modified_ticks, date_added_ticks)
+        SELECT album_key, album_artist, album, album_year, track_count, path, source_modified_ticks, $now_ticks
+        FROM ranked
+        WHERE album_rank = 1
+        ON CONFLICT (key) DO UPDATE SET
+            album_artist = excluded.album_artist,
+            title = excluded.title,
+            year = excluded.year,
+            track_count = excluded.track_count,
+            cover_track_path = excluded.cover_track_path,
+            source_modified_ticks = excluded.source_modified_ticks;
+
+        DELETE FROM albums WHERE key NOT IN (SELECT album_key FROM tracks);
+        """;
+
+    private const string SelectAlbumsSql = """
+        SELECT id, key, album_artist, title, year, track_count
+        FROM albums
+        ORDER BY album_artist COLLATE NOCASE, year, title COLLATE NOCASE;
+        """;
+
+    private const string SelectAlbumsNeedingArtworkSql = """
+        SELECT id, key, cover_track_path, source_modified_ticks
+        FROM albums
+        WHERE artwork_checked_ticks IS NULL OR artwork_checked_ticks <> source_modified_ticks;
+        """;
+
+    private const string MarkArtworkCheckedSql =
+        "UPDATE albums SET artwork_checked_ticks = $ticks WHERE id = $id;";
+}

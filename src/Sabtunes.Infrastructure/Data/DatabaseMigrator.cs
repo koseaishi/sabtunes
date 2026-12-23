@@ -1,0 +1,81 @@
+using Microsoft.Data.Sqlite;
+
+namespace Sabtunes.Infrastructure.Data;
+
+/// <summary>
+/// Brings the schema up to date using <c>PRAGMA user_version</c> and numbered migrations.
+/// </summary>
+internal static class DatabaseMigrator
+{
+    // Index i holds the script that moves the schema from version i to i + 1. Never edit a shipped entry.
+    private static readonly string[] Migrations =
+    [
+        """
+        CREATE TABLE tracks (
+            id                  INTEGER PRIMARY KEY,
+            path                TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+            size                INTEGER NOT NULL,
+            modified_ticks      INTEGER NOT NULL,
+            album_key           TEXT    NOT NULL,
+            title               TEXT    NOT NULL,
+            artist              TEXT    NOT NULL,
+            album_artist        TEXT    NOT NULL,
+            album               TEXT    NOT NULL,
+            disc_number         INTEGER NOT NULL,
+            track_number        INTEGER NOT NULL,
+            year                INTEGER NOT NULL,
+            genre               TEXT    NOT NULL,
+            duration_ms         INTEGER NOT NULL,
+            replaygain_track_db REAL,
+            replaygain_album_db REAL
+        );
+
+        CREATE INDEX ix_tracks_album_key ON tracks (album_key);
+
+        CREATE TABLE albums (
+            id                    INTEGER PRIMARY KEY,
+            key                   TEXT    NOT NULL UNIQUE,
+            album_artist          TEXT    NOT NULL,
+            title                 TEXT    NOT NULL,
+            year                  INTEGER NOT NULL,
+            track_count           INTEGER NOT NULL,
+            cover_track_path      TEXT    NOT NULL,
+            source_modified_ticks INTEGER NOT NULL,
+            artwork_checked_ticks INTEGER,
+            date_added_ticks      INTEGER NOT NULL
+        );
+
+        CREATE INDEX ix_albums_sort ON albums (album_artist COLLATE NOCASE, year, title COLLATE NOCASE);
+        """,
+    ];
+
+    public static void Migrate(SqliteConnection connection)
+    {
+        // journal_mode cannot change inside a transaction; WAL persists in the file once set.
+        Execute(connection, "PRAGMA journal_mode = WAL;");
+
+        var version = ReadUserVersion(connection);
+        for (var next = version; next < Migrations.Length; next++)
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(connection, Migrations[next], transaction);
+            Execute(connection, $"PRAGMA user_version = {next + 1};", transaction);
+            transaction.Commit();
+        }
+    }
+
+    private static long ReadUserVersion(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        return (long)(command.ExecuteScalar() ?? 0L);
+    }
+
+    private static void Execute(SqliteConnection connection, string sql, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+}

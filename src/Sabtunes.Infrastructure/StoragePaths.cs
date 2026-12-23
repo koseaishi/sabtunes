@@ -1,0 +1,38 @@
+namespace Sabtunes.Infrastructure;
+
+/// <summary>
+/// Where Sabtunes keeps its database, thumbnails and settings.
+/// </summary>
+public sealed class StoragePaths
+{
+    private const string AppFolderName = "Sabtunes";
+
+    /// <summary>Initializes a new instance of the <see cref="StoragePaths"/> class.</summary>
+    /// <param name="dataRoot">The folder that holds all app data.</param>
+    public StoragePaths(string dataRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(dataRoot);
+
+        DataRoot = dataRoot;
+        DatabasePath = Path.Join(dataRoot, "library.db");
+        ThumbnailRoot = Path.Join(dataRoot, "thumbs");
+        SettingsPath = Path.Join(dataRoot, "settings.json");
+    }
+
+    /// <summary>Gets the folder that holds all app data.</summary>
+    public string DataRoot { get; }
+
+    /// <summary>Gets the SQLite database path.</summary>
+    public string DatabasePath { get; }
+
+    /// <summary>Gets the root of the sharded thumbnail cache.</summary>
+    public string ThumbnailRoot { get; }
+
+    /// <summary>Gets the user settings file path.</summary>
+    public string SettingsPath { get; }
+
+    /// <summary>Creates the default paths under <c>%APPDATA%\Sabtunes</c>.</summary>
+    /// <returns>The default storage paths.</returns>
+    public static StoragePaths CreateDefault() =>
+        new(Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppFolderName));
+}

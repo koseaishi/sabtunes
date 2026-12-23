@@ -1,0 +1,148 @@
+using Sabtunes.Core.Domain;
+using Sabtunes.Infrastructure;
+using Sabtunes.Infrastructure.Data;
+
+namespace Sabtunes.Tests.Infrastructure;
+
+public sealed class LibraryRepositoryTests : IDisposable
+{
+    private static readonly DateTime Now = new(2024, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    private readonly TemporaryDirectory _directory = new();
+    private readonly LibraryRepository _repository;
+
+    public LibraryRepositoryTests()
+    {
+        _repository = new LibraryRepository(new SqliteConnectionFactory(new StoragePaths(_directory.Path)));
+        _repository.Initialize();
+    }
+
+    public void Dispose() => _directory.Dispose();
+
+    [Fact]
+    public void Initialize_CalledTwice_KeepsData()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac")]);
+
+        _repository.Initialize();
+
+        Assert.Single(_repository.GetFileStamps());
+    }
+
+    [Fact]
+    public void UpsertTracks_SamePathDifferentCase_UpdatesExistingRow()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac", size: 1)]);
+        _repository.UpsertTracks([CreateTrack(@"c:\m\01.FLAC", size: 2)]);
+
+        var stamps = _repository.GetFileStamps();
+
+        Assert.Single(stamps);
+        Assert.Equal(2, stamps[@"C:\M\01.flac"].SizeBytes);
+    }
+
+    [Fact]
+    public void GetFileStamps_RoundTripsModifiedTimeExactly()
+    {
+        var modified = new DateTime(2023, 3, 4, 5, 6, 7, DateTimeKind.Utc).AddTicks(1234567);
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac", modifiedUtc: modified)]);
+
+        var stamp = _repository.GetFileStamps()[@"C:\M\01.flac"];
+
+        Assert.Equal(modified, stamp.ModifiedUtc);
+        Assert.Equal(DateTimeKind.Utc, stamp.ModifiedUtc.Kind);
+    }
+
+    [Fact]
+    public void RebuildAlbums_GroupsTracksByAlbumKey()
+    {
+        _repository.UpsertTracks(
+        [
+            CreateTrack(@"C:\M\A\01.flac", album: "Kid A", trackNumber: 1),
+            CreateTrack(@"C:\M\A\02.flac", album: "KID A ", trackNumber: 2),
+            CreateTrack(@"C:\M\B\01.flac", album: "Amnesiac", trackNumber: 1),
+        ]);
+
+        _repository.RebuildAlbums(Now);
+        var albums = _repository.GetAlbums();
+
+        Assert.Equal(2, albums.Count);
+        Assert.Equal(2, albums.Single(album => album.Title.StartsWith("Kid", StringComparison.OrdinalIgnoreCase)).TrackCount);
+    }
+
+    [Fact]
+    public void RebuildAlbums_UsesFirstDiscAndTrackAsCoverTrack()
+    {
+        _repository.UpsertTracks(
+        [
+            CreateTrack(@"C:\M\A\d2-01.flac", discNumber: 2, trackNumber: 1),
+            CreateTrack(@"C:\M\A\d1-05.flac", discNumber: 1, trackNumber: 5),
+            CreateTrack(@"C:\M\A\d1-02.flac", discNumber: 1, trackNumber: 2),
+        ]);
+
+        _repository.RebuildAlbums(Now);
+
+        Assert.Equal(@"C:\M\A\d1-02.flac", _repository.GetAlbumsNeedingArtwork().Single().CoverTrackPath);
+    }
+
+    [Fact]
+    public void RebuildAlbums_KeepsAlbumIdWhenTracksChange()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac")]);
+        _repository.RebuildAlbums(Now);
+        var originalId = _repository.GetAlbums().Single().Id;
+
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\02.flac", trackNumber: 2)]);
+        _repository.RebuildAlbums(Now.AddDays(1));
+
+        Assert.Equal(originalId, _repository.GetAlbums().Single().Id);
+    }
+
+    [Fact]
+    public void RebuildAlbums_AfterAllTracksRemoved_DeletesAlbum()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac")]);
+        _repository.RebuildAlbums(Now);
+
+        _repository.RemoveTracks([@"C:\M\A\01.flac"]);
+        _repository.RebuildAlbums(Now);
+
+        Assert.Empty(_repository.GetAlbums());
+    }
+
+    [Fact]
+    public void MarkArtworkChecked_AlbumNoLongerNeedsArtworkUntilTracksChange()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac")]);
+        _repository.RebuildAlbums(Now);
+
+        _repository.MarkArtworkChecked(_repository.GetAlbumsNeedingArtwork());
+        Assert.Empty(_repository.GetAlbumsNeedingArtwork());
+
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac", modifiedUtc: Now.AddHours(1))]);
+        _repository.RebuildAlbums(Now);
+        Assert.Single(_repository.GetAlbumsNeedingArtwork());
+    }
+
+    private static Track CreateTrack(
+        string path,
+        string album = "Album",
+        int discNumber = 1,
+        int trackNumber = 1,
+        long size = 100,
+        DateTime? modifiedUtc = null) => new()
+        {
+            Path = path,
+            SizeBytes = size,
+            ModifiedUtc = modifiedUtc ?? Now,
+            Title = Path.GetFileNameWithoutExtension(path),
+            Artist = "Artist",
+            AlbumArtist = "Artist",
+            Album = album,
+            DiscNumber = discNumber,
+            TrackNumber = trackNumber,
+            Year = 2001,
+            Genre = "",
+            Duration = TimeSpan.FromMinutes(3),
+        };
+}

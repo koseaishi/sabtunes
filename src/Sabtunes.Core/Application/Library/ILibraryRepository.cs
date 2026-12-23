@@ -1,0 +1,43 @@
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.Core.Application.Library;
+
+/// <summary>
+/// Stores tracks and the precomputed album table.
+/// </summary>
+/// <remarks>
+/// Methods are synchronous and do blocking I/O: call them from a background thread, never the UI thread.
+/// </remarks>
+public interface ILibraryRepository
+{
+    /// <summary>Creates or migrates the database.</summary>
+    void Initialize();
+
+    /// <summary>Gets the stamp of every stored track, keyed by path (case-insensitive).</summary>
+    /// <returns>The stamps.</returns>
+    IReadOnlyDictionary<string, FileStamp> GetFileStamps();
+
+    /// <summary>Inserts or updates tracks in one transaction.</summary>
+    /// <param name="tracks">The tracks to store.</param>
+    void UpsertTracks(IReadOnlyCollection<Track> tracks);
+
+    /// <summary>Removes tracks by path in one transaction.</summary>
+    /// <param name="paths">The paths to remove.</param>
+    void RemoveTracks(IReadOnlyCollection<string> paths);
+
+    /// <summary>Rebuilds the albums table from the tracks table, keeping existing album ids.</summary>
+    /// <param name="nowUtc">The time recorded as "date added" for new albums.</param>
+    void RebuildAlbums(DateTime nowUtc);
+
+    /// <summary>Gets all albums sorted by album artist, year and title.</summary>
+    /// <returns>The albums.</returns>
+    IReadOnlyList<AlbumSummary> GetAlbums();
+
+    /// <summary>Gets albums whose thumbnail is missing or older than their tracks.</summary>
+    /// <returns>The albums to process.</returns>
+    IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork();
+
+    /// <summary>Records that the given albums' artwork is up to date.</summary>
+    /// <param name="albums">The processed albums.</param>
+    void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums);
+}
