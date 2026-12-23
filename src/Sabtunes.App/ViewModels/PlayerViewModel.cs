@@ -1,7 +1,9 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
+using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
@@ -26,6 +28,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly ILibraryRepository _repository;
     private readonly IThumbnailStore _thumbnailStore;
     private readonly IShell _shell;
+    private readonly CoverChoiceService _covers;
+    private readonly ICoverFilePicker _coverPicker;
+    private readonly IMessenger _messenger;
     private readonly ILogger<PlayerViewModel> _logger;
     private readonly PeriodicTimer _refreshTimer = new(PositionRefreshInterval);
     private readonly Task _refreshLoop;
@@ -65,8 +70,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         ILibraryRepository repository,
         IThumbnailStore thumbnailStore,
         IShell shell,
+        CoverChoiceService covers,
+        ICoverFilePicker coverPicker,
+        IMessenger messenger,
         ILogger<PlayerViewModel> logger)
     {
+        _covers = covers;
+        _coverPicker = coverPicker;
+        _messenger = messenger;
         _playback = playback;
         _repository = repository;
         _thumbnailStore = thumbnailStore;
@@ -124,9 +135,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private Task PreviousAsync() => _playback.PreviousAsync();
 
     [RelayCommand]
-    private async Task PlayAlbumAsync(AlbumTileViewModel? album)
+    private async Task PlayAlbumAsync(object? albums)
     {
-        var tracks = await LoadAlbumTracksAsync(album);
+        var tracks = await LoadAlbumTracksAsync(albums);
         if (tracks.Count > 0)
         {
             await _playback.PlayAsync(tracks, 0);
@@ -134,17 +145,17 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task PlayAlbumNextAsync(AlbumTileViewModel? album) =>
-        await _playback.PlayNextAsync(await LoadAlbumTracksAsync(album));
+    private async Task PlayAlbumNextAsync(object? albums) =>
+        await _playback.PlayNextAsync(await LoadAlbumTracksAsync(albums));
 
     [RelayCommand]
-    private async Task QueueAlbumAsync(AlbumTileViewModel? album) =>
-        await _playback.EnqueueAsync(await LoadAlbumTracksAsync(album));
+    private async Task QueueAlbumAsync(object? albums) =>
+        await _playback.EnqueueAsync(await LoadAlbumTracksAsync(albums));
 
     [RelayCommand]
-    private async Task ShuffleAlbumAsync(AlbumTileViewModel? album)
+    private async Task ShuffleAlbumAsync(object? albums)
     {
-        var tracks = (await LoadAlbumTracksAsync(album)).ToArray();
+        var tracks = (await LoadAlbumTracksAsync(albums)).ToArray();
         Random.Shared.Shuffle(tracks);
         if (tracks.Length > 0)
         {
@@ -153,16 +164,57 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private async Task OpenAlbumFolderAsync(AlbumTileViewModel? album)
+    private async Task OpenAlbumFolderAsync(object? albums)
     {
-        if ((await LoadAlbumTracksAsync(album)) is [var first, ..])
+        if ((await LoadAlbumTracksAsync(albums)) is [var first, ..])
         {
             _shell.ShowInFolder(first.Path);
         }
     }
 
-    private async Task<IReadOnlyList<Track>> LoadAlbumTracksAsync(AlbumTileViewModel? album) =>
-        album is null ? [] : await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId));
+    // For when no cover was found: the picker opens in the album's folder.
+    [RelayCommand]
+    private async Task ChooseCoverAsync(object? albums)
+    {
+        var ids = AlbumIds(albums);
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var tracks = await Task.Run(() => _repository.GetAlbumTracks(ids[0]));
+        var startFolder = tracks.Count > 0 ? Path.GetDirectoryName(tracks[0].Path) : null;
+        if (_coverPicker.PickImage(startFolder) is { } image)
+        {
+            await _covers.ChooseAsync(ids, image);
+            _messenger.Send(new CoverChosenMessage());
+        }
+    }
+
+    [RelayCommand]
+    private async Task UseAutomaticCoverAsync(object? albums)
+    {
+        var ids = AlbumIds(albums);
+        if (ids.Count > 0)
+        {
+            await _covers.UseAutomaticAsync(ids);
+            _messenger.Send(new CoverChosenMessage());
+        }
+    }
+
+    // The album commands take one tile (double-click) or the grid's selected tiles (menu, keys).
+    private static List<long> AlbumIds(object? albums) => albums switch
+    {
+        AlbumTileViewModel album => [album.AlbumId],
+        System.Collections.IEnumerable items => items.OfType<AlbumTileViewModel>().Select(album => album.AlbumId).ToList(),
+        _ => [],
+    };
+
+    private async Task<IReadOnlyList<Track>> LoadAlbumTracksAsync(object? albums)
+    {
+        var ids = AlbumIds(albums);
+        return ids.Count == 0 ? [] : await Task.Run(() => ids.SelectMany(_repository.GetAlbumTracks).ToList());
+    }
 
     partial void OnPositionSecondsChanged(double value) => PositionText = TimeFormat.FormatSeconds(value);
 

@@ -56,4 +56,8 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
     public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork() => AlbumsNeedingArtwork.ToList();
 
     public void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums) => ArtworkChecked.AddRange(albums);
+
+    public List<long> ArtworkReset { get; } = [];
+
+    public void ResetArtworkChecked(IReadOnlyCollection<long> albumIds) => ArtworkReset.AddRange(albumIds);
 }

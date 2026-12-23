@@ -107,7 +107,25 @@ public partial class MainWindow : ChromeWindow
     // Panel edges: each drag step goes into the theme (see PanelLayoutViewModel).
     private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange);
 
-    private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeRightPanel(-e.HorizontalChange);
+    // Widening stops where the now playing cover stops growing: past that the panel would only add empty space
+    // beside it. Never trims below the width the drag started from, so a short window keeps a wide panel.
+    private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e)
+    {
+        var widening = -e.HorizontalChange;
+        var before = NowPlayingHero.ActualWidth;
+        _viewModel.Layout.ResizeRightPanel(widening);
+        if (widening <= 0 || !NowPlayingHero.IsVisible)
+        {
+            return;
+        }
+
+        UpdateLayout();
+        var trim = Math.Min(NowPlayingHero.SpareWidth, NowPlayingHero.ActualWidth - before);
+        if (trim > 0.5)
+        {
+            _viewModel.Layout.ResizeRightPanel(-trim);
+        }
+    }
 
     private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) =>
         _viewModel.Layout.ResizeQueue(QueueRow.ActualHeight - e.VerticalChange, NowPlayingRow.ActualHeight + QueueRow.ActualHeight);

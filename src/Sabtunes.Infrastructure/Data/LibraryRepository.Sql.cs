@@ -108,4 +108,7 @@ internal sealed partial class LibraryRepository
 
     private const string MarkArtworkCheckedSql =
         "UPDATE albums SET artwork_checked_ticks = $ticks WHERE id = $id;";
+
+    private const string ResetArtworkCheckedSql =
+        "UPDATE albums SET artwork_checked_ticks = NULL WHERE id = $id;";
 }

@@ -30,6 +30,10 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     private string _title = "";
 
+    // The grid's small cover, already in memory: shown at once while the full cover loads over it.
+    [ObservableProperty]
+    private ThumbnailReference? _thumbnail;
+
     [ObservableProperty]
     private string _artist = "";
 
@@ -86,11 +90,15 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
         return string.Join(" · ", parts.Where(part => part.Length > 0));
     }
 
+    /// <summary>Gets the album shown (or loading), or <see langword="null"/> when the panel is closed.</summary>
+    public AlbumTileViewModel? ShownAlbum { get; private set; }
+
     // Concurrent on purpose: every new selection must start loading; stale results are dropped by version.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ShowAsync(AlbumTileViewModel? album)
     {
         var version = ++_loadVersion;
+        ShownAlbum = album;
         if (album is null)
         {
             HasAlbum = false;
@@ -106,6 +114,7 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
 
         // All text changes together once loaded, so the header never mixes two albums or shifts as it fills in.
         Title = album.Title;
+        Thumbnail = album.Thumbnail;
         var showDisc = tracks.Select(track => track.DiscNumber).Distinct().Count() > 1;
         Tracks = tracks.Select((track, index) => new TrackRowViewModel(track, index, showDisc)).ToList();
         Artist = tracks.Count > 0 && tracks[0].AlbumArtist.Length > 0 ? tracks[0].AlbumArtist : album.Artist;
@@ -116,6 +125,16 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
         MarkPlayingRow();
         MarkSearchMatches();
         HasAlbum = true;
+    }
+
+    // A plain click opens the album even when it was already selected (by a box), which changes no selection.
+    [RelayCommand]
+    private void Open(AlbumTileViewModel? album)
+    {
+        if (album is not null && ShownAlbum != album)
+        {
+            ShowCommand.Execute(album);
+        }
     }
 
     [RelayCommand]

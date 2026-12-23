@@ -42,6 +42,12 @@ public sealed class NowPlayingHeroPanel : Panel
     /// <summary>Identifies the <see cref="CompactHeight"/> property.</summary>
     public static readonly DependencyProperty CompactHeightProperty = CompactHeightPropertyKey.DependencyProperty;
 
+    /// <summary>
+    /// The width beside the cover once its height limits it, so widening the panel no longer makes it larger.
+    /// Zero while the cover spans the full width.
+    /// </summary>
+    public double SpareWidth { get; private set; }
+
     /// <summary>The visible height of the scroll viewer around the panel.</summary>
     public double ViewportHeight
     {
@@ -82,6 +88,7 @@ public sealed class NowPlayingHeroPanel : Panel
         var coverSize = CoverSize(width, finalSize.Height, captionHeight);
         InternalChildren[0].Arrange(new Rect((width - coverSize) / 2, 0, coverSize, coverSize));
         InternalChildren[1].Arrange(new Rect(0, coverSize, width, captionHeight));
+        SpareWidth = Math.Max(0, width - coverSize);
 
         // Published here, not while measuring: WPF drops a parent's re-measure request while that parent is
         // itself measuring, so the row bound to these heights would keep its old size.

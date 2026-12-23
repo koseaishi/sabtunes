@@ -41,6 +41,8 @@ internal static class ThemeResources
         ("SecondaryTextBrush", theme => Brush(theme, ThemeKeys.MutedTextColor)),
         ("AccentBrush", theme => Brush(theme, ThemeKeys.AccentColor)),
         ("SearchMatchBrush", theme => Brush(theme, ThemeKeys.SearchMatchColor)),
+        ("SelectionBoxFillBrush", theme => Brush(theme, ThemeKeys.SelectionBoxFillColor)),
+        ("SelectionBoxBorderBrush", theme => Brush(theme, ThemeKeys.SelectionBoxBorderColor)),
         ("ControlBackgroundBrush", theme => Brush(theme, ThemeKeys.ControlColor)),
         ("ControlBorderBrush", theme => Brush(theme, ThemeKeys.ControlBorderColor)),
         ("HoverBackgroundBrush", theme => Brush(theme, ThemeKeys.HoverColor)),

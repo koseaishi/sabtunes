@@ -76,6 +76,7 @@ public partial class App : Application
 
         builder.Services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         builder.Services.AddSingleton<IFolderPicker, WpfFolderPicker>();
+        builder.Services.AddSingleton<ICoverFilePicker, WpfCoverFilePicker>();
         builder.Services.AddSingleton<IShell, WindowsShell>();
         builder.Services.AddSingleton<ThumbnailImageLoader>();
         builder.Services.AddSingleton<PlayerViewModel>();

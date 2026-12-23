@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using Sabtunes.App.Services;
@@ -23,6 +24,18 @@ public static class CoverArt
         typeof(CoverArt),
         new PropertyMetadata(null, OnLoadInputChanged));
 
+    /// <summary>
+    /// Identifies the ClearWhileLoading attached property: when true, the previous cover is removed as soon as
+    /// another one starts loading, so whatever lies beneath (a thumbnail of the new one) shows instead of a stale
+    /// cover. Off where the cover rarely changes between loads, such as now playing within one album.
+    /// </summary>
+    public static readonly DependencyProperty ClearWhileLoadingProperty = DependencyProperty.RegisterAttached(
+        "ClearWhileLoading", typeof(bool), typeof(CoverArt), new PropertyMetadata(false));
+
+    public static bool GetClearWhileLoading(DependencyObject element) => (bool)element.GetValue(ClearWhileLoadingProperty);
+
+    public static void SetClearWhileLoading(DependencyObject element, bool value) => element.SetValue(ClearWhileLoadingProperty, value);
+
     public static CoverImageLoader? GetLoader(DependencyObject element)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -47,11 +60,45 @@ public static class CoverArt
         element.SetValue(TrackPathProperty, value);
     }
 
+    // The images showing a cover, held weakly, so a cover chosen by hand shows at once.
+    private static readonly ConditionalWeakTable<Image, object?> Shown = [];
+
+    private static CoverImageLoader? _watched;
+
     private static void OnLoadInputChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
         if (element is Image image)
         {
+            Shown.AddOrUpdate(image, null);
+            Watch(GetLoader(image));
             ShowCover(image);
+        }
+    }
+
+    private static void Watch(CoverImageLoader? loader)
+    {
+        if (loader is null || loader == _watched)
+        {
+            return;
+        }
+
+        if (_watched is not null)
+        {
+            _watched.CoversChanged -= OnCoversChanged;
+        }
+
+        _watched = loader;
+        loader.CoversChanged += OnCoversChanged;
+    }
+
+    private static void OnCoversChanged(object? sender, EventArgs e)
+    {
+        foreach (var (image, _) in Shown)
+        {
+            if (image.Dispatcher.CheckAccess())
+            {
+                ShowCover(image);
+            }
         }
     }
 
@@ -64,6 +111,17 @@ public static class CoverArt
         {
             image.Source = null;
             return;
+        }
+
+        if (loader.TryGetCached(trackPath, out var cached))
+        {
+            image.Source = cached;
+            return;
+        }
+
+        if (GetClearWhileLoading(image))
+        {
+            image.Source = null;
         }
 
         try

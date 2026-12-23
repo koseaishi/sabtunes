@@ -374,7 +374,11 @@
                     Background="{DynamicResource TilePlaceholderBrush}"
                     views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}"
                     VerticalAlignment="Top">
-              <Image Style="{StaticResource SquareCoverStyle}" views:CoverArt.TrackPath="{Binding CoverTrackPath}" />
+              <Grid>
+                <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />
+                <Image Style="{StaticResource SquareCoverStyle}" views:CoverArt.ClearWhileLoading="True"
+                       views:CoverArt.TrackPath="{Binding CoverTrackPath}" />
+              </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="12,0,4,0" VerticalAlignment="Bottom">
               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AlbumTitleFontSize}"
@@ -510,7 +514,10 @@
                 IsSynchronizedWithCurrentItem="False"
                 VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                 SelectedItem="{Binding SelectedAlbum, Mode=TwoWay}"
-                SelectionMode="Single"
+                SelectionMode="Extended"
+                views:DragItems.ClearsOnEmptyClick="False"
+                views:DragItems.IsBoxSelecting="{Binding IsBoxSelecting, Mode=OneWayToSource}"
+                views:DragItems.ClickCommand="{Binding AlbumDetails.OpenCommand}"
                 Style="{StaticResource AlbumGridStyle}"
                 ItemContainerStyle="{StaticResource AlbumTileContainerStyle}"
                 VirtualizingPanel.IsVirtualizing="True"
@@ -521,10 +528,10 @@
                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListView.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding SelectedAlbum}" />
-            <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding SelectedAlbum}" />
-            <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding SelectedAlbum}" />
-            <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding SelectedAlbum}" />
+            <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <MenuItem Header="Add to playlist"
                       ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                       IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
@@ -532,13 +539,16 @@
                       ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
             <MenuItem Header="New playlist from these" Click="OnNewPlaylistFromSelection" />
             <Separator />
-            <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding SelectedAlbum}" />
+            <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Choose cover image..." Command="{Binding Player.ChooseCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Use automatic cover" Command="{Binding Player.UseAutomaticCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
           </ContextMenu>
         </ListView.ContextMenu>
         <ListView.InputBindings>
-          <KeyBinding Key="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding SelectedAlbum}" />
-          <KeyBinding Key="Enter" Modifiers="Ctrl" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding SelectedAlbum}" />
-          <KeyBinding Key="Enter" Modifiers="Shift" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding SelectedAlbum}" />
+          <KeyBinding Key="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
+          <KeyBinding Key="Enter" Modifiers="Ctrl" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
+          <KeyBinding Key="Enter" Modifiers="Shift" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
         </ListView.InputBindings>
         <!-- When grouped, ItemsPanel lays out the tiles inside each group and GroupStyle.Panel stacks the groups.
              Both virtualize, so only on-screen tiles exist. -->
@@ -576,6 +586,7 @@
               </StackPanel.InputBindings>
               <Border Width="{DynamicResource TileArtSize}"
                       Height="{DynamicResource TileArtSize}"
+                      views:DragItems.Grip="True"
                       Background="{DynamicResource TilePlaceholderBrush}"
                       views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
                 <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />

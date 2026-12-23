@@ -45,7 +45,10 @@ public class ChromeWindow : Window
         CommandBindings.Add(new CommandBinding(SystemCommands.RestoreWindowCommand, (_, _) => SystemCommands.RestoreWindow(this)));
         CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(this)));
 
+        // A window restored maximized from the last session never raises StateChanged, so fit once it exists too.
         StateChanged += (_, _) => FitToScreenWhenMaximized();
+        SourceInitialized += (_, _) => FitToScreenWhenMaximized();
+        DpiChanged += (_, _) => FitToScreenWhenMaximized();
     }
 
     /// <summary>Gets or sets the height of the draggable title bar area.</summary>

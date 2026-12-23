@@ -140,6 +140,12 @@ public static class ThemeKeys
     /// <summary>Colour of song titles that match the search, in the album panel.</summary>
     public const string SearchMatchColor = "color.searchMatch";
 
+    /// <summary>The inside of the box dragged out to select rows or albums.</summary>
+    public const string SelectionBoxFillColor = "color.selectionBoxFill";
+
+    /// <summary>The dashed outline of the selection box.</summary>
+    public const string SelectionBoxBorderColor = "color.selectionBoxBorder";
+
     /// <summary>Title bar height.</summary>
     public const string TitleBarHeight = "layout.titleBarHeight";
 

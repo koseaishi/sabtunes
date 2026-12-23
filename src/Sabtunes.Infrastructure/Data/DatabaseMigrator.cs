@@ -70,6 +70,14 @@ internal static class DatabaseMigrator
             last_played_ticks INTEGER NOT NULL
         );
         """,
+
+        // 2 -> 3: covers chosen by hand, per track folder, so the music folders themselves are never changed.
+        """
+        CREATE TABLE cover_overrides (
+            folder     TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
+            image_path TEXT NOT NULL
+        );
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

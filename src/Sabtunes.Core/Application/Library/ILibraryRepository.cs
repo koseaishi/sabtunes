@@ -58,4 +58,8 @@ public interface ILibraryRepository
     /// <summary>Records that the given albums' artwork is up to date.</summary>
     /// <param name="albums">The processed albums.</param>
     void MarkArtworkChecked(IReadOnlyCollection<AlbumArtworkSource> albums);
+
+    /// <summary>Makes the next artwork pass look at the given albums again, as when their cover changed.</summary>
+    /// <param name="albumIds">The albums.</param>
+    void ResetArtworkChecked(IReadOnlyCollection<long> albumIds);
 }

@@ -238,6 +238,29 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         transaction.Commit();
     }
 
+    public void ResetArtworkChecked(IReadOnlyCollection<long> albumIds)
+    {
+        ArgumentNullException.ThrowIfNull(albumIds);
+        if (albumIds.Count == 0)
+        {
+            return;
+        }
+
+        using var connection = _connectionFactory.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = ResetArtworkCheckedSql;
+        var idParameter = command.Parameters.Add("$id", SqliteType.Integer);
+        foreach (var albumId in albumIds)
+        {
+            idParameter.Value = albumId;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
     private static SqliteCommand CreateUpsertTrackCommand(SqliteConnection connection, SqliteTransaction transaction)
     {
         var command = connection.CreateCommand();

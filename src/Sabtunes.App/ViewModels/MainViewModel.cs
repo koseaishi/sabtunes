@@ -121,6 +121,7 @@ public sealed partial class MainViewModel : ObservableObject
         _logger = logger;
 
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbum(message.AlbumKey));
+        _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.StartRescanAsync());
     }
 
     public PlayerViewModel Player { get; }
@@ -168,9 +169,13 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     // A single click on an album opens it in the album panel.
+    /// <summary>Gets or sets whether a selection box is being dragged over the grid (set by the view).</summary>
+    public bool IsBoxSelecting { get; set; }
+
+    // Selecting with a box (several albums at once) leaves the album panel as it is.
     partial void OnSelectedAlbumChanged(AlbumTileViewModel? value)
     {
-        if (!_isReplacingAlbums)
+        if (!_isReplacingAlbums && !IsBoxSelecting)
         {
             AlbumDetails.ShowCommand.Execute(value);
         }

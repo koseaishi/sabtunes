@@ -1,14 +1,16 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// Lets the items of a list be dragged out (to the queue). Drags the selected items when the press was on one
-/// of them, otherwise just the pressed item.
+/// Pointer handling for lists. A press on an item's text or cover drags items out (to the queue, a playlist):
+/// the selected items when the press was on one of them, otherwise just the pressed item. A press anywhere else
+/// (the empty part of a row, between tiles, below the last row) and a drag draws a selection box instead.
 /// </summary>
 public static class DragItems
 {
@@ -19,12 +21,61 @@ public static class DragItems
     public static readonly DependencyProperty IsEnabledProperty = DependencyProperty.RegisterAttached(
         "IsEnabled", typeof(bool), typeof(DragItems), new PropertyMetadata(false, OnIsEnabledChanged));
 
+    /// <summary>
+    /// Identifies the Grip attached property: marks an element (such as a cover placeholder) that drags its item
+    /// like text and covers do.
+    /// </summary>
+    public static readonly DependencyProperty GripProperty = DependencyProperty.RegisterAttached(
+        "Grip", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Identifies the ClearsOnEmptyClick attached property: whether a click on empty space (not a drag) clears the
+    /// selection. On by default; the album grid keeps its selection, which is the open album.
+    /// </summary>
+    public static readonly DependencyProperty ClearsOnEmptyClickProperty = DependencyProperty.RegisterAttached(
+        "ClearsOnEmptyClick", typeof(bool), typeof(DragItems), new PropertyMetadata(true));
+
+    /// <summary>
+    /// Identifies the IsBoxSelecting attached property: true while a selection box is being dragged, so a view
+    /// model can tell box selection from clicks (bind it one way to source).
+    /// </summary>
+    public static readonly DependencyProperty IsBoxSelectingProperty = DependencyProperty.RegisterAttached(
+        "IsBoxSelecting", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
+
+    /// <summary>
+    /// Identifies the ClickCommand attached property: run with the item on a plain click (no drag, no Ctrl or
+    /// Shift), even when the click does not change the selection.
+    /// </summary>
+    public static readonly DependencyProperty ClickCommandProperty = DependencyProperty.RegisterAttached(
+        "ClickCommand", typeof(ICommand), typeof(DragItems), new PropertyMetadata(null));
+
+    private static readonly MouseButtonEventHandler ItemPressedHandler = OnItemPressed;
+
+    // How far past the end of a line of text a press still counts as on the text.
+    private const double TextSlack = 3;
+
     private static readonly DependencyProperty PressProperty = DependencyProperty.RegisterAttached(
         "Press", typeof(PressState), typeof(DragItems));
 
     public static bool GetIsEnabled(DependencyObject element) => (bool)element.GetValue(IsEnabledProperty);
 
     public static void SetIsEnabled(DependencyObject element, bool value) => element.SetValue(IsEnabledProperty, value);
+
+    public static bool GetGrip(DependencyObject element) => (bool)element.GetValue(GripProperty);
+
+    public static void SetGrip(DependencyObject element, bool value) => element.SetValue(GripProperty, value);
+
+    public static bool GetIsBoxSelecting(DependencyObject element) => (bool)element.GetValue(IsBoxSelectingProperty);
+
+    public static void SetIsBoxSelecting(DependencyObject element, bool value) => element.SetValue(IsBoxSelectingProperty, value);
+
+    public static ICommand? GetClickCommand(DependencyObject element) => (ICommand?)element.GetValue(ClickCommandProperty);
+
+    public static void SetClickCommand(DependencyObject element, ICommand? value) => element.SetValue(ClickCommandProperty, value);
+
+    public static bool GetClearsOnEmptyClick(DependencyObject element) => (bool)element.GetValue(ClearsOnEmptyClickProperty);
+
+    public static void SetClearsOnEmptyClick(DependencyObject element, bool value) => element.SetValue(ClearsOnEmptyClickProperty, value);
 
     /// <summary>Reads the dragged items from drag data.</summary>
     /// <param name="data">The drag data.</param>
@@ -42,12 +93,14 @@ public static class DragItems
         if ((bool)e.NewValue)
         {
             list.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
+            list.AddHandler(UIElement.MouseLeftButtonDownEvent, ItemPressedHandler, handledEventsToo: true);
             list.PreviewMouseMove += OnPreviewMouseMove;
             list.PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
         }
         else
         {
             list.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
+            list.RemoveHandler(UIElement.MouseLeftButtonDownEvent, ItemPressedHandler);
             list.PreviewMouseMove -= OnPreviewMouseMove;
             list.PreviewMouseLeftButtonUp -= OnPreviewMouseLeftButtonUp;
         }
@@ -57,12 +110,23 @@ public static class DragItems
     {
         var list = (ListBox)sender;
         var source = e.OriginalSource as DependencyObject;
+        list.ClearValue(PressProperty);
 
-        // Presses on the scrollbar, in a text box (inline rename) or between items start no drag.
-        if (source is null || FindAncestor<ScrollBar>(source, list) is not null || FindAncestor<TextBoxBase>(source, list) is not null
-            || ItemsControl.ContainerFromElement(list, source) is not ListBoxItem container)
+        // Presses on the scrollbar or in a text box (inline rename) are theirs.
+        if (source is null || FindAncestor<ScrollBar>(source, list) is not null || FindAncestor<TextBoxBase>(source, list) is not null)
         {
-            list.ClearValue(PressProperty);
+            return;
+        }
+
+        var container = ItemsControl.ContainerFromElement(list, source) as ListBoxItem;
+        var item = container is null ? null : ItemsControl.ItemsControlFromItemContainer(container)?.ItemContainerGenerator.ItemFromContainer(container);
+        var point = e.GetPosition(list);
+
+        if (container is null || item is null || !IsOnContent(source, container, e))
+        {
+            // Empty space: the list still handles the click itself (selecting the row), a drag draws a box.
+            var canBox = list.SelectionMode != SelectionMode.Single;
+            list.SetValue(PressProperty, new PressState(point, item, KeepsSelection: false, Box: canBox ? BoxPress.Pending : BoxPress.None));
             return;
         }
 
@@ -76,18 +140,28 @@ public static class DragItems
             container.Focus();
         }
 
-        var item = list.ItemContainerGenerator.ItemFromContainer(container);
-        list.SetValue(PressProperty, new PressState(e.GetPosition(list), item, keepsSelection));
+        list.SetValue(PressProperty, new PressState(point, item, keepsSelection, BoxPress.None));
     }
 
     private static void OnPreviewMouseMove(object sender, MouseEventArgs e)
     {
         var list = (ListBox)sender;
+        if (BoxSelection.IsActive(list))
+        {
+            BoxSelection.Update(list, e.GetPosition(list));
+            e.Handled = true;
+            return;
+        }
+
         if (list.GetValue(PressProperty) is not PressState press || e.LeftButton != MouseButtonState.Pressed)
         {
             return;
         }
 
+        // While the button is held, moves are ours: the list's own drag-to-select would otherwise pick whatever
+        // lies under the pointer, also when the items slide under a still mouse (the album panel opening on a
+        // click narrows the grid and moves its tiles). Box selection takes its place.
+        e.Handled = true;
         var offset = e.GetPosition(list) - press.Point;
         if (Math.Abs(offset.X) < SystemParameters.MinimumHorizontalDragDistance
             && Math.Abs(offset.Y) < SystemParameters.MinimumVerticalDragDistance)
@@ -96,27 +170,128 @@ public static class DragItems
         }
 
         list.ClearValue(PressProperty);
-        var items = list.SelectedItems.Contains(press.Item)
-            ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
-            : [press.Item];
-        DragDrop.DoDragDrop(list, new DataObject(DataFormat, items), DragDropEffects.Copy | DragDropEffects.Move);
+        if (press.Box == BoxPress.Pending)
+        {
+            BoxSelection.Begin(list, press.Point);
+            BoxSelection.Update(list, e.GetPosition(list));
+            return;
+        }
+
+        if (press.Box == BoxPress.None && press.Item is { } pressed)
+        {
+            var items = list.SelectedItems.Contains(pressed)
+                ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
+                : [pressed];
+            DragDrop.DoDragDrop(list, new DataObject(DataFormat, items), DragDropEffects.Copy | DragDropEffects.Move);
+        }
+    }
+
+    // After the list has handled a press on an item, which selects it and captures the mouse to the list. While
+    // the list holds the mouse, every item the pointer enters gets selected, also items that slide under a
+    // still pointer (the album panel opening on a click narrows the grid and moves its tiles). Holding the mouse
+    // on the pressed item instead stops that; moves and the release still bubble up to the list.
+    private static void OnItemPressed(object sender, MouseButtonEventArgs e)
+    {
+        var list = (ListBox)sender;
+        if (Mouse.Captured == list && !BoxSelection.IsActive(list) && list.GetValue(PressProperty) is PressState
+            && e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(list, source) is ListBoxItem item)
+        {
+            item.CaptureMouse();
+        }
     }
 
     private static void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         var list = (ListBox)sender;
-        if (list.GetValue(PressProperty) is PressState { KeepsSelection: true } press)
+        if (Mouse.Captured is ListBoxItem held && list.IsAncestorOf(held))
         {
-            list.SelectedItem = press.Item;
+            held.ReleaseMouseCapture();
+        }
+
+        if (BoxSelection.IsActive(list))
+        {
+            BoxSelection.End(list);
+            list.ClearValue(PressProperty);
+            return;
+        }
+
+        if (list.GetValue(PressProperty) is PressState press)
+        {
+            if (press.KeepsSelection)
+            {
+                list.SelectedItem = press.Item;
+            }
+            else if (press.Item is null && press.Box == BoxPress.Pending && Keyboard.Modifiers == ModifierKeys.None
+                && GetClearsOnEmptyClick(list))
+            {
+                // A click on empty space, as in Explorer.
+                list.UnselectAll();
+            }
+
+            if (press.Item is { } clicked && Keyboard.Modifiers == ModifierKeys.None
+                && GetClickCommand(list) is { } command && command.CanExecute(clicked))
+            {
+                command.Execute(clicked);
+            }
         }
 
         list.ClearValue(PressProperty);
     }
 
+    // Whether the press was on what the item shows (its text or a cover) rather than empty space around it.
+    private static bool IsOnContent(DependencyObject source, ListBoxItem container, MouseButtonEventArgs e)
+    {
+        for (var node = source; node is not null && node != container; node = ParentOf(node))
+        {
+            switch (node)
+            {
+                case Image:
+                    return true;
+                case TextBlock text:
+                    return IsOnText(text, e.GetPosition(text));
+            }
+
+            if (GetGrip(node))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A text block often fills its column; only the letters count, not the space after them.
+    internal static bool IsOnText(TextBlock text, Point point)
+    {
+        if (string.IsNullOrEmpty(text.Text) && text.Inlines.Count == 0)
+        {
+            return false;
+        }
+
+        var first = text.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+        var last = text.ContentEnd.GetCharacterRect(LogicalDirection.Backward);
+
+        // Wrapped text covers its whole box.
+        if (last.Top > first.Top + 1)
+        {
+            return true;
+        }
+
+        var left = Math.Max(0, Math.Min(first.Left, last.Left)) - TextSlack;
+        var right = Math.Min(text.ActualWidth, Math.Max(first.Right, last.Right)) + TextSlack;
+        return point.X >= left && point.X <= right;
+    }
+
+    // Text pieces such as a highlighted Run are not visuals: asking the visual tree for their parent throws.
+    internal static DependencyObject? ParentOf(DependencyObject node) =>
+        node is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node)
+            : LogicalTreeHelper.GetParent(node);
+
     private static T? FindAncestor<T>(DependencyObject start, DependencyObject stop)
         where T : DependencyObject
     {
-        for (var node = start; node is not null && node != stop; node = VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node))
+        for (var node = start; node is not null && node != stop; node = ParentOf(node))
         {
             if (node is T match)
             {
@@ -127,5 +302,14 @@ public static class DragItems
         return null;
     }
 
-    private sealed record PressState(Point Point, object Item, bool KeepsSelection);
+    private enum BoxPress
+    {
+        /// <summary>The press was on an item's content: a drag moves items.</summary>
+        None,
+
+        /// <summary>The press was on empty space: a drag draws a selection box.</summary>
+        Pending,
+    }
+
+    private sealed record PressState(Point Point, object? Item, bool KeepsSelection, BoxPress Box);
 }

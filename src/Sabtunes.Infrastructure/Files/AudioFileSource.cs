@@ -21,6 +21,11 @@ internal sealed class AudioFileSource : IAudioFileSource
         AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
     };
 
+    /// <summary>Tells whether a file is one of the audio formats the library reads.</summary>
+    /// <param name="path">The file path.</param>
+    /// <returns><see langword="true"/> for audio files.</returns>
+    public static bool IsAudioFile(string path) => AudioExtensions.Contains(Path.GetExtension(path));
+
     public bool IsAvailable(string root) => Directory.Exists(root);
 
     public IEnumerable<AudioFileInfo> EnumerateAudioFiles(string root, CancellationToken cancellationToken)

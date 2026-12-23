@@ -6,25 +6,34 @@ using TagLib;
 namespace Sabtunes.Infrastructure.Artwork;
 
 /// <summary>
-/// Reads album covers from embedded tags, falling back to image files next to the track.
+/// Reads album covers: a cover the user chose, else the embedded front cover, else the best image found around
+/// the track (see <see cref="CoverFinder"/>).
 /// </summary>
 internal sealed partial class TagLibArtworkReader : IArtworkReader
 {
-    // Checked in this order; the first match wins.
-    private static readonly string[] CoverFileNames = ["cover", "folder", "front"];
-    private static readonly string[] CoverFileExtensions = [".jpg", ".jpeg", ".png"];
-
+    private readonly ICoverOverrideStore _overrides;
     private readonly ILogger<TagLibArtworkReader> _logger;
 
-    public TagLibArtworkReader(ILogger<TagLibArtworkReader> logger)
+    public TagLibArtworkReader(ICoverOverrideStore overrides, ILogger<TagLibArtworkReader> logger)
     {
+        _overrides = overrides;
         _logger = logger;
     }
 
-    public byte[]? ReadCover(string trackPath) =>
-        ReadEmbeddedCover(trackPath) ?? ReadFolderCover(trackPath);
+    public byte[]? ReadCover(string trackPath)
+    {
+        if (Path.GetDirectoryName(trackPath) is { } folder && _overrides.Find(folder) is { } chosen
+            && ReadImageFile(chosen) is { } chosenCover)
+        {
+            return chosenCover;
+        }
 
-    private byte[]? ReadEmbeddedCover(string trackPath)
+        var (embedded, albumTitle) = ReadEmbeddedCover(trackPath);
+        return embedded ?? ReadFolderCover(trackPath, albumTitle);
+    }
+
+    // Also returns the album title, read from the same open file, to match cover files named after it.
+    private (byte[]? Cover, string? AlbumTitle) ReadEmbeddedCover(string trackPath)
     {
         try
         {
@@ -32,36 +41,27 @@ internal sealed partial class TagLibArtworkReader : IArtworkReader
             var pictures = file.Tag.Pictures;
             if (pictures.Length == 0)
             {
-                return null;
+                return (null, file.Tag.Album);
             }
 
             var cover = Array.Find(pictures, picture => picture.Type == PictureType.FrontCover) ?? pictures[0];
-            return cover.Data.Data;
+            return (cover.Data.Data, file.Tag.Album);
         }
         catch (Exception ex) when (TagLibTagReader.IsUnreadableFile(ex))
         {
             LogEmbeddedCoverUnreadable(trackPath, ex.Message);
-            return null;
+            return (null, null);
         }
     }
 
-    private byte[]? ReadFolderCover(string trackPath)
+    private byte[]? ReadFolderCover(string trackPath, string? albumTitle)
     {
-        var folder = Path.GetDirectoryName(trackPath);
-        if (folder is null)
+        var candidates = FolderCoverSearch.FindCandidates(trackPath, out var albumFolderName);
+        foreach (var path in CoverFinder.Rank(candidates, albumTitle, albumFolderName))
         {
-            return null;
-        }
-
-        foreach (var name in CoverFileNames)
-        {
-            foreach (var extension in CoverFileExtensions)
+            if (ReadImageFile(path) is { } cover)
             {
-                var candidate = Path.Join(folder, name + extension);
-                if (System.IO.File.Exists(candidate))
-                {
-                    return ReadImageFile(candidate);
-                }
+                return cover;
             }
         }
 

@@ -34,6 +34,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPlayStatsRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
         services.AddSingleton<ITagReader, TagLibTagReader>();
         services.AddSingleton<IAudioFileSource, AudioFileSource>();
+        services.AddSingleton<ICoverOverrideStore, CoverOverrideRepository>();
+        services.AddSingleton<CoverChoiceService>();
         services.AddSingleton<IArtworkReader, TagLibArtworkReader>();
         services.AddSingleton<IThumbnailStore, JpegThumbnailStore>();
         services.AddSingleton<IUserSettingsStore, JsonUserSettingsStore>();
