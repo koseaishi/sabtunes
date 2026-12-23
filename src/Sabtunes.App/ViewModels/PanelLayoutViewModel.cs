@@ -17,6 +17,10 @@ public sealed class PanelLayoutViewModel
         _themeService = themeService;
     }
 
+    /// <summary>Widens (positive) or narrows the playlists sidebar.</summary>
+    /// <param name="delta">The change in pixels.</param>
+    public void ResizeSidebar(double delta) => Nudge(ThemeKeys.SidebarWidth, delta);
+
     /// <summary>Widens (positive) or narrows the album panel.</summary>
     /// <param name="delta">The change in pixels.</param>
     public void ResizeAlbumPanel(double delta) => Nudge(ThemeKeys.AlbumPanelWidth, delta);

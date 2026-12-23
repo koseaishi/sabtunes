@@ -128,6 +128,18 @@ public static class ThemeKeys
     /// <summary>Show artists under covers.</summary>
     public const string GridShowSubtitle = "grid.showSubtitle";
 
+    /// <summary>Whether the album grid shows group headers (letters, years, dates added).</summary>
+    public const string GridShowGroups = "grid.showGroups";
+
+    /// <summary>Font size of the album grid's group headers.</summary>
+    public const string GridGroupHeaderSize = "grid.groupHeaderSize";
+
+    /// <summary>Space above each group header in the album grid.</summary>
+    public const string GridGroupGap = "grid.groupGap";
+
+    /// <summary>Colour of song titles that match the search, in the album panel.</summary>
+    public const string SearchMatchColor = "color.searchMatch";
+
     /// <summary>Title bar height.</summary>
     public const string TitleBarHeight = "layout.titleBarHeight";
 
@@ -139,6 +151,12 @@ public static class ThemeKeys
 
     /// <summary>Album panel width.</summary>
     public const string AlbumPanelWidth = "layout.albumPanelWidth";
+
+    /// <summary>Whether the playlists sidebar is shown.</summary>
+    public const string ShowSidebar = "layout.showSidebar";
+
+    /// <summary>The playlists sidebar's width.</summary>
+    public const string SidebarWidth = "layout.sidebarWidth";
 
     /// <summary>Album panel cover size.</summary>
     public const string AlbumCoverSize = "layout.albumCoverSize";

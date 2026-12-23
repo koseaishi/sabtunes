@@ -18,6 +18,15 @@ internal static class TimeFormat
         return time.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Formats a total length: "48 min", or "3 h 12 min" past an hour.</summary>
+    public static string FormatLong(TimeSpan time)
+    {
+        var minutes = (long)Math.Round(Math.Max(0, time.TotalMinutes));
+        return minutes >= 60
+            ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60} h {minutes % 60} min")
+            : string.Create(CultureInfo.InvariantCulture, $"{minutes} min");
+    }
+
     public static string FormatSeconds(double seconds) =>
         Format(TimeSpan.FromSeconds(double.IsFinite(seconds) ? seconds : 0));
 }

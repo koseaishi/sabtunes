@@ -3,6 +3,7 @@ using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Settings;
 using Sabtunes.Infrastructure.Appearance;
 using Sabtunes.Infrastructure.Artwork;
@@ -28,6 +29,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(paths);
         services.AddSingleton<SqliteConnectionFactory>();
         services.AddSingleton<ILibraryRepository, LibraryRepository>();
+        services.AddSingleton<PlaylistRepository>();
+        services.AddSingleton<IPlaylistRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
+        services.AddSingleton<IPlayStatsRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
         services.AddSingleton<ITagReader, TagLibTagReader>();
         services.AddSingleton<IAudioFileSource, AudioFileSource>();
         services.AddSingleton<IArtworkReader, TagLibArtworkReader>();

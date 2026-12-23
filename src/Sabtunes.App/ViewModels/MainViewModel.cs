@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
@@ -42,6 +43,10 @@ public sealed partial class MainViewModel : ObservableObject
     private IReadOnlyList<AlbumTileViewModel> _allAlbums = [];
     private AlbumSearchIndex _searchIndex = AlbumSearchIndex.Empty;
     private int _filterVersion;
+
+    // Group headers come and go with the theme; without them every album is in one group, so rows stay full.
+    private readonly ThemeService _themes;
+    private bool _showGroups;
 
     // While the grid's list is replaced, the ListView clears its selection; that must not close the album panel.
     private bool _isReplacingAlbums;
@@ -90,13 +95,21 @@ public sealed partial class MainViewModel : ObservableObject
         NowPlayingViewModel nowPlaying,
         QueueViewModel queue,
         PanelLayoutViewModel layout,
+        PlaylistsViewModel playlists,
+        ThemeService themes,
         ILogger<MainViewModel> logger)
     {
+        _themes = themes;
+        _showGroups = themes.Current.GetToggle(ThemeKeys.GridShowGroups);
+
+        // Both live as long as the app, so the subscription is never removed.
+        _themes.ThemeChanged += OnThemeChanged;
         Player = player;
         AlbumDetails = albumDetails;
         NowPlaying = nowPlaying;
         Queue = queue;
         Layout = layout;
+        Playlists = playlists;
         _scanService = scanService;
         _artworkService = artworkService;
         _repository = repository;
@@ -106,6 +119,8 @@ public sealed partial class MainViewModel : ObservableObject
         _folderPicker = folderPicker;
         _messenger = messenger;
         _logger = logger;
+
+        _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbum(message.AlbumKey));
     }
 
     public PlayerViewModel Player { get; }
@@ -117,6 +132,8 @@ public sealed partial class MainViewModel : ObservableObject
     public QueueViewModel Queue { get; }
 
     public PanelLayoutViewModel Layout { get; }
+
+    public PlaylistsViewModel Playlists { get; }
 
     /// <summary>Stops any running scan; called when the window closes.</summary>
     public void CancelBackgroundWork() => RescanCommand.Cancel();
@@ -159,7 +176,27 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    partial void OnSearchTextChanged(string value) => RefilterAlbums();
+    partial void OnSearchTextChanged(string value)
+    {
+        // Search looks through the library, so typing leaves an open playlist.
+        if (value.Length > 0)
+        {
+            Playlists.ShowLibraryCommand.Execute(null);
+        }
+
+        AlbumDetails.SetSearch(value);
+        RefilterAlbums();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        var showGroups = _themes.Current.GetToggle(ThemeKeys.GridShowGroups);
+        if (showGroups != _showGroups)
+        {
+            _showGroups = showGroups;
+            RefilterAlbums();
+        }
+    }
 
     partial void OnSelectedSortChanged(AlbumSortOption value) => RefilterAlbums();
 
@@ -179,6 +216,25 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CloseAlbum() => SelectedAlbum = null;
 
+    // From the queue's "Show album". A search that hides the album is cleared; the refilter keeps the selection.
+    private void ShowAlbum(string albumKey)
+    {
+        var tile = _allAlbums.FirstOrDefault(album => string.Equals(album.Album.Key, albumKey, StringComparison.Ordinal));
+        if (tile is null)
+        {
+            return;
+        }
+
+        Playlists.ShowLibraryCommand.Execute(null);
+
+        if (!Albums.Contains(tile))
+        {
+            SearchText = "";
+        }
+
+        SelectedAlbum = tile;
+    }
+
     [RelayCommand]
     private void ClearSearch() => SearchText = "";
 
@@ -196,6 +252,7 @@ public sealed partial class MainViewModel : ObservableObject
         Player.VolumePercent = Math.Clamp(settings.Volume, 0, 1) * VolumePercentScale;
         SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
         await ReloadAlbumsAsync();
+        await Playlists.LoadAsync();
         await RestoreSessionAsync(settings.Session);
         IsInitialized = true;
         await StartRescanAsync();
@@ -307,11 +364,24 @@ public sealed partial class MainViewModel : ObservableObject
         var index = _searchIndex;
         var search = SearchText;
         var order = SelectedSort.Order;
-        var tiles = await Task.Run(() => AlbumQuery.Apply(all, tile => tile.Album, search, order, index));
+        var showGroups = _showGroups;
+        var now = DateTime.Now;
+        var (tiles, groups) = await Task.Run(() =>
+        {
+            var sorted = AlbumQuery.Apply(all, tile => tile.Album, search, order, index);
+            var names = sorted.Select(tile => showGroups ? AlbumGroups.Of(tile.Album, order, now) : "").ToArray();
+            return (sorted, names);
+        });
         if (version != _filterVersion)
         {
             // Typing moved on while this ran; the newer filter replaces it.
             return;
+        }
+
+        // Tiles are shared between lists, so group names are only written for the list actually shown.
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            tiles[i].GroupName = groups[i];
         }
 
         // A new list replaces every tile; keep the selection on the same album if it is still shown.

@@ -33,6 +33,10 @@ public interface ILibraryRepository
     /// <returns>The albums.</returns>
     IReadOnlyList<AlbumSummary> GetAlbums();
 
+    /// <summary>Gets every track in the library (for auto-playlists).</summary>
+    /// <returns>The tracks, in no particular order.</returns>
+    IReadOnlyList<Track> GetAllTracks();
+
     /// <summary>Gets, per album, the titles and artists of its tracks, for searching.</summary>
     /// <returns>Album id to the track titles and artists, one per line.</returns>
     IReadOnlyDictionary<long, string> GetAlbumTrackText();

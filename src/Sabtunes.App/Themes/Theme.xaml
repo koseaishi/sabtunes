@@ -639,10 +639,44 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="MenuItem">
-          <Border x:Name="Highlight" Background="Transparent" CornerRadius="{DynamicResource RowCornerRadius}" Padding="12,6">
-            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-          </Border>
+          <Grid>
+            <Border x:Name="Highlight" Background="Transparent" CornerRadius="{DynamicResource RowCornerRadius}" Padding="12,6">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                <!-- Shortcut on the right, or an arrow for a submenu -->
+                <TextBlock x:Name="Gesture" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center"
+                           Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                <Path x:Name="Arrow" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                      Data="M0,0 L4,4 L0,8" StrokeThickness="1.5" Stroke="{DynamicResource SecondaryTextBrush}" />
+              </Grid>
+            </Border>
+            <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="4" VerticalOffset="-5"
+                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                   AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+              <Border Background="{DynamicResource MenuBackgroundBrush}"
+                      BorderBrush="{DynamicResource ControlBorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="{DynamicResource MenuCornerRadius}"
+                      Padding="4"
+                      MinWidth="160">
+                <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                </ScrollViewer>
+              </Border>
+            </Popup>
+          </Grid>
           <ControlTemplate.Triggers>
+            <Trigger Property="InputGestureText" Value="">
+              <Setter TargetName="Gesture" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Role" Value="SubmenuHeader">
+              <Setter TargetName="Gesture" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+            </Trigger>
             <Trigger Property="IsHighlighted" Value="True">
               <Setter TargetName="Highlight" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
             </Trigger>

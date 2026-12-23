@@ -12,6 +12,7 @@ using Sabtunes.App.ViewModels.Studio;
 using Sabtunes.App.Views;
 using Sabtunes.Core;
 using Sabtunes.Core.Application.Appearance;
+using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Infrastructure;
 
 namespace Sabtunes.App;
@@ -44,6 +45,7 @@ public partial class App : Application
         _host.Services.GetRequiredService<ThemeService>().Initialize();
         _host.Services.GetRequiredService<ThemeApplier>().Attach(Resources);
         _host.Services.GetRequiredService<ThemeAutoSave>().Start();
+        _host.Services.GetRequiredService<PlayStatsRecorder>();
 
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
@@ -74,6 +76,7 @@ public partial class App : Application
 
         builder.Services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
         builder.Services.AddSingleton<IFolderPicker, WpfFolderPicker>();
+        builder.Services.AddSingleton<IShell, WindowsShell>();
         builder.Services.AddSingleton<ThumbnailImageLoader>();
         builder.Services.AddSingleton<PlayerViewModel>();
         builder.Services.AddSingleton<CoverImageLoader>();
@@ -81,6 +84,10 @@ public partial class App : Application
         builder.Services.AddSingleton<NowPlayingViewModel>();
         builder.Services.AddSingleton<QueueViewModel>();
         builder.Services.AddSingleton<PanelLayoutViewModel>();
+        builder.Services.AddSingleton<TrackResolver>();
+        builder.Services.AddSingleton<IPlaylistFiles, WpfPlaylistFiles>();
+        builder.Services.AddSingleton<PlaylistViewModel>();
+        builder.Services.AddSingleton<PlaylistsViewModel>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainWindow>();
 

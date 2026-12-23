@@ -47,6 +47,29 @@ internal static class DatabaseMigrator
 
         CREATE INDEX ix_albums_sort ON albums (album_artist COLLATE NOCASE, year, title COLLATE NOCASE);
         """,
+
+        // 1 -> 2: playlists, and play counts kept apart from tracks so rescans never reset them.
+        """
+        CREATE TABLE playlists (
+            id         INTEGER PRIMARY KEY,
+            name       TEXT    NOT NULL,
+            sort_order INTEGER NOT NULL,
+            rule_json  TEXT
+        );
+
+        CREATE TABLE playlist_entries (
+            playlist_id INTEGER NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+            position    INTEGER NOT NULL,
+            path        TEXT    NOT NULL,
+            PRIMARY KEY (playlist_id, position)
+        );
+
+        CREATE TABLE play_stats (
+            path              TEXT    NOT NULL PRIMARY KEY COLLATE NOCASE,
+            play_count        INTEGER NOT NULL,
+            last_played_ticks INTEGER NOT NULL
+        );
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

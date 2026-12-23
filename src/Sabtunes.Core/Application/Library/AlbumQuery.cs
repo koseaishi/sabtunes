@@ -134,7 +134,7 @@ public static class AlbumQuery
     }
 
     // "The Beatles" sorts under B, as in most players.
-    private static string ArtistSortKey(string artist) =>
+    internal static string ArtistSortKey(string artist) =>
         artist.StartsWith(ArticlePrefix, StringComparison.OrdinalIgnoreCase) && artist.Length > ArticlePrefix.Length
             ? artist[ArticlePrefix.Length..]
             : artist;

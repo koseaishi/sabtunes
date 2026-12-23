@@ -12,6 +12,10 @@ public sealed partial class TrackRowViewModel : ObservableObject
     [ObservableProperty]
     private bool _isPlaying;
 
+    // The search found this song (its title or artist), so the album panel points it out.
+    [ObservableProperty]
+    private bool _isSearchMatch;
+
     public TrackRowViewModel(Track track, int index, bool showDisc)
     {
         ArgumentNullException.ThrowIfNull(track);

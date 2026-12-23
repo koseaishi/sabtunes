@@ -1,0 +1,54 @@
+using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
+
+namespace Sabtunes.Tests.Fakes;
+
+/// <summary>Playlists and play counts kept in memory.</summary>
+internal sealed class InMemoryPlaylistRepository : IPlaylistRepository, IPlayStatsRepository
+{
+    private readonly List<Playlist> _playlists = [];
+    private readonly Dictionary<long, List<string>> _entries = [];
+    private readonly Dictionary<string, TrackPlayStats> _stats = new(StringComparer.OrdinalIgnoreCase);
+    private long _nextId = 1;
+
+    public IReadOnlyList<Playlist> GetPlaylists() => _playlists.ToList();
+
+    public Playlist Create(string name, AutoPlaylistRule? rule)
+    {
+        var playlist = new Playlist(_nextId++, name, rule);
+        _playlists.Add(playlist);
+        return playlist;
+    }
+
+    public void Rename(long id, string name) => Replace(id, playlist => playlist with { Name = name });
+
+    public void SetRule(long id, AutoPlaylistRule rule) => Replace(id, playlist => playlist with { Rule = rule });
+
+    public void SetOrder(IReadOnlyList<long> ids)
+    {
+        var byId = _playlists.ToDictionary(playlist => playlist.Id);
+        _playlists.Clear();
+        _playlists.AddRange(ids.Select(id => byId[id]));
+    }
+
+    public void Delete(long id)
+    {
+        _playlists.RemoveAll(playlist => playlist.Id == id);
+        _entries.Remove(id);
+    }
+
+    public IReadOnlyList<string> GetEntryPaths(long id) => _entries.TryGetValue(id, out var paths) ? paths.ToList() : [];
+
+    public void SetEntryPaths(long id, IReadOnlyList<string> paths) => _entries[id] = paths.ToList();
+
+    public void RecordPlay(string path, DateTime playedUtc) =>
+        _stats[path] = new TrackPlayStats((_stats.TryGetValue(path, out var stats) ? stats.PlayCount : 0) + 1, playedUtc);
+
+    public IReadOnlyDictionary<string, TrackPlayStats> GetPlayStats() => new Dictionary<string, TrackPlayStats>(_stats, StringComparer.OrdinalIgnoreCase);
+
+    private void Replace(long id, Func<Playlist, Playlist> change)
+    {
+        var index = _playlists.FindIndex(playlist => playlist.Id == id);
+        _playlists[index] = change(_playlists[index]);
+    }
+}

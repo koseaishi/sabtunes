@@ -17,7 +17,7 @@ public sealed class AlbumDetailsViewModelTests : IDisposable
     public AlbumDetailsViewModelTests()
     {
         _playback = new PlaybackService(_engine, Options.Create(new PlaybackOptions()), NullLogger<PlaybackService>.Instance);
-        _details = new AlbumDetailsViewModel(_playback, _repository);
+        _details = new AlbumDetailsViewModel(_playback, _repository, new RecordingShell());
     }
 
     public void Dispose()
