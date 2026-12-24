@@ -39,6 +39,14 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
     private string _summary = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissingFiles))]
+    [NotifyPropertyChangedFor(nameof(MissingSummary))]
+    private IReadOnlyList<MissingFileRow> _missingFiles = [];
+
+    [ObservableProperty]
+    private bool _isShowingMissingFiles;
+
+    [ObservableProperty]
     private bool _isEditingRule;
 
     public PlaylistViewModel(
@@ -67,6 +75,10 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
         ? "No songs match this rule yet."
         : "Drag albums or songs here, or right-click them and pick Add to playlist.";
 
+    public bool HasMissingFiles => MissingFiles.Count > 0;
+
+    public string MissingSummary => string.Create(CultureInfo.CurrentCulture, $"{MissingFiles.Count} not in the library");
+
     public AutoRuleEditorViewModel RuleEditor { get; } = new();
 
     /// <summary>Opens a playlist, or shows a renamed or changed one.</summary>
@@ -83,6 +95,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
             IsEditingRule = false;
             Rows = [];
             Summary = "";
+            ClearMissingFiles();
         }
 
         if (playlist.Rule is { } rule && !IsEditingRule)
@@ -93,6 +106,13 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
         return isSame ? Task.CompletedTask : LoadAsync();
     }
 
+    /// <summary>
+    /// Shows songs that a scan changed, found again or lost. An auto-playlist stays as it is, because filling it
+    /// again could reorder it while the user looks at it.
+    /// </summary>
+    /// <returns>A task that completes once the songs are shown.</returns>
+    public Task ReloadAfterScanAsync() => IsAuto ? Task.CompletedTask : LoadAsync();
+
     /// <summary>Closes the playlist (the library is shown again).</summary>
     public void Close()
     {
@@ -100,6 +120,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
         Playlist = null;
         Rows = [];
         IsEditingRule = false;
+        ClearMissingFiles();
     }
 
     public void Dispose()
@@ -109,7 +130,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task PlayAllAsync() => PlayFromAsync(0);
+    private Task PlayAllAsync() => _playback.PlayAllAsync(Rows.Select(row => row.Track).ToList());
 
     [RelayCommand]
     private Task ShuffleAllAsync()
@@ -144,6 +165,9 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
             _shell.ShowInFolder(first.Track.Path);
         }
     }
+
+    [RelayCommand]
+    private void ToggleMissingFiles() => IsShowingMissingFiles = !IsShowingMissingFiles;
 
     [RelayCommand]
     private void ToggleRuleEditor()
@@ -217,17 +241,22 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
             .Select((entry, index) => new PlaylistRowViewModel(index + 1, entry.Position, entry.Track, contents.Stats.GetValueOrDefault(entry.Track.Path)))
             .ToList();
         Summary = Describe(contents);
+        MissingFiles = contents.MissingPaths.Select(path => new MissingFileRow(path)).ToList();
+        IsShowingMissingFiles &= HasMissingFiles;
         MarkPlayingRow();
+    }
+
+    private void ClearMissingFiles()
+    {
+        MissingFiles = [];
+        IsShowingMissingFiles = false;
     }
 
     private static string Describe(PlaylistContents contents)
     {
         var count = contents.Entries.Count;
         var length = TimeSpan.FromTicks(contents.Entries.Sum(entry => entry.Track.Duration.Ticks));
-        var songs = string.Create(CultureInfo.CurrentCulture, $"{count} {(count == 1 ? "song" : "songs")} · {TimeFormat.FormatLong(length)}");
-        return contents.MissingCount > 0
-            ? string.Create(CultureInfo.CurrentCulture, $"{songs} · {contents.MissingCount} not in the library")
-            : songs;
+        return string.Create(CultureInfo.CurrentCulture, $"{count} {(count == 1 ? "song" : "songs")} · {TimeFormat.FormatLong(length)}");
     }
 
     private Task PlayFromAsync(int index)

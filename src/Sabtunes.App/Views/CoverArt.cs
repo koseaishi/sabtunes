@@ -67,7 +67,9 @@ public static class CoverArt
 
     private static void OnLoadInputChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
-        if (element is Image image)
+        // The loader is inherited by every Image in the window; those without a track belong to someone else, such as
+        // the album tiles, and clearing them here would remove their thumbnail.
+        if (element is Image image && (e.Property == TrackPathProperty || GetTrackPath(image) is not null))
         {
             Shown.AddOrUpdate(image, null);
             Watch(GetLoader(image));

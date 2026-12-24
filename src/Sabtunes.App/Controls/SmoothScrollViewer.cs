@@ -70,10 +70,8 @@ public class SmoothScrollViewer : ScrollViewer
 
         // Replaces the base behavior, which jumps a fixed step however small the wheel movement was.
         e.Handled = true;
-        var isUpward = e.Delta > 0;
-        var distance = WheelDistance(Math.Abs(e.Delta));
-        var start = GlideStart(isUpward);
-        GlideTo(isUpward ? FindUpwardTarget(start, distance) : start + distance);
+        var movement = -WheelDistance(e.Delta);
+        GlideTo(FindWheelTarget(GlideStart(isUpward: movement < 0), movement));
     }
 
     protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
@@ -82,11 +80,16 @@ public class SmoothScrollViewer : ScrollViewer
         StopGliding();
     }
 
-    /// <summary>Decides where a wheel scroll up comes to rest.</summary>
+    /// <summary>Decides where a wheel scroll comes to rest.</summary>
     /// <param name="start">The offset the scroll adds to.</param>
-    /// <param name="distance">How far the wheel asked to go, in pixels.</param>
+    /// <param name="movement">How far the wheel asked to go, in pixels; negative is up.</param>
     /// <returns>The offset to glide to.</returns>
-    protected virtual double FindUpwardTarget(double start, double distance) => start - distance;
+    protected virtual double FindWheelTarget(double start, double movement) => start + movement;
+
+    /// <summary>Gets the height of the rows of the list being scrolled.</summary>
+    /// <param name="rowCount">How many rows it has; at least one.</param>
+    /// <returns>The height in pixels.</returns>
+    protected virtual double MeasureRowHeight(int rowCount) => ExtentHeight / rowCount;
 
     protected void GlideTo(double target)
     {
@@ -137,7 +140,7 @@ public class SmoothScrollViewer : ScrollViewer
 
         // Windows reports a negative line count when the wheel is set to scroll a page at a time.
         var rows = SystemParameters.WheelScrollLines;
-        return rows < 0 ? ViewportHeight : rows * ExtentHeight / list.Items.Count;
+        return rows < 0 ? ViewportHeight : rows * MeasureRowHeight(list.Items.Count);
     }
 
     private void OnRendering(object? sender, EventArgs e)

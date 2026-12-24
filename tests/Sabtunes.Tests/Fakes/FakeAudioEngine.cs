@@ -49,6 +49,8 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     public double Volume { get; set; } = 1;
 
+    public StereoLevel GetLevel() => default;
+
     public void ReleaseOpens() => _openGate.Set();
 
     /// <summary>Gets how many files were opened.</summary>

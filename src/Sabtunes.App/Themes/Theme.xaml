@@ -8,6 +8,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:controls="clr-namespace:Sabtunes.App.Controls">
 
+  <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/Sabtunes;component/Themes/PlayerIcons.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
   <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
 
   <!-- Buttons -->
@@ -47,8 +51,10 @@
     </Setter>
   </Style>
 
-  <!-- Transport buttons: a glyph from the icon font, no chrome -->
+  <!-- Transport buttons: a glyph from the icon font or one of PlayerIcons.xaml, no chrome -->
   <Style x:Key="IconButtonStyle" TargetType="Button">
+    <!-- A screen reader would otherwise read out the glyph or the icon's path data -->
+    <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue=''}" />
     <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
     <Setter Property="FontSize" Value="{DynamicResource IconFontSize}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -139,7 +145,7 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
 
-  <!-- Flat slider: thin track, accent fill, round knob (seek bar and volume) -->
+  <!-- The line of a slider, on either side of its knob -->
   <Style x:Key="SliderTrackButtonStyle" TargetType="RepeatButton">
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="Focusable" Value="False" />
@@ -152,54 +158,6 @@
                     CornerRadius="{DynamicResource SliderTrackCornerRadius}"
                     Background="{TemplateBinding Background}"
                     VerticalAlignment="Center" />
-          </Grid>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
-  <Style x:Key="SliderThumbStyle" TargetType="Thumb">
-    <Setter Property="OverridesDefaultStyle" Value="True" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="Thumb">
-          <Ellipse x:Name="Knob"
-                   Width="{DynamicResource SliderKnobSize}"
-                   Height="{DynamicResource SliderKnobSize}"
-                   Fill="{DynamicResource SliderKnobBrush}" />
-          <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource AccentBrush}" />
-            </Trigger>
-          </ControlTemplate.Triggers>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
-  <Style x:Key="FlatSliderStyle" TargetType="Slider">
-    <Setter Property="Focusable" Value="False" />
-    <Setter Property="IsMoveToPointEnabled" Value="True" />
-    <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="Slider">
-          <Grid Height="{DynamicResource SliderHeight}" Background="Transparent">
-            <Track x:Name="PART_Track">
-              <Track.DecreaseRepeatButton>
-                <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
-                              Background="{DynamicResource SliderFillBrush}"
-                              Command="Slider.DecreaseLarge" />
-              </Track.DecreaseRepeatButton>
-              <Track.IncreaseRepeatButton>
-                <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
-                              Background="{DynamicResource SliderTrackBrush}"
-                              Command="Slider.IncreaseLarge" />
-              </Track.IncreaseRepeatButton>
-              <Track.Thumb>
-                <Thumb Style="{StaticResource SliderThumbStyle}" />
-              </Track.Thumb>
-            </Track>
           </Grid>
         </ControlTemplate>
       </Setter.Value>
@@ -588,6 +546,9 @@
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="HasDropShadow" Value="False" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+    <!-- Otherwise taken from the owner: an icon button's font has no letters, only boxes -->
+    <Setter Property="FontFamily" Value="{DynamicResource UiFontFamily}" />
+    <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ToolTip">
@@ -790,6 +751,32 @@
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
   </Style>
 
+  <!-- A track list that rests with one row at the top; the list says which with RestingRowsPanel.RestItem -->
+  <Style x:Key="RestingTrackListStyle" TargetType="ListBox" BasedOn="{StaticResource TrackListStyle}">
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <controls:RestingRowsPanel />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBox">
+          <Border Background="{TemplateBinding Background}">
+            <controls:MagneticScrollViewer Style="{StaticResource {x:Type ScrollViewer}}"
+                                           Focusable="False"
+                                           CanContentScroll="True"
+                                           HorizontalScrollBarVisibility="Disabled"
+                                           VerticalScrollBarVisibility="Auto">
+              <ItemsPresenter />
+            </controls:MagneticScrollViewer>
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="TrackRowContainerStyle" TargetType="ListBoxItem">
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
     <Setter Property="Template">
@@ -836,6 +823,23 @@
     <Setter Property="Padding" Value="{DynamicResource AlbumGridPadding}" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+  </Style>
+
+  <!-- The stock group layout with a header that stays in view, drawn over the tiles -->
+  <Style x:Key="AlbumGroupContainerStyle" TargetType="GroupItem">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="GroupItem">
+          <StackPanel>
+            <controls:StickyHeader x:Name="PART_Header"
+                                   Panel.ZIndex="1"
+                                   Content="{TemplateBinding Content}"
+                                   ContentTemplate="{TemplateBinding ContentTemplate}" />
+            <ItemsPresenter x:Name="ItemsPresenter" Margin="5,0,0,0" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <Style x:Key="AlbumTileContainerStyle" TargetType="ListViewItem">

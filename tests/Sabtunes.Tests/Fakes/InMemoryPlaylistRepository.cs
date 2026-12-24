@@ -41,10 +41,22 @@ internal sealed class InMemoryPlaylistRepository : IPlaylistRepository, IPlaySta
 
     public void SetEntryPaths(long id, IReadOnlyList<string> paths) => _entries[id] = paths.ToList();
 
-    public void RecordPlay(string path, DateTime playedUtc) =>
-        _stats[path] = new TrackPlayStats((_stats.TryGetValue(path, out var stats) ? stats.PlayCount : 0) + 1, playedUtc);
+    // Plays are recorded from background threads, two at a time when tracks finish right after each other.
+    public void RecordPlay(string path, DateTime playedUtc)
+    {
+        lock (_stats)
+        {
+            _stats[path] = new TrackPlayStats((_stats.TryGetValue(path, out var stats) ? stats.PlayCount : 0) + 1, playedUtc);
+        }
+    }
 
-    public IReadOnlyDictionary<string, TrackPlayStats> GetPlayStats() => new Dictionary<string, TrackPlayStats>(_stats, StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, TrackPlayStats> GetPlayStats()
+    {
+        lock (_stats)
+        {
+            return new Dictionary<string, TrackPlayStats>(_stats, StringComparer.OrdinalIgnoreCase);
+        }
+    }
 
     private void Replace(long id, Func<Playlist, Playlist> change)
     {

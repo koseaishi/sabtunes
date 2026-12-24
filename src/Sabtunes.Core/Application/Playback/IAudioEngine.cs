@@ -30,6 +30,10 @@ public interface IAudioEngine
     /// <summary>Gets or sets the output volume, from 0 (silent) to 1 (full).</summary>
     double Volume { get; set; }
 
+    /// <summary>Measures how loud the music is right now, before the volume is applied.</summary>
+    /// <returns>The peaks; silent unless playing.</returns>
+    StereoLevel GetLevel();
+
     /// <summary>
     /// Opens a file for playback. Slow (it may scan the whole file for accurate seeking): call off the UI thread.
     /// </summary>

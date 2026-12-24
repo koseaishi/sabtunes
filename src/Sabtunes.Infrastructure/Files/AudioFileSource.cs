@@ -14,12 +14,9 @@ internal sealed class AudioFileSource : IAudioFileSource
         ".wav", ".wma", ".ape", ".wv", ".aif", ".aiff", ".dsf",
     };
 
-    private static readonly EnumerationOptions Options = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
-    };
+    private static readonly EnumerationOptions WholeTree = CreateOptions(SearchOption.AllDirectories);
+
+    private static readonly EnumerationOptions FolderOnly = CreateOptions(SearchOption.TopDirectoryOnly);
 
     /// <summary>Tells whether a file is one of the audio formats the library reads.</summary>
     /// <param name="path">The file path.</param>
@@ -28,10 +25,26 @@ internal sealed class AudioFileSource : IAudioFileSource
 
     public bool IsAvailable(string root) => Directory.Exists(root);
 
-    public IEnumerable<AudioFileInfo> EnumerateAudioFiles(string root, CancellationToken cancellationToken)
+    public IEnumerable<AudioFileInfo> EnumerateAudioFiles(string root, CancellationToken cancellationToken) =>
+        Enumerate(root, WholeTree, cancellationToken);
+
+    public IEnumerable<AudioFileInfo> EnumerateFolder(string folder, CancellationToken cancellationToken) =>
+        Enumerate(folder, FolderOnly, cancellationToken);
+
+    private static EnumerationOptions CreateOptions(SearchOption depth) => new()
+    {
+        RecurseSubdirectories = depth == SearchOption.AllDirectories,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+    };
+
+    private static IEnumerable<AudioFileInfo> Enumerate(
+        string folder,
+        EnumerationOptions options,
+        CancellationToken cancellationToken)
     {
         // FileInfo from directory enumeration already carries size and times, so no extra disk hit per file.
-        foreach (var file in new DirectoryInfo(root).EnumerateFiles("*", Options))
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", options))
         {
             cancellationToken.ThrowIfCancellationRequested();
 

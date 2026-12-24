@@ -23,6 +23,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ArtworkService>();
         services.AddOptions<PlaybackOptions>();
         services.AddSingleton<PlaybackService>();
+        services.AddSingleton<PlaybackSessionService>();
         services.AddSingleton<PlaylistService>();
         services.AddSingleton<PlayStatsRecorder>();
         services.AddSingleton<ThemeService>();

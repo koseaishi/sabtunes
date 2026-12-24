@@ -158,7 +158,7 @@ public static class DropTarget
 
     private static void ScrollNearEdges(ListBox list, double y)
     {
-        if (FindDescendant<ScrollViewer>(list) is not { } scroller)
+        if (VisualTreeSearch.FindDescendant<ScrollViewer>(list) is not { } scroller)
         {
             return;
         }
@@ -171,25 +171,5 @@ public static class DropTarget
         {
             scroller.ScrollToVerticalOffset(scroller.VerticalOffset + ScrollStep);
         }
-    }
-
-    private static T? FindDescendant<T>(DependencyObject parent)
-        where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T match)
-            {
-                return match;
-            }
-
-            if (FindDescendant<T>(child) is { } nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
     }
 }

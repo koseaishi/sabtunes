@@ -1,14 +1,10 @@
 ﻿using System.Windows;
 using System.Windows.Threading;
-using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Hosting;
-using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
-using Sabtunes.App.ViewModels;
-using Sabtunes.App.ViewModels.Studio;
 using Sabtunes.App.Views;
 using Sabtunes.Core;
 using Sabtunes.Core.Application.Appearance;
@@ -74,30 +70,7 @@ public partial class App : Application
         builder.Services.AddSabtunesCore();
         builder.Services.AddSabtunesInfrastructure(StoragePaths.CreateDefault());
 
-        builder.Services.AddSingleton<IMessenger>(WeakReferenceMessenger.Default);
-        builder.Services.AddSingleton<IFolderPicker, WpfFolderPicker>();
-        builder.Services.AddSingleton<ICoverFilePicker, WpfCoverFilePicker>();
-        builder.Services.AddSingleton<IShell, WindowsShell>();
-        builder.Services.AddSingleton<ThumbnailImageLoader>();
-        builder.Services.AddSingleton<PlayerViewModel>();
-        builder.Services.AddSingleton<CoverImageLoader>();
-        builder.Services.AddSingleton<AlbumDetailsViewModel>();
-        builder.Services.AddSingleton<NowPlayingViewModel>();
-        builder.Services.AddSingleton<QueueViewModel>();
-        builder.Services.AddSingleton<PanelLayoutViewModel>();
-        builder.Services.AddSingleton<TrackResolver>();
-        builder.Services.AddSingleton<IPlaylistFiles, WpfPlaylistFiles>();
-        builder.Services.AddSingleton<PlaylistViewModel>();
-        builder.Services.AddSingleton<PlaylistsViewModel>();
-        builder.Services.AddSingleton<MainViewModel>();
-        builder.Services.AddSingleton<MainWindow>();
-
-        builder.Services.AddSingleton<ThemeApplier>();
-        builder.Services.AddSingleton<ThemeAutoSave>();
-        builder.Services.AddSingleton<IThemeFiles, WpfThemeFiles>();
-        builder.Services.AddTransient<ThemeStudioViewModel>();
-        builder.Services.AddSingleton<ThemeStudioLauncher>();
-        builder.Services.AddSingleton<SystemMediaSession>();
+        builder.Services.AddSabtunesViews();
 
         return builder.Build();
     }

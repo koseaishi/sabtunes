@@ -23,4 +23,14 @@ internal static class Selection
         };
         return rows.Where(selected.Contains).ToList();
     }
+
+    /// <summary>Gets the ids of the albums an album command was given.</summary>
+    /// <param name="parameter">One tile (double-click), or the grid's selected tiles (menu, keys).</param>
+    /// <returns>The album ids.</returns>
+    public static List<long> AlbumIds(object? parameter) => parameter switch
+    {
+        AlbumTileViewModel album => [album.AlbumId],
+        IEnumerable items => items.OfType<AlbumTileViewModel>().Select(album => album.AlbumId).ToList(),
+        _ => [],
+    };
 }

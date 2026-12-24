@@ -66,6 +66,56 @@ public sealed partial class LibraryScanService
         LogScanStarted(normalizedRoots.Count);
 
         var plan = BuildPlan(normalizedRoots, cancellationToken);
+        return await ApplyPlanAsync(plan, progress, stopwatch, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads the tags of albums again, even when their files look unchanged, and has their covers looked for again.
+    /// </summary>
+    /// <remarks>
+    /// Does blocking database work: call from a background thread. New files beside the albums' tracks are added
+    /// and missing ones removed, as in a full scan. Albums with tracks on an unavailable drive are left as they are.
+    /// </remarks>
+    /// <param name="albumIds">The albums.</param>
+    /// <param name="roots">The library folders, to tell an unplugged drive from deleted files.</param>
+    /// <param name="progress">Receives tag-reading progress; may be <see langword="null"/>.</param>
+    /// <param name="cancellationToken">Stops the scan; work already written stays.</param>
+    /// <returns>The scan outcome.</returns>
+    public async Task<ScanResult> RescanAlbumsAsync(
+        IReadOnlyCollection<long> albumIds,
+        IReadOnlyList<string> roots,
+        IProgress<ScanProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(albumIds);
+        ArgumentNullException.ThrowIfNull(roots);
+
+        var stopwatch = Stopwatch.StartNew();
+        LogAlbumRescanStarted(albumIds.Count);
+
+        var normalizedRoots = roots.Select(NormalizeRoot).ToList();
+        var availableRoots = normalizedRoots.Where(_fileSource.IsAvailable).ToList();
+        var pathsByAlbum = albumIds.Distinct().ToDictionary(
+            id => id,
+            id => _repository.GetAlbumTracks(id).Select(track => track.Path).ToList());
+
+        // Albums on an unplugged drive are left out: the artwork pass would find no cover and delete the thumbnail.
+        var reachable = pathsByAlbum
+            .Where(album => !album.Value.Any(path => IsUnderUnavailableRoot(path, normalizedRoots, availableRoots)))
+            .ToDictionary();
+
+        // First, so covers are still looked for by the next artwork pass if the rescan is cancelled.
+        _repository.ResetArtworkChecked(reachable.Keys);
+        var plan = BuildAlbumsPlan(reachable.Values.SelectMany(paths => paths), cancellationToken);
+        return await ApplyPlanAsync(plan, progress, stopwatch, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<ScanResult> ApplyPlanAsync(
+        ScanPlan plan,
+        IProgress<ScanProgress>? progress,
+        Stopwatch stopwatch,
+        CancellationToken cancellationToken)
+    {
         _repository.RemoveTracks(plan.RemovedPaths);
 
         int updated, failed;
@@ -130,6 +180,33 @@ public sealed partial class LibraryScanService
             .ToList();
 
         return new ScanPlan(seen.Count, changed, removed);
+    }
+
+    // Looks only at the folders the albums' tracks are in, not below them: a track lying loose in the music
+    // folder must not turn this into a full scan.
+    private ScanPlan BuildAlbumsPlan(IEnumerable<string> trackPaths, CancellationToken cancellationToken)
+    {
+        var albumPaths = trackPaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var folders = albumPaths
+            .Select(Path.GetDirectoryName)
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(_fileSource.IsAvailable);
+
+        var known = _repository.GetFileStamps();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var toRead = new List<AudioFileInfo>();
+        foreach (var file in folders.SelectMany(folder => _fileSource.EnumerateFolder(folder, cancellationToken)))
+        {
+            seen.Add(file.Path);
+            var isUnchanged = known.TryGetValue(file.Path, out var stamp) && stamp == file.Stamp;
+            if (albumPaths.Contains(file.Path) || !isUnchanged)
+            {
+                toRead.Add(file);
+            }
+        }
+
+        return new ScanPlan(seen.Count, toRead, albumPaths.Where(path => !seen.Contains(path)).ToList());
     }
 
     private static bool IsUnderUnavailableRoot(string path, IReadOnlyList<string> roots, List<string> availableRoots) =>
@@ -270,6 +347,9 @@ public sealed partial class LibraryScanService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Library scan started for {RootCount} folder(s)")]
     private partial void LogScanStarted(int rootCount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rescan started for {AlbumCount} album(s)")]
+    private partial void LogAlbumRescanStarted(int albumCount);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Library scan finished: {FilesFound} files, {Updated} updated, {Removed} removed, {Failed} failed in {ElapsedMs} ms")]
     private partial void LogScanCompleted(int filesFound, int updated, int removed, int failed, long elapsedMs);

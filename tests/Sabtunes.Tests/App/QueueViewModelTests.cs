@@ -99,5 +99,33 @@ public sealed class QueueViewModelTests : IDisposable
         Assert.Equal(["a", "b", "x"], Paths());
     }
 
+    [Fact]
+    public async Task Rows_AlbumPlayedFromTheMiddle_StartAtThePlayingTrack()
+    {
+        var shown = new List<string>();
+        _playback.QueueChanged += (_, _) => shown.AddRange(Paths());
+
+        await _playback.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 2);
+        Assert.Equal(["c", "d"], Paths());
+        Assert.Equal(["c", "d"], shown);
+        Assert.StartsWith("2 tracks", _queue.Summary, StringComparison.Ordinal);
+
+        await _playback.PreviousAsync();
+        Assert.Equal(["b", "c", "d"], Paths());
+        Assert.Equal("b", _queue.CurrentRow?.Item.Track.Path);
+        Assert.DoesNotContain(_queue.Rows, row => row.IsPlayed);
+    }
+
+    [Fact]
+    public async Task Drop_TracksWerePassedOver_LandsWhereItWasDropped()
+    {
+        await _playback.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 2);
+
+        await _queue.DropCommand.ExecuteAsync(new ItemsDrop([new TrackRowViewModel(TestTracks.Create("x"), 0, showDisc: false)], 1));
+
+        Assert.Equal(["c", "x", "d"], Paths());
+        Assert.Equal(["a", "b", "c", "x", "d"], _playback.Queue.Select(item => item.Track.Path));
+    }
+
     private List<string> Paths() => _queue.Rows.Select(row => row.Item.Track.Path).ToList();
 }

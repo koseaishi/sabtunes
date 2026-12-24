@@ -8,6 +8,10 @@
     <RootNamespace>Sabtunes.App</RootNamespace>
     <!-- BASS native DLLs (Phase 2) are x64 only. -->
     <PlatformTarget>x64</PlatformTarget>
+    <!-- Copies only the Windows build of native libraries (SQLite), at the usual output path. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <SelfContained>false</SelfContained>
     <!-- XML docs are required in Core only (see sabtunes-standards). -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>

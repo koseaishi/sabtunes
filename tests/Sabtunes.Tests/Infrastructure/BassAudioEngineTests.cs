@@ -179,6 +179,25 @@ public sealed class BassAudioEngineTests : IDisposable
         Assert.Equal(3, _engine.Duration.TotalSeconds, precision: 1);
     }
 
+    [Fact]
+    public async Task GetLevel_FollowsTheMusicNotTheVolume_AndIsSilentWhenPaused()
+    {
+        const double SinePeak = 0.2;
+        _engine.Volume = 0.1;
+        Assert.Equal(default, _engine.GetLevel());
+        Assert.True(_engine.TryOpen(WriteSineWav("level.wav", TimeSpan.FromSeconds(3)), 0, out var track, out _));
+
+        _engine.Play(track, TimeSpan.Zero);
+        await WaitUntilAsync(() => _engine.GetLevel().Left > SinePeak / 2);
+
+        var level = _engine.GetLevel();
+        Assert.Equal(SinePeak, level.Left, tolerance: 0.02);
+        Assert.Equal(SinePeak, level.Right, tolerance: 0.02);
+
+        _engine.Pause();
+        Assert.Equal(default, _engine.GetLevel());
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + EventTimeout;

@@ -79,7 +79,7 @@ public sealed class PlaylistRepositoryTests : IDisposable
         var contents = await _service.GetContentsAsync(playlist);
 
         Assert.Equal([(0, @"C:\M\02.flac"), (2, @"C:\M\01.flac")], contents.Entries.Select(entry => (entry.Position, entry.Track.Path)));
-        Assert.Equal(1, contents.MissingCount);
+        Assert.Equal([@"C:\M\gone.flac"], contents.MissingPaths);
     }
 
     [Fact]

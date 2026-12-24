@@ -297,7 +297,8 @@ public sealed class PlaylistService : IDisposable
             .Select((path, position) => found.TryGetValue(path, out var track) ? new PlaylistEntry(position, track) : null)
             .OfType<PlaylistEntry>()
             .ToList();
-        return new PlaylistContents(entries, paths.Count - entries.Count, _stats.GetPlayStats());
+        var missing = paths.Where(path => !found.ContainsKey(path)).ToList();
+        return new PlaylistContents(entries, missing, _stats.GetPlayStats());
     }
 
     private PlaylistContents Evaluate(AutoPlaylistRule rule)
@@ -308,7 +309,7 @@ public sealed class PlaylistService : IDisposable
             StringComparer.Ordinal);
         var stats = _stats.GetPlayStats();
         var tracks = AutoPlaylist.Evaluate(rule, _library.GetAllTracks(), added, stats, _time.GetUtcNow().UtcDateTime, Random.Shared);
-        return new PlaylistContents(tracks.Select((track, position) => new PlaylistEntry(position, track)).ToList(), 0, stats);
+        return new PlaylistContents(tracks.Select((track, position) => new PlaylistEntry(position, track)).ToList(), [], stats);
     }
 
     private string UniqueName(string name, long except = -1)

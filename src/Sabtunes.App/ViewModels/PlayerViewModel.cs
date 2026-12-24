@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -8,17 +7,17 @@ using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Settings;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The now-playing bar: current track, transport, seek and volume, plus "play this album" actions.
+/// The player bar: transport, seek, volume, shuffle and repeat, plus "play this album" actions.
 /// </summary>
 /// <remarks>Create on the UI thread: the position refresh loop resumes on the creating context.</remarks>
 public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
-    private const string NothingPlayingTitle = "Nothing playing";
     private const double MaxVolumePercent = 100;
 
     // Smooth enough for a seek bar and clock, cheap enough to ignore.
@@ -26,7 +25,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     private readonly PlaybackService _playback;
     private readonly ILibraryRepository _repository;
-    private readonly IThumbnailStore _thumbnailStore;
     private readonly IShell _shell;
     private readonly CoverChoiceService _covers;
     private readonly ICoverFilePicker _coverPicker;
@@ -37,15 +35,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     private bool _isSeeking;
     private QueueItem? _seekItem;
-
-    [ObservableProperty]
-    private string _title = NothingPlayingTitle;
-
-    [ObservableProperty]
-    private string _subtitle = "";
-
-    [ObservableProperty]
-    private ThumbnailReference? _artwork;
 
     [ObservableProperty]
     private bool _isPlaying;
@@ -65,10 +54,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _volumePercent = MaxVolumePercent;
 
+    [ObservableProperty]
+    private bool _isShuffled;
+
+    [ObservableProperty]
+    private RepeatMode _repeat;
+
     public PlayerViewModel(
         PlaybackService playback,
         ILibraryRepository repository,
-        IThumbnailStore thumbnailStore,
         IShell shell,
         CoverChoiceService covers,
         ICoverFilePicker coverPicker,
@@ -80,14 +74,42 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         _messenger = messenger;
         _playback = playback;
         _repository = repository;
-        _thumbnailStore = thumbnailStore;
         _shell = shell;
         _logger = logger;
+        ReadLevel = playback.GetLevel;
 
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
         _playback.StateChanged += OnStateChanged;
         _refreshLoop = RefreshPositionLoopAsync();
     }
+
+    /// <summary>Gets how to read the loudness right now. Pulled by the meter each frame instead of pushed as changes.</summary>
+    public Func<StereoLevel> ReadLevel { get; }
+
+    /// <summary>Puts back the volume, shuffle and repeat from the last session. Call it before restoring the queue.</summary>
+    /// <param name="settings">The saved settings.</param>
+    /// <returns>A task that completes once they apply.</returns>
+    public async Task RestoreAsync(UserSettings settings)
+    {
+        VolumePercent = Math.Clamp(settings.Volume, 0, 1) * MaxVolumePercent;
+        Repeat = settings.Repeat;
+        await _playback.SetRepeatAsync(Repeat);
+        if (settings.IsShuffled)
+        {
+            IsShuffled = true;
+            await _playback.ShuffleAsync();
+        }
+    }
+
+    /// <summary>Adds the volume, shuffle and repeat as they are now to the settings.</summary>
+    /// <param name="settings">The settings to change.</param>
+    /// <returns>The changed settings.</returns>
+    public UserSettings Capture(UserSettings settings) => settings with
+    {
+        Volume = VolumePercent / MaxVolumePercent,
+        IsShuffled = IsShuffled,
+        Repeat = Repeat,
+    };
 
     /// <summary>Called by the view when the user presses on the seek bar.</summary>
     public void BeginSeek()
@@ -134,15 +156,29 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task PreviousAsync() => _playback.PreviousAsync();
 
-    [RelayCommand]
-    private async Task PlayAlbumAsync(object? albums)
+    // Concurrent: the next file may take a while to open, and the button must not go dead meanwhile.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ToggleShuffleAsync()
     {
-        var tracks = await LoadAlbumTracksAsync(albums);
-        if (tracks.Count > 0)
-        {
-            await _playback.PlayAsync(tracks, 0);
-        }
+        IsShuffled = !IsShuffled;
+        return IsShuffled ? _playback.ShuffleAsync() : _playback.UnshuffleAsync();
     }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task CycleRepeatAsync()
+    {
+        Repeat = Repeat switch
+        {
+            RepeatMode.Off => RepeatMode.All,
+            RepeatMode.All => RepeatMode.One,
+            _ => RepeatMode.Off,
+        };
+        return _playback.SetRepeatAsync(Repeat);
+    }
+
+    [RelayCommand]
+    private async Task PlayAlbumAsync(object? albums) =>
+        await _playback.PlayAllAsync(await LoadAlbumTracksAsync(albums));
 
     [RelayCommand]
     private async Task PlayAlbumNextAsync(object? albums) =>
@@ -176,7 +212,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ChooseCoverAsync(object? albums)
     {
-        var ids = AlbumIds(albums);
+        var ids = Selection.AlbumIds(albums);
         if (ids.Count == 0)
         {
             return;
@@ -194,7 +230,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task UseAutomaticCoverAsync(object? albums)
     {
-        var ids = AlbumIds(albums);
+        var ids = Selection.AlbumIds(albums);
         if (ids.Count > 0)
         {
             await _covers.UseAutomaticAsync(ids);
@@ -202,17 +238,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    // The album commands take one tile (double-click) or the grid's selected tiles (menu, keys).
-    private static List<long> AlbumIds(object? albums) => albums switch
-    {
-        AlbumTileViewModel album => [album.AlbumId],
-        System.Collections.IEnumerable items => items.OfType<AlbumTileViewModel>().Select(album => album.AlbumId).ToList(),
-        _ => [],
-    };
-
     private async Task<IReadOnlyList<Track>> LoadAlbumTracksAsync(object? albums)
     {
-        var ids = AlbumIds(albums);
+        var ids = Selection.AlbumIds(albums);
         return ids.Count == 0 ? [] : await Task.Run(() => ids.SelectMany(_repository.GetAlbumTracks).ToList());
     }
 
@@ -220,24 +248,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnVolumePercentChanged(double value) => _playback.Volume = value / MaxVolumePercent;
 
-    private void OnCurrentTrackChanged(object? sender, EventArgs e)
-    {
-        var track = _playback.CurrentTrack;
-        if (track is null)
-        {
-            Title = NothingPlayingTitle;
-            Subtitle = "";
-            Artwork = null;
-            return;
-        }
-
-        Title = track.Title;
-        Subtitle = track.Album.Length > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{track.Artist} — {track.Album}")
-            : track.Artist;
-        Artwork = new ThumbnailReference(_thumbnailStore.GetThumbnailPath(track.AlbumKey));
-        RefreshPosition();
-    }
+    private void OnCurrentTrackChanged(object? sender, EventArgs e) => RefreshPosition();
 
     private void OnStateChanged(object? sender, EventArgs e) => RefreshPosition();
 

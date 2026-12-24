@@ -97,15 +97,20 @@ public sealed class MomentumScrollViewer : SmoothScrollViewer
         _gesture.Reset();
     }
 
-    protected override double FindUpwardTarget(double start, double distance)
+    protected override double FindWheelTarget(double start, double movement)
     {
-        _gesture.Add(distance, Now);
-        if (!IsQuick())
+        if (movement >= 0)
         {
-            return start - distance;
+            return start + movement;
         }
 
-        var target = start - (distance * UpwardBoost);
+        _gesture.Add(-movement, Now);
+        if (!IsQuick())
+        {
+            return start + movement;
+        }
+
+        var target = start + (movement * UpwardBoost);
         return IsInTopZone(target) ? 0 : target;
     }
 

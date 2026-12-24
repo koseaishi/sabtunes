@@ -31,6 +31,9 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
     // Long enough to avoid a click on pause/resume, short enough to feel instant.
     private const int FadeMilliseconds = 40;
 
+    // How much audio a level reading looks at: a little over one 60 Hz frame, so no beat falls between two readings.
+    private const float LevelSeconds = 0.02f;
+
     // What BASS functions returning flags give back on failure.
     private const int BassFailure = -1;
 
@@ -60,6 +63,9 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
     private readonly SyncProcedure _onSourceEndMixtime;
     private readonly SyncProcedure _onSourceEndHeard;
     private readonly SyncProcedure _onFadeFinished;
+
+    // Reused, as levels are read on every frame.
+    private readonly float[] _levels = new float[OutputChannelCount];
 
     private readonly int _mixer;
     private readonly string _unavailableReason;
@@ -241,6 +247,13 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
             return ClearWaitingNext();
         }
     }
+
+    // The mixer's own level leaves out its volume (the user's volume and fades) but has the tracks' ReplayGain in it.
+    // Read on every frame, so a failure only shows as silence; logging it would flood the log.
+    public StereoLevel GetLevel() =>
+        State == PlayerState.Playing && Bass.ChannelGetLevel(_mixer, _levels, LevelSeconds, LevelRetrievalFlags.Stereo)
+            ? new StereoLevel(Math.Clamp(_levels[0], 0, 1), Math.Clamp(_levels[1], 0, 1))
+            : default;
 
     public void Pause()
     {

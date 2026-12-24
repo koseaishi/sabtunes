@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using System.Windows;
 using Sabtunes.App.Theming;
 using Sabtunes.Core.Application.Appearance;
 
@@ -20,6 +21,31 @@ public sealed partial class ThemeResourcesTests
                 Assert.NotNull(create(theme));
             }
         }
+    }
+
+    [Theory]
+    [InlineData("True", 429, Visibility.Visible, Visibility.Collapsed)]
+    [InlineData("False", 0, Visibility.Collapsed, Visibility.Visible)]
+    public void RightPanel_ShowsEitherItselfOrTheSongInTheBar(string isShown, double width, Visibility panel, Visibility barSong)
+    {
+        var theme = Theme.Default.With(ThemeKeys.RightPanelWidth, "429").With(ThemeKeys.ShowRightPanel, isShown);
+        object Create(string key) => ThemeResources.All.Single(resource => resource.Key == key).Create(theme);
+
+        Assert.Equal(new GridLength(width), Create("RightPanelWidth"));
+        Assert.Equal(panel, Create("RightPanelVisibility"));
+        Assert.Equal(barSong, Create("BarSongVisibility"));
+    }
+
+    // The song, the 36 px arrow and the bar's 12 px edge take the panel's place.
+    [Theory]
+    [InlineData("330", "130", 282)]
+    [InlineData("820", "130", 512)]
+    [InlineData("820", "400", 242)]
+    public void BarSongWidth_FollowsThePanelWidth_UpToALimit(string panelWidth, string volumeWidth, double expected)
+    {
+        var theme = Theme.Default.With(ThemeKeys.RightPanelWidth, panelWidth).With(ThemeKeys.VolumeWidth, volumeWidth);
+
+        Assert.Equal(expected, ThemeResources.All.Single(resource => resource.Key == "BarSongWidth").Create(theme));
     }
 
     [Fact]

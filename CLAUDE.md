@@ -6,5 +6,10 @@ Setup after cloning: run `tools/Get-BassLibraries.ps1` once. It downloads the BA
 
 - Before writing, editing or reviewing any code here, load the `sabtunes-standards` skill (`.claude/skills/sabtunes-standards/`).
 - After finishing a feature or fix, run the `sabtunes-reviewer` agent on the change and address its must-fix findings before reporting done.
+- Before every commit, and again before a push, check each file going in. The repository is public.
+  - Stage files by name, never with `git add -A`, `git add .` or `git commit -a`.
+  - Read `git diff --cached --stat` and the staged diff itself. For a push, also `git diff --stat origin/main..HEAD`.
+  - Every file needs a reason to be in the repository. Leave out scratch, debug and one-off test files, logs, screenshots, build output, personal paths and private data.
+  - List the added and removed files for the owner before committing. If a file is doubtful, leave it out and ask.
 - Commits are authored by koseaishi only: use the configured git identity and never add Claude as author or co-author, nor any "Generated with" line.
 - Playback and UI feel are verified by the owner by hand; say which changes need that.

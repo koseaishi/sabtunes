@@ -170,6 +170,9 @@ public static class ThemeKeys
     /// <summary>Right panel width.</summary>
     public const string RightPanelWidth = "layout.rightPanelWidth";
 
+    /// <summary>Show the now playing and queue panel; when hidden, the player bar shows the song instead.</summary>
+    public const string ShowRightPanel = "layout.showRightPanel";
+
     /// <summary>Share of the right panel's height the queue takes, in percent.</summary>
     public const string QueueShare = "layout.queueShare";
 
@@ -184,12 +187,6 @@ public static class ThemeKeys
 
     /// <summary>Show the quality badge.</summary>
     public const string ShowQualityBadge = "layout.showQualityBadge";
-
-    /// <summary>Transport bar cover size.</summary>
-    public const string TransportCoverSize = "layout.transportCoverSize";
-
-    /// <summary>Width of the track info in the transport bar.</summary>
-    public const string TransportInfoWidth = "layout.transportInfoWidth";
 
     /// <summary>Volume slider width.</summary>
     public const string VolumeWidth = "layout.volumeWidth";
@@ -230,8 +227,17 @@ public static class ThemeKeys
     /// <summary>Seek and volume bar thickness.</summary>
     public const string SliderTrackHeight = "slider.trackHeight";
 
-    /// <summary>Seek and volume knob size.</summary>
-    public const string SliderKnobSize = "slider.knobSize";
+    /// <summary>Space between the left and right bars of the volume meter.</summary>
+    public const string VolumeMeterGap = "volume.channelGap";
+
+    /// <summary>Width of the marker at the playing position.</summary>
+    public const string SeekMarkerWidth = "seek.markerWidth";
+
+    /// <summary>Height of the marker at the playing position.</summary>
+    public const string SeekMarkerHeight = "seek.markerHeight";
+
+    /// <summary>Corner radius of the marker at the playing position.</summary>
+    public const string SeekMarkerCorner = "seek.markerCorner";
 
     /// <summary>Transport icon size.</summary>
     public const string IconSize = "button.iconSize";

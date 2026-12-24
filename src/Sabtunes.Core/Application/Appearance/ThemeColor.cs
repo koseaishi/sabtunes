@@ -96,11 +96,6 @@ public readonly record struct ThemeColor(byte A, byte R, byte G, byte B)
         return ((hue + DegreesPerTurn) % DegreesPerTurn, max == 0 ? 0 : delta / max, max);
     }
 
-    /// <summary>Gets the same colour with another alpha.</summary>
-    /// <param name="alpha">The new alpha, 0 to 255.</param>
-    /// <returns>The colour.</returns>
-    public ThemeColor WithAlpha(byte alpha) => this with { A = alpha };
-
     /// <summary>Formats the colour as <c>#RRGGBB</c>, or <c>#AARRGGBB</c> when it is not solid.</summary>
     /// <returns>The hex text.</returns>
     public override string ToString() =>

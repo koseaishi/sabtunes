@@ -20,6 +20,58 @@
         PreviewKeyDown="OnWindowPreviewKeyDown">
 
   <Window.Resources>
+    <!-- The arrow that folds the right panel into the bar and brings it back -->
+    <Style x:Key="FoldButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Width" Value="{DynamicResource BarFoldButtonWidth}" />
+    </Style>
+
+    <!-- The playing position on the seek bar: an upright bar -->
+    <Style x:Key="SeekThumbStyle" TargetType="Thumb">
+      <Setter Property="OverridesDefaultStyle" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border Width="{DynamicResource SeekMarkerWidth}"
+                    Height="{DynamicResource SeekMarkerHeight}"
+                    CornerRadius="{DynamicResource SeekMarkerCornerRadius}"
+                    SnapsToDevicePixels="True"
+                    Background="{DynamicResource SliderKnobBrush}" />
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SeekBarStyle" TargetType="controls:GlidingSlider">
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="IsMoveToPointEnabled" Value="True" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="controls:GlidingSlider">
+            <Grid Height="{DynamicResource SeekBarHeight}" Background="Transparent">
+              <Track x:Name="PART_Track" Value="{TemplateBinding ShownValue}">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
+                                Background="{DynamicResource SliderFillBrush}"
+                                Command="Slider.DecreaseLarge" />
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
+                                Background="{DynamicResource SliderTrackBrush}"
+                                Command="Slider.IncreaseLarge" />
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb Style="{StaticResource SeekThumbStyle}" />
+                </Track.Thumb>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
     <!-- Lets context menus reach the main view model (they only see their own list's data context) -->
@@ -140,75 +192,146 @@
       </DockPanel>
     </Border>
 
-    <!-- Transport bar -->
+    <!-- Transport bar. Above the rest, for the panel that moves into and out of it (PanelFold). -->
     <Border DockPanel.Dock="Bottom"
             Background="{DynamicResource ToolbarBackgroundBrush}"
             BorderBrush="{DynamicResource SeparatorBrush}"
             BorderThickness="0,1,0,0"
             Padding="{DynamicResource TransportPadding}"
+            Panel.ZIndex="1"
             DataContext="{Binding Player}">
       <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="{DynamicResource TransportInfoWidth}" />
-          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="{DynamicResource VolumeWidth}" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- Current track -->
-        <DockPanel Grid.Column="0">
-          <Border DockPanel.Dock="Left"
-                  Width="{DynamicResource TransportCoverSize}" Height="{DynamicResource TransportCoverSize}"
-                  Background="{DynamicResource TilePlaceholderBrush}"
-                  views:RoundedClip.CornerRadius="{DynamicResource ControlCornerRadius}">
-            <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Artwork}" />
-          </Border>
-          <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource TitleFontWeight}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
-            <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Subtitle}" />
-          </StackPanel>
-        </DockPanel>
-
-        <!-- Transport and seek -->
-        <StackPanel Grid.Column="1" Margin="24,0" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Style="{StaticResource IconButtonStyle}" Content="&#xE892;" ToolTip="Previous" Command="{Binding PreviousCommand}" />
-            <Button Command="{Binding PlayPauseCommand}" ToolTip="Play / pause (Space)" Margin="8,0">
-              <Button.Style>
-                <Style TargetType="Button" BasedOn="{StaticResource PlayPauseButtonStyle}">
-                  <Setter Property="Content" Value="&#xE768;" />
-                  <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                      <Setter Property="Content" Value="&#xE769;" />
-                    </DataTrigger>
-                  </Style.Triggers>
-                </Style>
-              </Button.Style>
-            </Button>
-            <Button Style="{StaticResource IconButtonStyle}" Content="&#xE893;" ToolTip="Next" Command="{Binding NextCommand}" />
-          </StackPanel>
-
-          <DockPanel Margin="0,2,0,0">
-            <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" Width="52" TextAlignment="Right"
-                       VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
-            <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" Width="52"
-                       VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
-            <!-- Seek handlers are attached in code-behind: the slider marks track clicks handled itself. -->
-            <Slider x:Name="SeekBar"
-                    Style="{StaticResource FlatSliderStyle}"
-                    Margin="10,0"
-                    Minimum="0"
-                    Maximum="{Binding DurationSeconds}"
-                    Value="{Binding PositionSeconds, Mode=TwoWay}" />
-          </DockPanel>
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PreviousIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+                  AutomationProperties.Name="Previous" Command="{Binding PreviousCommand}" />
+          <Button Command="{Binding PlayPauseCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}" AutomationProperties.Name="Play / pause">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource PlayPauseButtonStyle}">
+                <Setter Property="Content" Value="{StaticResource PlayIcon}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="Content" Value="{StaticResource PauseIcon}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource NextIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+                  AutomationProperties.Name="Next" Command="{Binding NextCommand}" />
         </StackPanel>
 
-        <!-- Volume -->
-        <DockPanel Grid.Column="2" VerticalAlignment="Center">
-          <TextBlock DockPanel.Dock="Left" Text="&#xE767;" FontFamily="{StaticResource IconFont}"
-                     VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryTextBrush}" />
-          <Slider Style="{StaticResource FlatSliderStyle}" Minimum="0" Maximum="100"
-                  Value="{Binding VolumePercent, Mode=TwoWay}" ToolTip="Volume" />
+        <!-- Volume, and how loud the music is -->
+        <controls:VolumeMeter Grid.Column="1"
+                              Margin="12,0"
+                              Height="{DynamicResource VolumeMeterHeight}"
+                              Minimum="0"
+                              Maximum="100"
+                              Value="{Binding VolumePercent, Mode=TwoWay}"
+                              IsActive="{Binding IsPlaying}"
+                              LevelSource="{Binding ReadLevel}"
+                              BarHeight="{DynamicResource SliderTrackHeight}"
+                              BarGap="{DynamicResource VolumeMeterGap}"
+                              MarkerWidth="{DynamicResource SeekMarkerWidth}"
+                              MarkerHeight="{DynamicResource SeekMarkerHeight}"
+                              MarkerCornerRadius="{DynamicResource SeekMarkerCornerRadius}"
+                              FillBrush="{DynamicResource SliderFillBrush}"
+                              TrackBrush="{DynamicResource SliderTrackBrush}"
+                              MarkerBrush="{DynamicResource SliderKnobBrush}"
+                              Cursor="Hand"
+                              Focusable="False"
+                              AutomationProperties.Name="Volume"
+                              ToolTip="Volume" />
+
+        <!-- Shuffle and repeat: in the accent colour when on -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding ToggleShuffleCommand}" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                <Setter Property="ToolTip" Value="Shuffle: off" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsShuffled}" Value="True">
+                    <Setter Property="ToolTip" Value="Shuffle: on" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button Command="{Binding CycleRepeatCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                <Setter Property="Content" Value="{StaticResource RepeatQueueIcon}" />
+                <Setter Property="ToolTip" Value="Repeat: off" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Repeat}" Value="All">
+                    <Setter Property="ToolTip" Value="Repeat: whole queue" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding Repeat}" Value="One">
+                    <Setter Property="Content" Value="{StaticResource RepeatSongIcon}" />
+                    <Setter Property="ToolTip" Value="Repeat: this song" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+        </StackPanel>
+
+        <!-- Timeline -->
+        <DockPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center">
+          <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" MinWidth="44" TextAlignment="Right"
+                     VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+          <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" MinWidth="44"
+                     VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+          <!-- Seek handlers are attached in code-behind: the slider marks track clicks handled itself. -->
+          <controls:GlidingSlider x:Name="SeekBar"
+                  Style="{StaticResource SeekBarStyle}"
+                  Margin="10,0"
+                  Minimum="0"
+                  Maximum="{Binding DurationSeconds}"
+                  Value="{Binding PositionSeconds, Mode=TwoWay}" />
         </DockPanel>
+
+        <!-- What plays, while the panel showing it is folded away -->
+        <Border x:Name="BarSongSlot" Grid.Column="4" Width="{DynamicResource BarSongSlotWidth}">
+          <Grid x:Name="BarSong" HorizontalAlignment="Left" Width="{DynamicResource BarSongWidth}" Visibility="{DynamicResource BarSongVisibility}"
+                DataContext="{Binding Data.NowPlaying, Source={StaticResource Root}}">
+            <DockPanel Margin="12,0,0,0" Visibility="{Binding HasTrack, Converter={StaticResource BoolToVisibility}}">
+              <!-- As high as the play button, so the bar keeps its height -->
+              <Border DockPanel.Dock="Left" Width="{DynamicResource PlayButtonSize}" Height="{DynamicResource PlayButtonSize}"
+                      Background="{DynamicResource TilePlaceholderBrush}"
+                      views:RoundedClip.CornerRadius="{DynamicResource ControlCornerRadius}">
+                <Image Style="{StaticResource SquareCoverStyle}" views:CoverArt.TrackPath="{Binding TrackPath}" />
+              </Border>
+              <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource TitleFontWeight}"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Artist}" />
+              </StackPanel>
+            </DockPanel>
+          </Grid>
+        </Border>
+
+        <!-- One of the two shows, in the same place -->
+        <Button Grid.Column="5" Style="{StaticResource FoldButtonStyle}"
+                Content="&#xE70D;" ToolTip="Fold now playing and the queue into the bar"
+                Visibility="{DynamicResource RightPanelVisibility}"
+                Click="OnFoldRightPanel" />
+        <Button Grid.Column="5" Style="{StaticResource FoldButtonStyle}"
+                Content="&#xE70E;" ToolTip="Show now playing and the queue"
+                Visibility="{DynamicResource BarSongVisibility}"
+                Command="{Binding Data.Layout.UnfoldRightPanelCommand, Source={StaticResource Root}}" />
       </Grid>
     </Border>
 
@@ -540,6 +663,7 @@
             <MenuItem Header="New playlist from these" Click="OnNewPlaylistFromSelection" />
             <Separator />
             <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Rescan album" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <Separator />
             <MenuItem Header="Choose cover image..." Command="{Binding Player.ChooseCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <MenuItem Header="Use automatic cover" Command="{Binding Player.UseAutomaticCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -558,15 +682,19 @@
           </ItemsPanelTemplate>
         </ListView.ItemsPanel>
         <ListView.GroupStyle>
-          <GroupStyle>
+          <GroupStyle ContainerStyle="{StaticResource AlbumGroupContainerStyle}">
             <GroupStyle.HeaderTemplate>
               <DataTemplate>
-                <TextBlock Text="{Binding Name}"
-                           FontSize="{DynamicResource GroupHeaderFontSize}"
-                           FontWeight="{DynamicResource TitleFontWeight}"
-                           Foreground="{DynamicResource PrimaryTextBrush}"
-                           Margin="{DynamicResource GroupHeaderMargin}"
-                           Visibility="{DynamicResource GroupHeaderVisibility}" />
+                <!-- Opaque: tiles pass behind it while it sticks to the top. The background reaches a pixel higher,
+                     or a line of the tiles shows above it when scrolling stops between two pixels. -->
+                <Grid Visibility="{DynamicResource GroupHeaderVisibility}">
+                  <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="0,-1,0,0" />
+                  <TextBlock Text="{Binding Name}"
+                             FontSize="{DynamicResource GroupHeaderFontSize}"
+                             FontWeight="{DynamicResource TitleFontWeight}"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             Margin="{DynamicResource GroupHeaderMargin}" />
+                </Grid>
               </DataTemplate>
             </GroupStyle.HeaderTemplate>
             <GroupStyle.Panel>
@@ -623,9 +751,42 @@
             <StackPanel Margin="0,0,12,0">
               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AlbumTitleFontSize}"
                          FontWeight="{DynamicResource TitleFontWeight}" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding Summary}" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+              <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+                <Button Content="{Binding MissingSummary}" Command="{Binding ToggleMissingFilesCommand}"
+                        Style="{StaticResource ChipButtonStyle}" ToolTip="Show or hide the missing files"
+                        Visibility="{Binding HasMissingFiles, Converter={StaticResource BoolToVisibility}}" />
+              </StackPanel>
             </StackPanel>
           </DockPanel>
+
+          <!-- Entries whose files were moved, renamed or deleted -->
+          <Border DockPanel.Dock="Top" Margin="0,12,0,0" Padding="14,12"
+                  Background="{DynamicResource ControlBackgroundBrush}"
+                  CornerRadius="{DynamicResource BadgeCornerRadius}"
+                  Visibility="{Binding IsShowingMissingFiles, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                         Text="These files were moved, renamed or deleted, or are outside your music folders. They keep their place in the playlist and come back once they are found here again." />
+              <ListBox x:Name="MissingFileList"
+                       MaxHeight="200"
+                       ItemsSource="{Binding MissingFiles}"
+                       Style="{StaticResource TrackListStyle}"
+                       ItemContainerStyle="{StaticResource TrackRowContainerStyle}"
+                       VirtualizingPanel.IsVirtualizing="True"
+                       VirtualizingPanel.VirtualizationMode="Recycling">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:MissingFileRow}">
+                    <StackPanel Background="Transparent" ToolTip="{Binding Path, Mode=OneTime}">
+                      <TextBlock Text="{Binding FileName, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Folder, Mode=OneTime}" TextTrimming="CharacterEllipsis"
+                                 Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
 
           <!-- Auto-playlist rule: every field that is filled in must match -->
           <Border DockPanel.Dock="Top" Margin="0,12,0,0" Padding="14,12"
@@ -780,11 +941,13 @@
 
       <!-- Drag to resize the right panel -->
       <Thumb Grid.Column="5" Style="{StaticResource ColumnResizeThumbStyle}"
-             DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-             ToolTip="Drag to resize" />
+             Visibility="{DynamicResource RightPanelVisibility}"
+             DragStarted="OnRightPanelDragStarted" DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
+             ToolTip="Drag to resize; far to the right folds the panel away" />
 
       <!-- Right panel: now playing on top, queue below -->
-      <Grid Grid.Column="6" Background="{DynamicResource PanelBackgroundBrush}">
+      <Grid x:Name="RightPanel" Grid.Column="6" Background="{DynamicResource PanelBackgroundBrush}"
+            Visibility="{DynamicResource RightPanelVisibility}">
         <Grid.RowDefinitions>
           <!-- Never taller than a full-width cover needs, so the queue moves up when the panel is narrow -->
           <RowDefinition x:Name="NowPlayingRow" Height="{DynamicResource NowPlayingRowHeight}"
@@ -920,10 +1083,9 @@
                    SelectionMode="Extended"
                    views:DragItems.IsEnabled="True"
                    views:DropTarget.Command="{Binding DropCommand}"
-                   Style="{StaticResource TrackListStyle}"
-                   ItemContainerStyle="{StaticResource TrackRowContainerStyle}"
-                   VirtualizingPanel.IsVirtualizing="True"
-                   VirtualizingPanel.VirtualizationMode="Recycling">
+                   controls:RestingRowsPanel.RestItem="{Binding CurrentRow}"
+                   Style="{StaticResource RestingTrackListStyle}"
+                   ItemContainerStyle="{StaticResource TrackRowContainerStyle}">
             <ListBox.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />

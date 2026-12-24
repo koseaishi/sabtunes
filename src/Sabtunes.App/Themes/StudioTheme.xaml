@@ -370,4 +370,52 @@
     <Setter Property="Padding" Value="8,5" />
   </Style>
 
+  <!-- Flat slider: thin track, accent fill, round knob -->
+  <Style x:Key="SliderThumbStyle" TargetType="Thumb">
+    <Setter Property="OverridesDefaultStyle" Value="True" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Ellipse x:Name="Knob"
+                   Width="{DynamicResource SliderKnobSize}"
+                   Height="{DynamicResource SliderKnobSize}"
+                   Fill="{DynamicResource SliderKnobBrush}" />
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource AccentBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="FlatSliderStyle" TargetType="Slider">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Grid Height="{DynamicResource SliderHeight}" Background="Transparent">
+            <Track x:Name="PART_Track">
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
+                              Background="{DynamicResource SliderFillBrush}"
+                              Command="Slider.DecreaseLarge" />
+              </Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Style="{StaticResource SliderTrackButtonStyle}"
+                              Background="{DynamicResource SliderTrackBrush}"
+                              Command="Slider.IncreaseLarge" />
+              </Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Style="{StaticResource SliderThumbStyle}" />
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
 </ResourceDictionary>

@@ -12,6 +12,9 @@ internal sealed class FakeTagReader : ITagReader
 
     public ConcurrentBag<string> ReadPaths { get; } = [];
 
+    /// <summary>Gets the tags to return for a path instead of the default ones.</summary>
+    public ConcurrentDictionary<string, TrackTags> Tags { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public TrackTags Read(string path)
     {
         ReadPaths.Add(path);
@@ -25,7 +28,7 @@ internal sealed class FakeTagReader : ITagReader
             throw new FormatException("damaged frame");
         }
 
-        return new TrackTags
+        return Tags.TryGetValue(path, out var tags) ? tags : new TrackTags
         {
             Title = Path.GetFileNameWithoutExtension(path),
             Artist = "Artist",

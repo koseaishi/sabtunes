@@ -33,7 +33,7 @@ internal static class BoxSelection
     /// <param name="captureMouse">Whether the list takes the mouse; off for tests, which have no real pointer.</param>
     public static void Begin(ListBox list, Point start, bool captureMouse = true)
     {
-        if (FindDescendant<ScrollViewer>(list) is not { } scroller)
+        if (VisualTreeSearch.FindDescendant<ScrollViewer>(list) is not { } scroller)
         {
             return;
         }
@@ -195,26 +195,6 @@ internal static class BoxSelection
                 }
             }
         }
-    }
-
-    private static T? FindDescendant<T>(DependencyObject parent)
-        where T : DependencyObject
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T match)
-            {
-                return match;
-            }
-
-            if (FindDescendant<T>(child) is { } nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
     }
 
     private sealed class BoxState(ScrollViewer scroller, Point start, HashSet<object> initial)

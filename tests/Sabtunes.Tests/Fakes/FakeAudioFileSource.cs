@@ -32,4 +32,10 @@ internal sealed class FakeAudioFileSource : IAudioFileSource
 
     public IEnumerable<AudioFileInfo> EnumerateAudioFiles(string root, CancellationToken cancellationToken) =>
         _filesByRoot.TryGetValue(root, out var files) ? files.ToList() : [];
+
+    public IEnumerable<AudioFileInfo> EnumerateFolder(string folder, CancellationToken cancellationToken) =>
+        _filesByRoot.Values
+            .SelectMany(files => files)
+            .Where(file => string.Equals(Path.GetDirectoryName(file.Path), folder, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 }

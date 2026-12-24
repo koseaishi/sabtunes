@@ -51,7 +51,8 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 
     public IReadOnlyList<Track> GetAlbumTracks(long albumId) => AlbumTracks.GetValueOrDefault(albumId, []);
 
-    public IReadOnlyList<Track> GetTracksByPath(IReadOnlyList<string> paths) => [];
+    public IReadOnlyList<Track> GetTracksByPath(IReadOnlyList<string> paths) =>
+        paths.Where(Tracks.ContainsKey).Select(path => Tracks[path]).ToList();
 
     public IReadOnlyList<AlbumArtworkSource> GetAlbumsNeedingArtwork() => AlbumsNeedingArtwork.ToList();
 

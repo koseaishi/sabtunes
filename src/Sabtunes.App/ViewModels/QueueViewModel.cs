@@ -10,7 +10,8 @@ using Sabtunes.Core.Application.Playback;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The play queue panel.
+/// The play queue panel: what was played, what plays now and what comes next. Entries playback jumped past are left
+/// out; they are not part of what was played, and "previous" still reaches them.
 /// </summary>
 public sealed partial class QueueViewModel : ObservableObject, IDisposable
 {
@@ -52,7 +53,7 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
     /// <param name="index">The drop position, counted in rows before the move.</param>
     /// <returns>A task that completes once the following track is ready again.</returns>
     public Task MoveRowsAsync(IEnumerable<QueueRowViewModel> rows, int index) =>
-        _playback.MoveAsync(rows.Select(row => row.Item).ToList(), index);
+        _playback.MoveAsync(rows.Select(row => row.Item).ToList(), ToQueueIndex(index));
 
     // Queue rows dropped on the queue move; albums, songs and playlists are inserted where they were dropped.
     [RelayCommand]
@@ -73,7 +74,7 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
         var tracks = await _resolver.ResolveAsync(drop.Items);
         if (tracks.Count > 0)
         {
-            await _playback.InsertAsync(tracks, drop.Index);
+            await _playback.InsertAsync(tracks, ToQueueIndex(drop.Index));
         }
     }
 
@@ -116,9 +117,26 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
 
     private List<QueueItem> SelectedItems(object? selection) => Selected(selection).Select(row => row.Item).ToList();
 
-    private void OnQueueChanged(object? sender, EventArgs e)
+    // The queue also holds entries without a row.
+    private int ToQueueIndex(int rowIndex)
     {
-        var queue = _playback.Queue;
+        if (rowIndex >= Rows.Count)
+        {
+            return _playback.Queue.Count;
+        }
+
+        var item = Rows[Math.Max(rowIndex, 0)].Item;
+        return _playback.Queue.TakeWhile(other => other != item).Count();
+    }
+
+    private void OnQueueChanged(object? sender, EventArgs e) => Refresh();
+
+    // Going to another track can also bring back an entry that was passed over, or pass over others.
+    private void OnCurrentTrackChanged(object? sender, EventArgs e) => Refresh();
+
+    private void Refresh()
+    {
+        var queue = _playback.Queue.Where(item => !item.IsPassedOver).ToList();
         var rows = new List<QueueRowViewModel>(queue.Count);
         foreach (var item in queue)
         {
@@ -141,8 +159,6 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
 
         UpdateCurrent();
     }
-
-    private void OnCurrentTrackChanged(object? sender, EventArgs e) => UpdateCurrent();
 
     // Applies only the differences (remove, move, insert), never a reset: a reset would make the ListBox drop
     // its selection and scroll position on every queue edit.

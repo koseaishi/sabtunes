@@ -356,12 +356,15 @@ public sealed class PlaybackServiceTests : IDisposable
         Assert.Equal(-6, _engine.Played[0].GainDb);
     }
 
+    private List<string> PassedOver() =>
+        _service.Queue.Where(item => item.IsPassedOver).Select(item => item.Track.Path).ToList();
+
     private IEnumerable<string> QueuePaths() => _service.Queue.Select(item => item.Track.Path);
 
     [Fact]
     public void Restore_ShowsTheTrackWithoutPlaying()
     {
-        _service.Restore(TestTracks.Many("a", "b", "c"), 1, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a", "b", "c"), 1, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         Assert.Equal("b", _service.CurrentTrack?.Path);
         Assert.Equal(3, _service.Queue.Count);
@@ -374,7 +377,7 @@ public sealed class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task Restore_ThenPlay_StartsWhereItStopped()
     {
-        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         await _service.TogglePauseAsync();
 
@@ -385,7 +388,7 @@ public sealed class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task Restore_SeekBeforePlaying_MovesTheResumePoint()
     {
-        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         _service.Seek(TimeSpan.FromSeconds(90));
         await _service.TogglePauseAsync();
@@ -396,7 +399,7 @@ public sealed class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task Restore_PlayingAnotherTrack_StartsItFromTheBeginning()
     {
-        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         await _service.PlayItemAsync(_service.Queue[1]);
         Assert.Equal(TimeSpan.Zero, _engine.LastStartAt);
@@ -411,7 +414,7 @@ public sealed class PlaybackServiceTests : IDisposable
     {
         await _service.PlayAsync(TestTracks.Many("x"), 0);
 
-        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a", "b"), 0, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         Assert.Equal("x", _service.CurrentTrack?.Path);
         Assert.Single(_service.Queue);
@@ -420,7 +423,7 @@ public sealed class PlaybackServiceTests : IDisposable
     [Fact]
     public void Restore_PositionPastTheEnd_StartsFromTheTop()
     {
-        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromMinutes(10));
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromMinutes(10), new HashSet<int>());
 
         Assert.Equal(TimeSpan.Zero, _service.Position);
     }
@@ -512,7 +515,7 @@ public sealed class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task EnqueueAsync_AfterRestore_DoesNotStartPlaying()
     {
-        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42));
+        _service.Restore(TestTracks.Many("a"), 0, TimeSpan.FromSeconds(42), new HashSet<int>());
 
         await _service.EnqueueAsync(TestTracks.Many("b"));
         await _service.PlayNextAsync(TestTracks.Many("c"));
@@ -523,9 +526,48 @@ public sealed class PlaybackServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ClearPlayedAsync_RemovesOnlyWhatCameBefore()
+    public async Task PlayAsync_FromTheMiddle_PreviousGoesBackThroughTheEarlierTracks()
     {
         await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 2);
+        Assert.Equal(["a", "b"], PassedOver());
+
+        await _service.PreviousAsync();
+
+        Assert.Equal("b", _service.CurrentTrack?.Path);
+        Assert.Equal(["a"], PassedOver());
+    }
+
+    [Fact]
+    public async Task PlayItemAsync_FurtherDown_PassesOverOnlyWhatWasNotPlayed()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 0);
+        await _service.HandleTrackAdvancedAsync(_engine.SimulateAdvance());
+
+        await _service.PlayItemAsync(_service.Queue[3]);
+        Assert.Equal(["c"], PassedOver());
+
+        // Back at the start, everything after it is still to come.
+        await _service.PlayItemAsync(_service.Queue[0]);
+        Assert.Empty(PassedOver());
+    }
+
+    [Fact]
+    public async Task ClearPlayedAsync_KeepsTracksPassedOver()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 1);
+        await _service.HandleTrackAdvancedAsync(_engine.SimulateAdvance());
+
+        await _service.ClearPlayedAsync();
+
+        Assert.Equal(["a", "c", "d"], QueuePaths());
+    }
+
+    [Fact]
+    public async Task ClearPlayedAsync_RemovesOnlyWhatCameBefore()
+    {
+        await _service.PlayAsync(TestTracks.Many("a", "b", "c", "d"), 0);
+        await _service.NextAsync();
+        await _service.NextAsync();
 
         await _service.ClearPlayedAsync();
 

@@ -14,9 +14,15 @@ internal static class ThemeResources
     // Rows and chips keep fixed side padding; the theme sets the vertical part.
     private const double RowSidePadding = 8;
     private const double BarSidePadding = 12;
+    private const double BarFoldButtonWidth = 36;
+
+    // A wider panel than this would leave no room for the timeline in the narrowest window, at the default sizes of
+    // the volume meter and play button. Whatever those are larger is taken off.
+    private const double WidestBarSongPart = 560;
+
     private const double SliderHitHeight = 20;
-    private const double SliderKnobClearance = 8;
-    private const double PlayIconScale = 0.45;
+    private const double VolumeMeterClearance = 2;
+    private const double PlayIconScale = 0.55;
     private const double ThinScrollBarScale = 0.4;
     private const double MinimumThinScrollBar = 3;
     private const double PercentScale = 100;
@@ -95,7 +101,12 @@ internal static class ThemeResources
         ("SidebarWidth", theme => theme.GetNumber(ThemeKeys.SidebarWidth)),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
         ("AlbumCoverColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.AlbumCoverSize))),
-        ("RightPanelWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.RightPanelWidth))),
+        ("RightPanelWidth", theme => new GridLength(theme.GetToggle(ThemeKeys.ShowRightPanel) ? theme.GetNumber(ThemeKeys.RightPanelWidth) : 0)),
+        ("RightPanelVisibility", theme => Visible(theme, ThemeKeys.ShowRightPanel)),
+        ("BarSongWidth", theme => BarSongWidth(theme)),
+        ("BarSongSlotWidth", theme => theme.GetToggle(ThemeKeys.ShowRightPanel) ? 0d : BarSongWidth(theme)),
+        ("BarFoldButtonWidth", _ => BarFoldButtonWidth),
+        ("BarSongVisibility", theme => theme.GetToggle(ThemeKeys.ShowRightPanel) ? Visibility.Collapsed : Visibility.Visible),
         ("RightPanelMinWidth", _ => ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Minimum),
         ("RightPanelMaxWidth", _ => ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Maximum),
         ("NowPlayingRowHeight", theme => new GridLength(PercentScale - theme.GetNumber(ThemeKeys.QueueShare), GridUnitType.Star)),
@@ -104,8 +115,6 @@ internal static class ThemeResources
         ("CoverCornerRadius", theme => Corner(theme, ThemeKeys.CoverCorner)),
         ("QualityBadgeVisibility", theme => Visible(theme, ThemeKeys.ShowQualityBadge)),
         ("DetailsVisibility", theme => Visible(theme, ThemeKeys.ShowDetails)),
-        ("TransportCoverSize", theme => theme.GetNumber(ThemeKeys.TransportCoverSize)),
-        ("TransportInfoWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.TransportInfoWidth))),
         ("VolumeWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.VolumeWidth))),
         ("TransportPadding", theme => BarPadding(theme, ThemeKeys.TransportPadding)),
         ("ControlCornerRadius", theme => Corner(theme, ThemeKeys.ControlCorner)),
@@ -125,8 +134,12 @@ internal static class ThemeResources
         ("ScrollBarTotalWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset),
         ("SliderTrackHeight", theme => theme.GetNumber(ThemeKeys.SliderTrackHeight)),
         ("SliderTrackCornerRadius", theme => new CornerRadius(theme.GetNumber(ThemeKeys.SliderTrackHeight) / 2)),
-        ("SliderKnobSize", theme => theme.GetNumber(ThemeKeys.SliderKnobSize)),
-        ("SliderHeight", theme => Math.Max(SliderHitHeight, theme.GetNumber(ThemeKeys.SliderKnobSize) + SliderKnobClearance)),
+        ("SeekMarkerWidth", theme => theme.GetNumber(ThemeKeys.SeekMarkerWidth)),
+        ("SeekMarkerHeight", theme => theme.GetNumber(ThemeKeys.SeekMarkerHeight)),
+        ("SeekMarkerCornerRadius", theme => Corner(theme, ThemeKeys.SeekMarkerCorner)),
+        ("SeekBarHeight", theme => Math.Max(SliderHitHeight, theme.GetNumber(ThemeKeys.SeekMarkerHeight))),
+        ("VolumeMeterGap", theme => theme.GetNumber(ThemeKeys.VolumeMeterGap)),
+        ("VolumeMeterHeight", VolumeMeterHeight),
         ("IconFontSize", theme => theme.GetNumber(ThemeKeys.IconSize)),
         ("PlayButtonSize", theme => theme.GetNumber(ThemeKeys.PlayButtonSize)),
         ("PlayIconFontSize", theme => Math.Round(theme.GetNumber(ThemeKeys.PlayButtonSize) * PlayIconScale)),
@@ -148,6 +161,28 @@ internal static class ThemeResources
     public static Color ToColor(ThemeColor color) => Color.FromArgb(color.A, color.R, color.G, color.B);
 
     private static SolidColorBrush Brush(Theme theme, string key) => ToBrush(theme.GetColor(key));
+
+    /// <summary>
+    /// Gets how wide the song in the player bar is. With the arrow it takes exactly the place of the folded panel, so
+    /// the timeline ends where the panel began and does not change length from song to song.
+    /// </summary>
+    /// <param name="theme">The theme.</param>
+    /// <returns>The width.</returns>
+    public static double BarSongWidth(Theme theme)
+    {
+        var widest = WidestBarSongPart - AboveDefault(theme, ThemeKeys.VolumeWidth) - AboveDefault(theme, ThemeKeys.PlayButtonSize);
+        return Math.Min(theme.GetNumber(ThemeKeys.RightPanelWidth), widest) - BarFoldButtonWidth - BarSidePadding;
+    }
+
+    private static double AboveDefault(Theme theme, string key) =>
+        Math.Max(theme.GetNumber(key) - Theme.Default.GetNumber(key), 0);
+
+    // Room for the two bars, the gap between them and the marker, whichever is tallest.
+    private static object VolumeMeterHeight(Theme theme)
+    {
+        var bars = (theme.GetNumber(ThemeKeys.SliderTrackHeight) * 2) + theme.GetNumber(ThemeKeys.VolumeMeterGap) + VolumeMeterClearance;
+        return Math.Max(SliderHitHeight, Math.Max(bars, theme.GetNumber(ThemeKeys.SeekMarkerHeight)));
+    }
 
     private static CornerRadius Corner(Theme theme, string key) => new(theme.GetNumber(key));
 

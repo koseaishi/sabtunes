@@ -30,6 +30,7 @@ public sealed partial class PlaybackService : IDisposable
     private readonly PlaybackOptions _options;
     private readonly ILogger<PlaybackService> _logger;
     private readonly List<QueueItem> _queue = [];
+    private readonly PlayOrder _order;
 
     // The item the user hears (or heard last, once playback ended).
     private QueueItem? _current;
@@ -63,6 +64,7 @@ public sealed partial class PlaybackService : IDisposable
         _engine = engine;
         _options = options.Value;
         _logger = logger;
+        _order = new PlayOrder(_queue);
 
         _engine.TrackAdvanced += OnTrackAdvanced;
         _engine.PlaybackEnded += OnPlaybackEnded;
@@ -105,6 +107,16 @@ public sealed partial class PlaybackService : IDisposable
         set => _engine.Volume = Math.Clamp(value, 0, 1);
     }
 
+    /// <summary>Measures how loud the music is right now, before the volume is applied.</summary>
+    /// <returns>The peaks; silent unless playing.</returns>
+    public StereoLevel GetLevel() => _engine.GetLevel();
+
+    /// <summary>Gets what plays once a track or the queue ends.</summary>
+    public RepeatMode Repeat => _order.Repeat;
+
+    /// <summary>Gets a value indicating whether the queue is shuffled, and so are the queues played from now on.</summary>
+    public bool IsShuffled => _order.IsShuffled;
+
     // Queue actions apply relative to the track being started if there is one, else the one playing.
     private QueueItem? Anchor => _starting ?? _current;
 
@@ -122,23 +134,90 @@ public sealed partial class PlaybackService : IDisposable
     /// <param name="tracks">The queue.</param>
     /// <param name="currentIndex">The track that was current.</param>
     /// <param name="position">Where in that track playback was.</param>
-    public void Restore(IReadOnlyList<Track> tracks, int currentIndex, TimeSpan position)
+    /// <param name="passedOver">The tracks that were <see cref="QueueItem.IsPassedOver"/>, by index.</param>
+    /// <returns>Whether the queue was put back.</returns>
+    public bool Restore(IReadOnlyList<Track> tracks, int currentIndex, TimeSpan position, IReadOnlySet<int> passedOver)
     {
         ArgumentNullException.ThrowIfNull(tracks);
+        ArgumentNullException.ThrowIfNull(passedOver);
         if (tracks.Count == 0 || _queue.Count > 0 || _current is not null || _starting is not null)
         {
-            return;
+            return false;
         }
 
         _queue.AddRange(tracks.Select(track => new QueueItem(track)));
-        _current = _queue[Math.Clamp(currentIndex, 0, _queue.Count - 1)];
+        var restoredIndex = Math.Clamp(currentIndex, 0, _queue.Count - 1);
+        for (var i = 0; i <= restoredIndex; i++)
+        {
+            _queue[i].IsPassedOver = i < restoredIndex && passedOver.Contains(i);
+            _queue[i].WasStarted = !_queue[i].IsPassedOver;
+        }
+
+        _current = _queue[restoredIndex];
         _resumeItem = _current;
         _resumePosition = position < TimeSpan.Zero || position >= _current.Track.Duration ? TimeSpan.Zero : position;
         QueueChanged?.Invoke(this, EventArgs.Empty);
         CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
-    /// <summary>Replaces the queue and starts playing at the given track.</summary>
+    /// <summary>Gets the order from before shuffling, as indexes into <see cref="Queue"/>.</summary>
+    /// <returns>The indexes; empty when not shuffled.</returns>
+    public IReadOnlyList<int> GetOriginalOrder() => _order.GetOriginalOrder();
+
+    /// <summary>Takes over the order from before shuffling, after <see cref="Restore"/>.</summary>
+    /// <param name="indexes">The indexes <see cref="GetOriginalOrder"/> gave.</param>
+    public void RestoreOriginalOrder(IEnumerable<int> indexes) => _order.RestoreOriginalOrder(indexes);
+
+    /// <summary>Changes what plays once a track or the queue ends.</summary>
+    /// <param name="mode">The new mode.</param>
+    /// <returns>A task that completes once the following track is ready.</returns>
+    public Task SetRepeatAsync(RepeatMode mode)
+    {
+        _order.Repeat = mode;
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Shuffles what is still to come, and the queues played from now on.</summary>
+    /// <returns>A task that completes once the following track is ready.</returns>
+    public Task ShuffleAsync()
+    {
+        if (_order.IsShuffled)
+        {
+            return Task.CompletedTask;
+        }
+
+        _order.Shuffle(TakeAnchor());
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Puts the queue back in the order it had before shuffling and goes on from the playing track.</summary>
+    /// <returns>A task that completes once the following track is ready.</returns>
+    public Task UnshuffleAsync()
+    {
+        if (!_order.IsShuffled)
+        {
+            return Task.CompletedTask;
+        }
+
+        _order.Unshuffle(TakeAnchor());
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>Replaces the queue and plays it from the start, or from a random track when shuffled.</summary>
+    /// <param name="tracks">The new queue.</param>
+    /// <returns>A task that completes once playback started (or nothing was playable).</returns>
+    public Task PlayAllAsync(IReadOnlyList<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        return tracks.Count == 0
+            ? Task.CompletedTask
+            : PlayAsync(tracks, IsShuffled ? Random.Shared.Next(tracks.Count) : 0);
+    }
+
+    /// <summary>Replaces the queue and starts playing at the given track; the others are shuffled if shuffle is on.</summary>
     /// <param name="tracks">The new queue.</param>
     /// <param name="startIndex">The track to start with; unplayable tracks are skipped forward.</param>
     /// <returns>A task that completes once playback started (or nothing was playable).</returns>
@@ -150,8 +229,21 @@ public sealed partial class PlaybackService : IDisposable
 
         _queue.Clear();
         _queue.AddRange(tracks.Select(track => new QueueItem(track)));
+
+        // Known before the file is open, so listeners never see these as part of the queue's past.
+        foreach (var item in _queue.Take(startIndex))
+        {
+            item.IsPassedOver = true;
+        }
+
+        var first = _queue[startIndex];
+        if (_order.IsShuffled)
+        {
+            _order.Shuffle(first);
+        }
+
         QueueChanged?.Invoke(this, EventArgs.Empty);
-        return StartAsync(_queue[startIndex]);
+        return StartAsync(first);
     }
 
     /// <summary>Inserts tracks to play next, or plays them if nothing is queued or playback has ended.</summary>
@@ -165,9 +257,7 @@ public sealed partial class PlaybackService : IDisposable
             return Task.CompletedTask;
         }
 
-        // If the engine is already playing into the queued track, that track is effectively current.
-        var anchor = (_starting is null ? WithdrawNext() : null) ?? Anchor;
-        var anchorIndex = IndexOf(anchor);
+        var anchorIndex = _order.IndexOf(TakeAnchor());
         if (anchorIndex < 0)
         {
             return PlayAsync(tracks, 0);
@@ -201,24 +291,24 @@ public sealed partial class PlaybackService : IDisposable
             return Task.CompletedTask;
         }
 
-        if (IndexOf(Anchor) < 0)
+        if (_order.IndexOf(Anchor) < 0)
         {
             return PlayAsync(tracks, 0);
         }
 
-        var before = ItemAtOrAfter(Math.Clamp(index, 0, _queue.Count), static _ => false);
+        var before = _order.ItemAtOrAfter(Math.Clamp(index, 0, _queue.Count), static _ => false);
         if (IsEngineNext(before) && WithdrawNext() is { } committed)
         {
-            before = ItemAfter(committed);
+            before = _order.ItemAfter(committed);
         }
 
         var inserted = tracks.Select(track => new QueueItem(track)).ToList();
-        var insertAt = before is null ? _queue.Count : IndexOf(before);
+        var insertAt = before is null ? _queue.Count : _order.IndexOf(before);
         _queue.InsertRange(insertAt, inserted);
         QueueChanged?.Invoke(this, EventArgs.Empty);
 
         // Playback already ran off the end of the queue and this went after it: carry on with it.
-        return HasPlaybackEnded && insertAt > IndexOf(_current)
+        return HasPlaybackEnded && insertAt > _order.IndexOf(_current)
             ? StartAsync(inserted[0])
             : RefreshFollowingAsync();
     }
@@ -236,8 +326,8 @@ public sealed partial class PlaybackService : IDisposable
 
         var moving = items
             .Distinct()
-            .Where(item => IndexOf(item) >= 0 && item != _current && item != _starting)
-            .OrderBy(IndexOf)
+            .Where(item => _order.IndexOf(item) >= 0 && item != _current && item != _starting)
+            .OrderBy(_order.IndexOf)
             .ToList();
         if (moving.Any(IsEngineNext) && WithdrawNext() is { } playingInto)
         {
@@ -250,14 +340,14 @@ public sealed partial class PlaybackService : IDisposable
         }
 
         var movingSet = moving.ToHashSet();
-        var before = ItemAtOrAfter(Math.Clamp(index, 0, _queue.Count), movingSet.Contains);
+        var before = _order.ItemAtOrAfter(Math.Clamp(index, 0, _queue.Count), movingSet.Contains);
         if (IsEngineNext(before) && WithdrawNext() is { } committed)
         {
-            before = ItemAtOrAfter(IndexOf(committed) + 1, movingSet.Contains);
+            before = _order.ItemAtOrAfter(_order.IndexOf(committed) + 1, movingSet.Contains);
         }
 
         _queue.RemoveAll(movingSet.Contains);
-        _queue.InsertRange(before is null ? _queue.Count : IndexOf(before), moving);
+        _queue.InsertRange(before is null ? _queue.Count : _order.IndexOf(before), moving);
         QueueChanged?.Invoke(this, EventArgs.Empty);
         return RefreshFollowingAsync();
     }
@@ -267,14 +357,14 @@ public sealed partial class PlaybackService : IDisposable
     /// <returns>A task that completes once the following track is ready again.</returns>
     public Task MoveToNextAsync(IReadOnlyList<QueueItem> items)
     {
-        var anchorIndex = IndexOf(Anchor);
+        var anchorIndex = _order.IndexOf(Anchor);
         return MoveAsync(items, anchorIndex < 0 ? 0 : anchorIndex + 1);
     }
 
     /// <summary>Starts playing a queue entry.</summary>
     /// <param name="item">An entry of <see cref="Queue"/>.</param>
     /// <returns>A task that completes once playback started.</returns>
-    public Task PlayItemAsync(QueueItem item) => IndexOf(item) >= 0 ? StartAsync(item) : Task.CompletedTask;
+    public Task PlayItemAsync(QueueItem item) => _order.IndexOf(item) >= 0 ? StartAsync(item) : Task.CompletedTask;
 
     /// <summary>Removes an entry from the queue. The playing track cannot be removed.</summary>
     /// <param name="item">An entry of <see cref="Queue"/>.</param>
@@ -312,32 +402,25 @@ public sealed partial class PlaybackService : IDisposable
     {
         var committedNext = WithdrawNext();
         var removed = _queue.RemoveAll(item => item != _current && item != _starting && item != committedNext);
-        if (removed == 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        QueueChanged?.Invoke(this, EventArgs.Empty);
-        return RefreshFollowingAsync();
-    }
-
-    /// <summary>Removes the tracks already played (everything before the current track).</summary>
-    /// <returns>A completed task; nothing that plays next changes.</returns>
-    public Task ClearPlayedAsync()
-    {
-        var anchorIndex = IndexOf(Anchor);
-        if (anchorIndex <= 0)
-        {
-            return Task.CompletedTask;
-        }
-
-        var played = _queue.Take(anchorIndex).Where(item => item != _current && item != _starting).ToHashSet();
-        if (_queue.RemoveAll(played.Contains) > 0)
+        if (removed > 0)
         {
             QueueChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        return Task.CompletedTask;
+        // Also when nothing was removed: the following track was taken back above.
+        return RefreshFollowingAsync();
+    }
+
+    /// <summary>
+    /// Removes the tracks already played. Those passed over stay, so "previous" still reaches them.
+    /// </summary>
+    /// <returns>A task that completes once the following track is ready again.</returns>
+    public Task ClearPlayedAsync()
+    {
+        // Until a track being opened starts, the ones between it and the current one are not known to be passed over.
+        var playedEnd = Math.Min(_order.IndexOf(Anchor), _order.IndexOf(_current));
+        var played = _queue.Take(playedEnd).Where(item => !item.IsPassedOver).ToList();
+        return RemoveAsync(played);
     }
 
     /// <summary>Pauses, resumes, or restarts the current track after playback ended.</summary>
@@ -360,14 +443,14 @@ public sealed partial class PlaybackService : IDisposable
                     return Task.CompletedTask;
                 }
 
-                var restart = IndexOf(_current) >= 0 ? _current : _queue.FirstOrDefault();
+                var restart = _order.IndexOf(_current) >= 0 ? _current : _queue.FirstOrDefault();
                 return restart is null ? Task.CompletedTask : StartAsync(restart);
         }
     }
 
     /// <summary>Skips to the next track in the queue.</summary>
     /// <returns>A task that completes once the next track started.</returns>
-    public Task NextAsync() => ItemAfter(Anchor) is { } next ? StartAsync(next) : Task.CompletedTask;
+    public Task NextAsync() => _order.SkipTarget(Anchor) is { } next ? StartAsync(next) : Task.CompletedTask;
 
     /// <summary>Restarts the current track, or goes to the previous one near the start of a track.</summary>
     /// <returns>A task that completes once the previous track started.</returns>
@@ -379,7 +462,7 @@ public sealed partial class PlaybackService : IDisposable
             return Task.CompletedTask;
         }
 
-        var previous = ItemBefore(anchor);
+        var previous = _order.ItemBefore(anchor);
         if (_starting is null && (previous is null || Position > RestartThreshold))
         {
             Seek(TimeSpan.Zero);
@@ -420,6 +503,11 @@ public sealed partial class PlaybackService : IDisposable
         }
 
         RaiseTrackFinished(_current);
+        if (_order.IndexOf(_next) is >= 0 and var startedIndex)
+        {
+            QueueHistory.MarkStarted(_queue, _order.IndexOf(_current), startedIndex);
+        }
+
         _current = _next;
         _next = null;
         _nextAudio = null;
@@ -443,7 +531,7 @@ public sealed partial class PlaybackService : IDisposable
         _nextAudio = null;
 
         // The following track was not ready in time (slow drive, or queued at the last moment): start it now.
-        if (_starting is null && ItemAfter(_current) is { } following)
+        if (_starting is null && _order.Follower(_current) is { } following)
         {
             return StartAsync(following);
         }
@@ -459,8 +547,6 @@ public sealed partial class PlaybackService : IDisposable
             TrackFinished?.Invoke(this, new TrackFinishedEventArgs(item.Track));
         }
     }
-
-    private int IndexOf(QueueItem? item) => item is null ? -1 : _queue.IndexOf(item);
 
     // Takes the queued track back from the engine if it has not started. Returns it if it has: the engine is
     // already playing into it (the handoff window, or paused right at the end), so it must stay in the queue.
@@ -481,34 +567,12 @@ public sealed partial class PlaybackService : IDisposable
         return null;
     }
 
-    private QueueItem? ItemAfter(QueueItem? item)
-    {
-        var index = IndexOf(item);
-        return index >= 0 && index + 1 < _queue.Count ? _queue[index + 1] : null;
-    }
+    // The entry that queue changes go after. If the engine is already playing into the queued track, that track is
+    // effectively current; otherwise the queued track is taken back.
+    private QueueItem? TakeAnchor() => (_starting is null ? WithdrawNext() : null) ?? Anchor;
 
     // Whether the engine holds this entry as the following track; changes around it must take it back first.
     private bool IsEngineNext(QueueItem? item) => item is not null && _starting is null && item == _next;
-
-    // The first entry from index on that is not skipped, or null when there is none (the end of the queue).
-    private QueueItem? ItemAtOrAfter(int index, Func<QueueItem, bool> skip)
-    {
-        for (var i = index; i < _queue.Count; i++)
-        {
-            if (!skip(_queue[i]))
-            {
-                return _queue[i];
-            }
-        }
-
-        return null;
-    }
-
-    private QueueItem? ItemBefore(QueueItem item)
-    {
-        var index = IndexOf(item);
-        return index > 0 ? _queue[index - 1] : null;
-    }
 
     private async Task StartAsync(QueueItem item)
     {
@@ -529,7 +593,9 @@ public sealed partial class PlaybackService : IDisposable
         var resumePosition = _resumePosition;
         _resumeItem = null;
 
-        for (QueueItem? candidate = item; candidate is not null; candidate = ItemAfter(candidate))
+        // When repeating, the search for a playable track comes back to where it began: try each once.
+        var attemptsLeft = _queue.Count;
+        for (QueueItem? candidate = item; candidate is not null && attemptsLeft > 0; candidate = _order.SkipTarget(candidate), attemptsLeft--)
         {
             _starting = candidate;
             var audio = await OpenAsync(candidate.Track).ConfigureAwait(true);
@@ -547,12 +613,17 @@ public sealed partial class PlaybackService : IDisposable
             }
 
             _starting = null;
+            if (_order.IndexOf(candidate) is >= 0 and var startedIndex)
+            {
+                QueueHistory.MarkStarted(_queue, _order.IndexOf(_current), startedIndex);
+            }
+
             _current = candidate;
             _next = null;
             _nextAudio = null;
             CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
             StateChanged?.Invoke(this, EventArgs.Empty);
-            await QueueFollowingAsync(ItemAfter(candidate)).ConfigureAwait(true);
+            await QueueFollowingAsync(_order.Follower(candidate)).ConfigureAwait(true);
             return;
         }
 
@@ -572,7 +643,7 @@ public sealed partial class PlaybackService : IDisposable
             return Task.CompletedTask;
         }
 
-        var wanted = ItemAfter(_current);
+        var wanted = _order.Follower(_current);
         if (wanted is not null && (wanted == _next || wanted == _openingNext))
         {
             return Task.CompletedTask;
@@ -592,7 +663,8 @@ public sealed partial class PlaybackService : IDisposable
         var followVersion = ++_followVersion;
         var startVersion = _startVersion;
 
-        for (var candidate = first; candidate is not null; candidate = ItemAfter(candidate))
+        var attemptsLeft = _queue.Count;
+        for (var candidate = first; candidate is not null && attemptsLeft > 0; candidate = _order.SkipTarget(candidate), attemptsLeft--)
         {
             _openingNext = candidate;
             var audio = await OpenAsync(candidate.Track).ConfigureAwait(true);

@@ -16,7 +16,7 @@ namespace Sabtunes.App.Services;
 /// The last few covers are kept, so going back to an album shows its cover at once. The cache is used on the UI
 /// thread only: lookups happen there and loads add to it after they resume there.
 /// </remarks>
-public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>
+public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, IRecipient<ArtworkUpdatedMessage>
 {
     // Sharp at the panel's widest on a 2x display, without holding a 3000 px scan in memory.
     private const int DecodePixelWidth = 800;
@@ -27,6 +27,9 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>
     private readonly LruCache<string, ImageSource> _cache = new(CacheCapacity);
     private int _cacheGeneration;
 
+    // Loads under way: the panel and the player bar show the same cover and ask for it at the same moment.
+    private readonly Dictionary<string, Task<ImageSource?>> _loading = new(StringComparer.Ordinal);
+
     private readonly IArtworkReader _artworkReader;
     private readonly ILogger<CoverImageLoader> _logger;
 
@@ -34,33 +37,33 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>
     {
         _artworkReader = artworkReader;
         _logger = logger;
-        messenger.Register(this);
+        messenger.RegisterAll(this);
     }
 
     /// <summary>Raised when covers may have changed, so the images showing them load again.</summary>
     public event EventHandler? CoversChanged;
 
     /// <inheritdoc />
-    public void Receive(CoverChosenMessage message)
-    {
-        _cacheGeneration++;
-        _cache.Clear();
-        CoversChanged?.Invoke(this, EventArgs.Empty);
-    }
+    public void Receive(CoverChosenMessage message) => ForgetCovers();
+
+    /// <inheritdoc />
+    public void Receive(ArtworkUpdatedMessage message) => ForgetCovers();
 
     /// <summary>Loads the cover, or <see langword="null"/> when the album has none or it cannot be decoded.</summary>
-    public async Task<ImageSource?> LoadAsync(string trackPath)
+    public Task<ImageSource?> LoadAsync(string trackPath)
     {
-        var generation = _cacheGeneration;
-        var image = await Task.Run(() => Decode(trackPath));
-
-        // A cover chosen while this one loaded makes it stale; show it, but do not keep it.
-        if (image is not null && generation == _cacheGeneration)
+        if (_loading.TryGetValue(trackPath, out var underWay))
         {
-            _cache.Add(trackPath, image);
+            return underWay;
         }
 
-        return image;
+        var load = LoadNewAsync(trackPath);
+        if (!load.IsCompleted)
+        {
+            _loading[trackPath] = load;
+        }
+
+        return load;
     }
 
     /// <summary>Gets a cover loaded before, without waiting.</summary>
@@ -70,6 +73,38 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>
     /// <summary>Logs a failure the loader did not expect while showing a cover.</summary>
     public void ReportUnexpectedFailure(string trackPath, Exception exception) =>
         LogUnexpectedFailure(trackPath, exception);
+
+    private async Task<ImageSource?> LoadNewAsync(string trackPath)
+    {
+        var generation = _cacheGeneration;
+        ImageSource? image = null;
+        try
+        {
+            image = await Task.Run(() => Decode(trackPath));
+        }
+        finally
+        {
+            // A cover chosen while this one loaded makes it stale; show it, but do not keep it.
+            if (generation == _cacheGeneration)
+            {
+                _loading.Remove(trackPath);
+                if (image is not null)
+                {
+                    _cache.Add(trackPath, image);
+                }
+            }
+        }
+
+        return image;
+    }
+
+    private void ForgetCovers()
+    {
+        _cacheGeneration++;
+        _cache.Clear();
+        _loading.Clear();
+        CoversChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private BitmapImage? Decode(string trackPath)
     {

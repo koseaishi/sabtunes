@@ -98,13 +98,16 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     private async Task ShowAsync(AlbumTileViewModel? album)
     {
         var version = ++_loadVersion;
-        ShownAlbum = album;
         if (album is null)
         {
+            // In this order: the window asks which album is closing to keep it in view.
             HasAlbum = false;
+            ShownAlbum = null;
             Tracks = [];
             return;
         }
+
+        ShownAlbum = album;
 
         var tracks = await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId));
         if (version != _loadVersion)
@@ -138,7 +141,7 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand]
-    private Task PlayAlbumAsync() => PlayFromAsync(0);
+    private Task PlayAlbumAsync() => _playback.PlayAllAsync(AllTracks());
 
     [RelayCommand]
     private Task PlayAlbumNextAsync() => _playback.PlayNextAsync(AllTracks());

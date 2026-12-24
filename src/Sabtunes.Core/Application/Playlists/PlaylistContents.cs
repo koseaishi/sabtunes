@@ -13,9 +13,9 @@ public sealed record PlaylistEntry(int Position, Track Track);
 /// What a playlist holds right now.
 /// </summary>
 /// <param name="Entries">The songs found in the library, in order.</param>
-/// <param name="MissingCount">Entries whose files are no longer in the library.</param>
+/// <param name="MissingPaths">The files of entries no longer in the library, in playlist order.</param>
 /// <param name="Stats">Play counts by file path, for the songs played at least once.</param>
 public sealed record PlaylistContents(
     IReadOnlyList<PlaylistEntry> Entries,
-    int MissingCount,
+    IReadOnlyList<string> MissingPaths,
     IReadOnlyDictionary<string, TrackPlayStats> Stats);

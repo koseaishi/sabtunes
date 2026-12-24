@@ -79,9 +79,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task PlayAsync(PlaylistItemViewModel? item)
     {
-        if (item is not null && await _resolver.ResolveAsync([item]) is { Count: > 0 } tracks)
+        if (item is not null)
         {
-            await _playback.PlayAsync(tracks, 0);
+            await _playback.PlayAllAsync(await _resolver.ResolveAsync([item]));
         }
     }
 

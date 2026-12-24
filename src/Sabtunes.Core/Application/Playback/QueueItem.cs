@@ -21,4 +21,14 @@ public sealed class QueueItem
 
     /// <summary>Gets the queued track.</summary>
     public Track Track { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether playback started further down the queue and never reached this entry, such
+    /// as the first songs of an album played from the middle. It is not part of what was played, but "previous"
+    /// still goes back to it.
+    /// </summary>
+    public bool IsPassedOver { get; internal set; }
+
+    /// <summary>Gets or sets a value indicating whether the entry has been the playing track.</summary>
+    internal bool WasStarted { get; set; }
 }

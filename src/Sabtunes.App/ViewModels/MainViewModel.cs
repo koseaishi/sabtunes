@@ -11,7 +11,6 @@ using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Settings;
-using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -27,14 +26,13 @@ public sealed partial class MainViewModel : ObservableObject
     private const string ScanCancelledStatus = "Scan cancelled";
     private const string ReadingTagsActivity = "Reading tags";
     private const string UpdatingArtworkActivity = "Updating artwork";
-    private const double VolumePercentScale = 100;
 
     private readonly LibraryScanService _scanService;
     private readonly ArtworkService _artworkService;
     private readonly ILibraryRepository _repository;
     private readonly IThumbnailStore _thumbnailStore;
     private readonly UserSettingsService _settings;
-    private readonly PlaybackService _playback;
+    private readonly PlaybackSessionService _session;
     private readonly IFolderPicker _folderPicker;
     private readonly IMessenger _messenger;
     private readonly ILogger<MainViewModel> _logger;
@@ -87,7 +85,7 @@ public sealed partial class MainViewModel : ObservableObject
         ILibraryRepository repository,
         IThumbnailStore thumbnailStore,
         UserSettingsService settings,
-        PlaybackService playback,
+        PlaybackSessionService session,
         IFolderPicker folderPicker,
         IMessenger messenger,
         PlayerViewModel player,
@@ -115,7 +113,7 @@ public sealed partial class MainViewModel : ObservableObject
         _repository = repository;
         _thumbnailStore = thumbnailStore;
         _settings = settings;
-        _playback = playback;
+        _session = session;
         _folderPicker = folderPicker;
         _messenger = messenger;
         _logger = logger;
@@ -123,6 +121,9 @@ public sealed partial class MainViewModel : ObservableObject
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbum(message.AlbumKey));
         _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.StartRescanAsync());
     }
+
+    /// <summary>Raised when an album was opened from elsewhere, so the view scrolls the grid to it.</summary>
+    public event EventHandler<AlbumTileViewModel>? AlbumShown;
 
     public PlayerViewModel Player { get; }
 
@@ -153,11 +154,10 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
 
-            var session = CaptureSession();
-            _settings.Update(settings => settings with
+            var session = _session.Capture();
+            _settings.Update(settings => Player.Capture(settings) with
             {
                 Window = placement ?? settings.Window,
-                Volume = Player.VolumePercent / VolumePercentScale,
                 Session = session,
                 AlbumSort = SelectedSort.Order.ToString(),
             });
@@ -221,8 +221,21 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CloseAlbum() => SelectedAlbum = null;
 
-    // From the queue's "Show album". A search that hides the album is cleared; the refilter keeps the selection.
-    private void ShowAlbum(string albumKey)
+    // From the queue's "Show album". async void: called from a message handler, so errors are logged here.
+    private async void ShowAlbum(string albumKey)
+    {
+        try
+        {
+            await ShowAlbumAsync(albumKey);
+        }
+        catch (Exception ex)
+        {
+            LogShowAlbumFailed(ex);
+        }
+    }
+
+    // A search that hides the album is cleared first.
+    private async Task ShowAlbumAsync(string albumKey)
     {
         var tile = _allAlbums.FirstOrDefault(album => string.Equals(album.Album.Key, albumKey, StringComparison.Ordinal));
         if (tile is null)
@@ -235,9 +248,14 @@ public sealed partial class MainViewModel : ObservableObject
         if (!Albums.Contains(tile))
         {
             SearchText = "";
+            await ApplyFilterAsync();
         }
 
         SelectedAlbum = tile;
+
+        // An album picked by box selection is selected already, without its panel; then the line above does nothing.
+        AlbumDetails.OpenCommand.Execute(tile);
+        AlbumShown?.Invoke(this, tile);
     }
 
     [RelayCommand]
@@ -254,11 +272,11 @@ public sealed partial class MainViewModel : ObservableObject
         });
 
         MusicFolders = settings.MusicFolders;
-        Player.VolumePercent = Math.Clamp(settings.Volume, 0, 1) * VolumePercentScale;
+        await Player.RestoreAsync(settings);
         SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
         await ReloadAlbumsAsync();
         await Playlists.LoadAsync();
-        await RestoreSessionAsync(settings.Session);
+        await _session.RestoreAsync(settings.Session);
         IsInitialized = true;
         await StartRescanAsync();
     }
@@ -269,13 +287,21 @@ public sealed partial class MainViewModel : ObservableObject
             ? RescanCommand.ExecutionTask ?? Task.CompletedTask
             : RescanCommand.ExecuteAsync(null);
 
+    // One command for the whole library (no parameter) and for the grid's selected albums, so the two never run
+    // at the same time and share the Cancel button.
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(IsInitialized))]
-    private async Task RescanAsync(CancellationToken cancellationToken)
+    private async Task RescanAsync(object? albums, CancellationToken cancellationToken)
     {
+        var albumIds = Selection.AlbumIds(albums);
+        if (albums is not null && albumIds.Count == 0)
+        {
+            return;
+        }
+
         IsScanning = true;
         try
         {
-            await ScanLibraryAsync(cancellationToken);
+            await (albums is null ? ScanLibraryAsync(cancellationToken) : ScanAlbumsAsync(albumIds, cancellationToken));
             await UpdateArtworkAsync(cancellationToken);
             StatusText = DescribeLibrary();
         }
@@ -330,9 +356,25 @@ public sealed partial class MainViewModel : ObservableObject
         var progress = new Progress<ScanProgress>(report => StatusText = FormatProgress(ReadingTagsActivity, report));
 
         var result = await Task.Run(() => _scanService.ScanAsync(roots, progress, cancellationToken), cancellationToken);
+        await ShowScannedTracksAsync(result);
+    }
+
+    private async Task ScanAlbumsAsync(IReadOnlyList<long> albumIds, CancellationToken cancellationToken)
+    {
+        StatusText = LookingForChangesStatus;
+        var roots = MusicFolders;
+        var progress = new Progress<ScanProgress>(report => StatusText = FormatProgress(ReadingTagsActivity, report));
+
+        var result = await Task.Run(() => _scanService.RescanAlbumsAsync(albumIds, roots, progress, cancellationToken), cancellationToken);
+        await ShowScannedTracksAsync(result);
+    }
+
+    private async Task ShowScannedTracksAsync(ScanResult result)
+    {
         if (result.TracksUpdated > 0 || result.TracksRemoved > 0)
         {
             await ReloadAlbumsAsync();
+            await Playlists.View.ReloadAfterScanAsync();
         }
     }
 
@@ -359,7 +401,18 @@ public sealed partial class MainViewModel : ObservableObject
         });
 
         await ApplyFilterAsync();
+        RefreshAlbumPanel();
         LogAlbumsLoaded(_allAlbums.Count, stopwatch.ElapsedMilliseconds);
+    }
+
+    // The open album keeps its old songs and tags until it is shown again. One that no longer exists (its tags now
+    // name another album) closes its panel.
+    private void RefreshAlbumPanel()
+    {
+        if (AlbumDetails.ShownAlbum is { } shown)
+        {
+            AlbumDetails.ShowCommand.Execute(_allAlbums.FirstOrDefault(album => album.AlbumId == shown.AlbumId));
+        }
     }
 
     private async Task ApplyFilterAsync()
@@ -408,68 +461,6 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task RestoreSessionAsync(PlaybackSession? session)
-    {
-        if (session is null || session.QueuePaths.Count == 0)
-        {
-            return;
-        }
-
-        var found = await Task.Run(() => _repository.GetTracksByPath(session.QueuePaths));
-        var byPath = new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase);
-        foreach (var track in found)
-        {
-            byPath.TryAdd(track.Path, track);
-        }
-
-        // Rebuild the queue in its saved order, dropping files no longer in the library.
-        var tracks = new List<Track>(session.QueuePaths.Count);
-        var currentIndex = -1;
-        for (var i = 0; i < session.QueuePaths.Count; i++)
-        {
-            if (!byPath.TryGetValue(session.QueuePaths[i], out var track))
-            {
-                continue;
-            }
-
-            if (i == session.CurrentIndex)
-            {
-                currentIndex = tracks.Count;
-            }
-
-            tracks.Add(track);
-        }
-
-        var position = currentIndex >= 0 ? TimeSpan.FromSeconds(session.PositionSeconds) : TimeSpan.Zero;
-        _playback.Restore(tracks, Math.Max(currentIndex, 0), position);
-    }
-
-    private PlaybackSession? CaptureSession()
-    {
-        var queue = _playback.Queue;
-        if (queue.Count == 0)
-        {
-            return null;
-        }
-
-        var paths = queue.Select(item => item.Track.Path).ToList();
-        var currentIndex = _playback.CurrentItem is { } current ? Math.Max(0, IndexOf(queue, current)) : 0;
-        return new PlaybackSession(paths, currentIndex, _playback.Position.TotalSeconds);
-    }
-
-    private static int IndexOf(IReadOnlyList<QueueItem> queue, QueueItem item)
-    {
-        for (var i = 0; i < queue.Count; i++)
-        {
-            if (queue[i] == item)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
     private string DescribeLibrary()
     {
         if (MusicFolders.Count == 0 && _allAlbums.Count == 0)
@@ -490,6 +481,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Filtering the album grid failed")]
     private partial void LogFilterFailed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Showing an album in the grid failed")]
+    private partial void LogShowAlbumFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the session: {Reason}")]
     private partial void LogSessionNotSaved(string reason);

@@ -61,7 +61,8 @@ public static class AlbumArt
     // Either input can arrive first when a container is realized, so both trigger a load.
     private static void OnLoadInputChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
-        if (element is Image image)
+        // The loader is inherited by every Image in the window; those without a thumbnail belong to someone else.
+        if (element is Image image && (e.Property == SourceProperty || GetSource(image) is not null))
         {
             ShowThumbnail(image);
         }

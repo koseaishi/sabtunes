@@ -3,7 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Sabtunes.App.Services;
+using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.Core.Application.Settings;
 
@@ -20,6 +22,8 @@ public partial class MainWindow : ChromeWindow
     private readonly MainViewModel _viewModel;
     private readonly ThemeStudioLauncher _themeStudio;
     private readonly SystemMediaSession _mediaSession;
+    private readonly GridAnchor _gridAnchor;
+    private readonly PanelFold _panelFold;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -37,6 +41,8 @@ public partial class MainWindow : ChromeWindow
         _themeStudio = themeStudio;
         _mediaSession = mediaSession;
         DataContext = viewModel;
+        _gridAnchor = new GridAnchor(AlbumGrid);
+        _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
         AlbumArt.SetLoader(this, thumbnailLoader);
         CoverArt.SetLoader(this, coverLoader);
         RestorePlacement(settings.Current.Window);
@@ -48,8 +54,9 @@ public partial class MainWindow : ChromeWindow
         SeekBar.PreviewMouseMove += OnSeekBarMouseMove;
         SeekBar.LostMouseCapture += OnSeekBarLostMouseCapture;
 
-        _viewModel.Queue.PropertyChanged += OnQueuePropertyChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
+        _viewModel.AlbumShown += OnAlbumShown;
 
         SourceInitialized += (_, _) => _mediaSession.Attach(this);
         Loaded += OnLoaded;
@@ -107,10 +114,22 @@ public partial class MainWindow : ChromeWindow
     // Panel edges: each drag step goes into the theme (see PanelLayoutViewModel).
     private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange);
 
+    private void OnFoldRightPanel(object sender, RoutedEventArgs e) =>
+        _panelFold.SlideAway(_viewModel.Layout.FoldRightPanel, (double)FindResource("BarSongWidth"));
+
+    private void OnRightPanelDragStarted(object sender, DragStartedEventArgs e) => _viewModel.Layout.BeginRightPanelResize();
+
     // Widening stops where the now playing cover stops growing: past that the panel would only add empty space
     // beside it. Never trims below the width the drag started from, so a short window keeps a wide panel.
     private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e)
     {
+        if (_viewModel.Layout.IsDraggedToFold(e.HorizontalChange))
+        {
+            ((Thumb)sender).CancelDrag();
+            _panelFold.SlideAway(_viewModel.Layout.FoldRightPanelAfterDrag, ThemeResources.BarSongWidth(_viewModel.Layout.PreviewFoldAfterDrag()));
+            return;
+        }
+
         var widening = -e.HorizontalChange;
         var before = NowPlayingHero.ActualWidth;
         _viewModel.Layout.ResizeRightPanel(widening);
@@ -174,13 +193,51 @@ public partial class MainWindow : ChromeWindow
         return new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized);
     }
 
-    // An album opened from elsewhere (the queue's "Show album") is scrolled into view; clicks are already visible.
+    // Brings the selected album fully into view. While the panel is closed this waits for it to open: scrolling now
+    // and laying the tiles out again a moment later would move the grid twice.
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.SelectedAlbum) && _viewModel.SelectedAlbum is { } album)
+        if (e.PropertyName == nameof(MainViewModel.SelectedAlbum) && _viewModel.SelectedAlbum is { } album
+            && _viewModel.AlbumDetails.HasAlbum)
         {
+            _gridAnchor.Release();
             Dispatcher.BeginInvoke(() => AlbumGrid.ScrollIntoView(album));
         }
+    }
+
+    // The queue's "Show album". ScrollIntoView cannot reach albums far away in a grouped list.
+    // While the panel is closed, its opening scrolls the grid; doing it here too would move the grid twice.
+    private void OnAlbumShown(object? sender, AlbumTileViewModel album)
+    {
+        if (_viewModel.AlbumDetails.HasAlbum)
+        {
+            Dispatcher.BeginInvoke(() => _gridAnchor.Hold(album, _gridAnchor.FindVisibleTop(album) ?? 0));
+        }
+    }
+
+    // The album panel opening or closing changes the grid's width, which moves every tile to another row. The
+    // panel's album keeps its height on screen, so the eye does not lose it.
+    private void OnAlbumDetailsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AlbumDetailsViewModel.HasAlbum))
+        {
+            return;
+        }
+
+        if (_viewModel.AlbumDetails.ShownAlbum is not { } album)
+        {
+            return;
+        }
+
+        // Closing the panel of an album that was scrolled away leaves the grid where it is.
+        var top = _gridAnchor.FindVisibleTop(album);
+        if (top is null && !_viewModel.AlbumDetails.HasAlbum)
+        {
+            return;
+        }
+
+        // Normal priority runs before the next frame is drawn, and after the panel's bindings have updated.
+        Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => _gridAnchor.Hold(album, top ?? 0));
     }
 
     // "Add to playlist" submenu: adds what is selected in the list the menu was opened on.
@@ -246,15 +303,6 @@ public partial class MainWindow : ChromeWindow
         if (sender is TextBox { DataContext: PlaylistItemViewModel item })
         {
             _viewModel.Playlists.CommitRenameCommand.Execute(item);
-        }
-    }
-
-    // Keep the playing track visible as playback moves through the queue.
-    private void OnQueuePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(QueueViewModel.CurrentRow) && _viewModel.Queue.CurrentRow is { } row)
-        {
-            QueueList.ScrollIntoView(row);
         }
     }
 
