@@ -144,9 +144,6 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     private Task PlayAlbumAsync() => _playback.PlayAllAsync(AllTracks());
 
     [RelayCommand]
-    private Task PlayAlbumNextAsync() => _playback.PlayNextAsync(AllTracks());
-
-    [RelayCommand]
     private Task QueueAlbumAsync() => _playback.EnqueueAsync(AllTracks());
 
     [RelayCommand]

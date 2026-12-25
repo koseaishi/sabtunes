@@ -1,0 +1,144 @@
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Sabtunes.App.Hosting;
+using Sabtunes.App.Services;
+using Sabtunes.App.ViewModels;
+using Sabtunes.App.Views;
+using Sabtunes.Core;
+using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Settings;
+using Sabtunes.Infrastructure;
+using Sabtunes.Tests.Fakes;
+
+namespace Sabtunes.Tests.App;
+
+/// <summary>
+/// The real main window, off screen, on a small made-up library.
+/// </summary>
+internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
+{
+    public const string MusicFolder = @"C:\M";
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    private readonly TemporaryDirectory _directory = new();
+    private PlaylistService? _playlists;
+
+    public FakeAudioFileSource Files { get; } = new();
+
+    public FakeTagReader Tags { get; } = new();
+
+    public GatedArtworkReader Artwork { get; } = new();
+
+    public WeakReferenceMessenger Messenger { get; } = new();
+
+    /// <summary>Gets or sets how many albums each artist has. Each artist is a group in the grid.</summary>
+    public Dictionary<string, int> AlbumsByArtist { get; set; } = new() { ["Alpha"] = 30, ["Beta"] = 30, ["Gamma"] = 30 };
+
+    /// <summary>Gets the playlists of the window that is open.</summary>
+    public PlaylistService Playlists => _playlists ?? throw new InvalidOperationException("The window is not open.");
+
+    public void Dispose()
+    {
+        Artwork.Dispose();
+        _directory.Dispose();
+    }
+
+    public static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + Timeout;
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The window did not get there in time.");
+            await Task.Delay(10);
+        }
+    }
+
+    public Task RunAsync(Func<MainWindow, MainViewModel, Task> body) => wpf.RunAsync(async () =>
+    {
+        using var bindingErrors = BindingErrorListener.Attach();
+        await using var services = BuildServices();
+        _playlists = services.GetRequiredService<PlaylistService>();
+        var viewModel = services.GetRequiredService<MainViewModel>();
+        var window = services.GetRequiredService<MainWindow>();
+        OffScreen.Show(window);
+        try
+        {
+            var albumCount = AlbumsByArtist.Values.Sum();
+            await WaitUntilAsync(() => viewModel.Albums.Count == albumCount
+                && viewModel.IsInitialized && !viewModel.IsScanning);
+            OffScreen.Flush(window);
+            await body(window, viewModel);
+            OffScreen.Flush(window);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        bindingErrors.AssertNone();
+    });
+
+    // The app's own wiring, without sound, files or Explorer. The window still registers with the Windows media
+    // controls, as it does in the app.
+    private ServiceProvider BuildServices()
+    {
+        AddLibrary();
+        var paths = new StoragePaths(_directory.Path);
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddSabtunesCore();
+        services.AddSabtunesInfrastructure(paths);
+        services.AddSabtunesViews();
+        services.AddSingleton<IMessenger>(Messenger);
+        services.AddSingleton<IAudioEngine>(new FakeAudioEngine());
+        services.AddSingleton<IAudioFileSource>(Files);
+        services.AddSingleton<ITagReader>(Tags);
+        services.AddSingleton<IArtworkReader>(Artwork);
+        services.AddSingleton<IShell>(new RecordingShell());
+        services.AddSingleton(wpf.Themes);
+
+        var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<UserSettingsService>()
+            .Update(settings => settings with { MusicFolders = [MusicFolder] });
+        return provider;
+    }
+
+    private void AddLibrary()
+    {
+        foreach (var (artist, albumCount) in AlbumsByArtist)
+        {
+            for (var number = 1; number <= albumCount; number++)
+            {
+                var file = Files.AddFile(MusicFolder, $@"{artist} {number:00}\1.flac");
+                Tags.Tags[file.Path] = new TrackTags
+                {
+                    Title = "Song",
+                    Artist = artist,
+                    AlbumArtist = artist,
+                    Album = $"Album {number:00}",
+                    TrackNumber = 1,
+                };
+            }
+        }
+    }
+
+    /// <summary>Finds no covers, and holds the artwork pass while its gate is closed.</summary>
+    internal sealed class GatedArtworkReader : IArtworkReader, IDisposable
+    {
+        public ManualResetEventSlim Gate { get; } = new(initialState: true);
+
+        public byte[]? ReadCover(string trackPath)
+        {
+            Gate.Wait(Timeout);
+            return null;
+        }
+
+        public void Dispose() => Gate.Dispose();
+    }
+}

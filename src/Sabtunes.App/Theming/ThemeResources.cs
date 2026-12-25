@@ -23,6 +23,12 @@ internal static class ThemeResources
     private const double SliderHitHeight = 20;
     private const double VolumeMeterClearance = 2;
     private const double PlayIconScale = 0.55;
+
+    // The width IconButtonStyle gives a button, and where PlayAlbumIcon begins as a share of the icon's width.
+    private const double IconButtonWidth = 36;
+    private const double PlayAlbumIconStart = 7.2 / 24;
+
+    private const double AlbumButtonsGap = 4;
     private const double ThinScrollBarScale = 0.4;
     private const double MinimumThinScrollBar = 3;
     private const double PercentScale = 100;
@@ -99,8 +105,8 @@ internal static class ThemeResources
         ("AlbumPanelWidth", theme => theme.GetNumber(ThemeKeys.AlbumPanelWidth)),
         ("SidebarVisibility", theme => Visible(theme, ThemeKeys.ShowSidebar)),
         ("SidebarWidth", theme => theme.GetNumber(ThemeKeys.SidebarWidth)),
+        ("AlbumButtonsMargin", AlbumButtonsMargin),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
-        ("AlbumCoverColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.AlbumCoverSize))),
         ("RightPanelWidth", theme => new GridLength(theme.GetToggle(ThemeKeys.ShowRightPanel) ? theme.GetNumber(ThemeKeys.RightPanelWidth) : 0)),
         ("RightPanelVisibility", theme => Visible(theme, ThemeKeys.ShowRightPanel)),
         ("BarSongWidth", theme => BarSongWidth(theme)),
@@ -176,6 +182,16 @@ internal static class ThemeResources
 
     private static double AboveDefault(Theme theme, string key) =>
         Math.Max(theme.GetNumber(key) - Theme.Default.GetNumber(key), 0);
+
+    // The play icon starts where the track numbers below it start. The button is wider than its icon, but stays inside
+    // the panel: beyond the edge it would take the clicks meant for it.
+    private static object AlbumButtonsMargin(Theme theme)
+    {
+        var iconSize = theme.GetNumber(ThemeKeys.IconSize);
+        var emptySpace = ((IconButtonWidth - iconSize) / 2) + (iconSize * PlayAlbumIconStart);
+        var left = Math.Max(Math.Round(RowSidePadding - emptySpace), -theme.GetNumber(ThemeKeys.PanelPadding));
+        return new Thickness(left, AlbumButtonsGap, 0, AlbumButtonsGap);
+    }
 
     // Room for the two bars, the gap between them and the marker, whichever is tallest.
     private static object VolumeMeterHeight(Theme theme)

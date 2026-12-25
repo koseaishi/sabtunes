@@ -153,8 +153,9 @@
       </Grid>
     </Border>
 
-    <!-- Toolbar: folder actions, library folders, status -->
-    <Border DockPanel.Dock="Top" Padding="{DynamicResource ToolbarPadding}" Background="{DynamicResource ToolbarBackgroundBrush}">
+    <!-- Toolbar: folder actions, library folders, status. Its height is rounded to whole pixels: text seldom is, and
+         covers and icons in everything below would start between two pixels and look blurred. -->
+    <Border DockPanel.Dock="Top" UseLayoutRounding="True" Padding="{DynamicResource ToolbarPadding}" Background="{DynamicResource ToolbarBackgroundBrush}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
           <Button Content="Add folder…" Command="{Binding AddFolderCommand}" />
@@ -474,7 +475,7 @@
       <!-- Drag to resize the sidebar -->
       <Thumb Grid.Column="1" Style="{StaticResource ColumnResizeThumbStyle}"
              Visibility="{DynamicResource SidebarVisibility}"
-             DragDelta="OnSidebarDragDelta" DragCompleted="OnPanelDragCompleted"
+             DragStarted="OnPanelDragStarted" DragDelta="OnSidebarDragDelta" DragCompleted="OnPanelDragCompleted"
              ToolTip="Drag to resize" />
 
 
@@ -485,40 +486,34 @@
               DataContext="{Binding AlbumDetails}"
               Visibility="{Binding HasAlbum, Converter={StaticResource BoolToVisibility}}">
         <DockPanel Margin="{DynamicResource PanelPadding}">
-          <!-- Header: cover beside title, artist and summary -->
-          <Grid DockPanel.Dock="Top">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="{DynamicResource AlbumCoverColumnWidth}" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0"
-                    Width="{DynamicResource AlbumCoverSize}" Height="{DynamicResource AlbumCoverSize}"
-                    Background="{DynamicResource TilePlaceholderBrush}"
-                    views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}"
-                    VerticalAlignment="Top">
+          <!-- Header: cover beside title, artist and summary, or above them in a narrow panel -->
+          <controls:AlbumHeaderPanel DockPanel.Dock="Top" CoverSize="{DynamicResource AlbumCoverSize}">
+            <Border Background="{DynamicResource TilePlaceholderBrush}"
+                    views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}">
               <Grid>
                 <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />
                 <Image Style="{StaticResource SquareCoverStyle}" views:CoverArt.ClearWhileLoading="True"
                        views:CoverArt.TrackPath="{Binding CoverTrackPath}" />
               </Grid>
             </Border>
-            <StackPanel Grid.Column="1" Margin="12,0,4,0" VerticalAlignment="Bottom">
+            <StackPanel>
               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AlbumTitleFontSize}"
                          FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" TextWrapping="Wrap" />
               <TextBlock Text="{Binding Summary}" Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
-            <Button Grid.Column="2" Style="{StaticResource IconButtonStyle}" Width="28" Height="28" FontSize="11"
-                    VerticalAlignment="Top" Content="&#xE711;" ToolTip="Close"
+            <Button Style="{StaticResource IconButtonStyle}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0"
+                    Content="&#xE711;" ToolTip="Close"
                     Command="{Binding DataContext.CloseAlbumCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-          </Grid>
+          </controls:AlbumHeaderPanel>
 
-          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,12,0,8">
-            <Button Content="Play" Command="{Binding PlayAlbumCommand}" Padding="16,4" />
-            <Button Content="Shuffle" Command="{Binding ShuffleAlbumCommand}" Margin="8,0,0,0" />
-            <Button Content="Play next" Command="{Binding PlayAlbumNextCommand}" Margin="8,0,0,0" />
-            <Button Content="Add to queue" Command="{Binding QueueAlbumCommand}" Margin="8,0,0,0" />
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{DynamicResource AlbumButtonsMargin}">
+            <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PlayAlbumIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+                    ToolTip="Play album" Command="{Binding PlayAlbumCommand}" />
+            <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+                    ToolTip="Shuffle album" Command="{Binding ShuffleAlbumCommand}" />
+            <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource AddToQueueIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+                    ToolTip="Add to queue" Command="{Binding QueueAlbumCommand}" />
           </StackPanel>
 
           <ListBox x:Name="AlbumTrackList"
@@ -625,11 +620,11 @@
       <!-- Drag to resize the album panel -->
       <Thumb Grid.Column="3" Style="{StaticResource ColumnResizeThumbStyle}"
              Visibility="{Binding AlbumDetails.HasAlbum, Converter={StaticResource BoolToVisibility}}"
-             DragDelta="OnAlbumPanelDragDelta" DragCompleted="OnPanelDragCompleted"
+             DragStarted="OnPanelDragStarted" DragDelta="OnAlbumPanelDragDelta" DragCompleted="OnPanelDragCompleted"
              ToolTip="Drag to resize" />
 
       <!-- Album grid: virtualized and recycled, so only on-screen tiles exist -->
-      <ListView x:Name="AlbumGrid"
+      <controls:GlidingTileListView x:Name="AlbumGrid"
                 Grid.Column="4"
                 Visibility="{Binding Playlists.IsLibraryShown, Converter={StaticResource BoolToVisibility}}"
                 views:DragItems.IsEnabled="True"
@@ -735,7 +730,7 @@
             </StackPanel>
           </DataTemplate>
         </ListView.ItemTemplate>
-      </ListView>
+      </controls:GlidingTileListView>
 
       <!-- The open playlist, shown instead of the album grid -->
       <Border Grid.Column="4"
@@ -939,8 +934,9 @@
       </Border>
 
 
-      <!-- Drag to resize the right panel -->
-      <Thumb Grid.Column="5" Style="{StaticResource ColumnResizeThumbStyle}"
+      <!-- Drag to resize the right panel. Moves along when the panel slides into the bar or out of it. -->
+      <Thumb x:Name="RightPanelEdge" Grid.Column="5" Style="{StaticResource ColumnResizeThumbStyle}"
+             RenderTransform="{Binding RenderTransform, ElementName=RightPanel}"
              Visibility="{DynamicResource RightPanelVisibility}"
              DragStarted="OnRightPanelDragStarted" DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
              ToolTip="Drag to resize; far to the right folds the panel away" />

@@ -6,7 +6,7 @@ using System.Windows.Threading;
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// Moves the right panel into the player bar and out of it again, one the exact reverse of the other.
+/// Moves the right panel into the player bar and out of it again.
 /// </summary>
 /// <remarks>
 /// The timeline in the bar gives way to the song, and takes its place back, along with the panel. That lays out only
@@ -15,7 +15,9 @@ namespace Sabtunes.App.Views;
 /// </remarks>
 internal sealed class PanelFold
 {
-    private static readonly Duration MoveDuration = new(TimeSpan.FromMilliseconds(260));
+    // Short: the album grid only takes over the room once the panel is gone.
+    private static readonly Duration AwayDuration = new(TimeSpan.FromMilliseconds(60));
+    private static readonly Duration RiseDuration = new(TimeSpan.FromMilliseconds(260));
     private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(140));
 
     private readonly Window _window;
@@ -62,7 +64,7 @@ internal sealed class PanelFold
         }
 
         // From where it is now, which is not its place while it is still rising.
-        var slide = new DoubleAnimation(_slide.Y, _panel.ActualHeight, MoveDuration) { EasingFunction = Ease(EasingMode.EaseIn) };
+        var slide = new DoubleAnimation(_slide.Y, _panel.ActualHeight, AwayDuration) { EasingFunction = AwayEase() };
 
         // Completed is raised while a frame is being drawn. Folding right there would show the bar's song in that
         // frame, before its fade starts. The panel stays out of sight until then.
@@ -72,7 +74,7 @@ internal sealed class PanelFold
 
         _barSongSlot.BeginAnimation(
             FrameworkElement.WidthProperty,
-            new DoubleAnimation(_barSongSlot.ActualWidth, songWidth, MoveDuration) { EasingFunction = Ease(EasingMode.EaseIn) });
+            new DoubleAnimation(_barSongSlot.ActualWidth, songWidth, AwayDuration) { EasingFunction = AwayEase() });
     }
 
     private void Finish(DoubleAnimation slide, Action fold)
@@ -86,7 +88,10 @@ internal sealed class PanelFold
         }
     }
 
-    private static CubicEase Ease(EasingMode mode) => new() { EasingMode = mode };
+    // Gentle enough that the panel visibly moves from the first frame.
+    private static SineEase AwayEase() => new() { EasingMode = EasingMode.EaseIn };
+
+    private static CubicEase RiseEase() => new() { EasingMode = EasingMode.EaseOut };
 
     // However it was folded or brought back: the arrow, a drag, the Theme Studio or another theme.
     private void OnPanelVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -118,12 +123,12 @@ internal sealed class PanelFold
         {
             _barSongSlot.BeginAnimation(
                 FrameworkElement.WidthProperty,
-                new DoubleAnimation(_slotWidthBefore, _barSongSlot.ActualWidth, MoveDuration, FillBehavior.Stop) { EasingFunction = Ease(EasingMode.EaseOut) });
+                new DoubleAnimation(_slotWidthBefore, _barSongSlot.ActualWidth, RiseDuration, FillBehavior.Stop) { EasingFunction = RiseEase() });
         }
 
         if (_panel.IsVisible)
         {
-            var rise = new DoubleAnimation(_panel.ActualHeight, 0, MoveDuration, FillBehavior.Stop) { EasingFunction = Ease(EasingMode.EaseOut) };
+            var rise = new DoubleAnimation(_panel.ActualHeight, 0, RiseDuration, FillBehavior.Stop) { EasingFunction = RiseEase() };
             _slide.BeginAnimation(TranslateTransform.YProperty, rise);
         }
         else

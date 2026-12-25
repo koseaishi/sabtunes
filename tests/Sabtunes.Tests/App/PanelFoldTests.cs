@@ -45,7 +45,7 @@ public sealed class PanelFoldTests(WpfApplicationFixture wpf)
         var fold = new PanelFold(window, panel, barSong, new Border());
         var foldCount = 0;
         fold.SlideAway(() => foldCount++, SongWidth);
-        await Task.Delay(50);
+        await NextFrameAsync();
         panel.Visibility = Visibility.Collapsed;
         panel.Visibility = Visibility.Visible;
         await Task.Delay(700);
@@ -88,6 +88,16 @@ public sealed class PanelFoldTests(WpfApplicationFixture wpf)
     {
         panel.Visibility = Visibility.Collapsed;
         barSong.Visibility = Visibility.Visible;
+    }
+
+    private static async Task NextFrameAsync()
+    {
+        var frame = new TaskCompletionSource();
+        void OnFrame(object? sender, EventArgs e) => frame.TrySetResult();
+
+        CompositionTarget.Rendering += OnFrame;
+        await frame.Task.WaitAsync(Timeout);
+        CompositionTarget.Rendering -= OnFrame;
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

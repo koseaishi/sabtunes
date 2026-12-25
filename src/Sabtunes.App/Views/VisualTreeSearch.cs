@@ -26,4 +26,27 @@ internal static class VisualTreeSearch
 
         return null;
     }
+
+    /// <summary>Gets every element of a type below another one, without looking inside those it finds.</summary>
+    /// <typeparam name="T">The type to look for.</typeparam>
+    /// <param name="parent">Where to start; not itself a candidate.</param>
+    /// <returns>The elements, depth first.</returns>
+    public static IEnumerable<T> FindDescendants<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+            {
+                yield return match;
+                continue;
+            }
+
+            foreach (var nested in FindDescendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
+    }
 }

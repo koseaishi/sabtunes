@@ -19,6 +19,11 @@ public partial class MainWindow : ChromeWindow
     // At least this much of the title bar must be on a screen for a saved position to be used.
     private const double MinimumVisibleTitleBar = 120;
 
+    // How long the album tiles wait for each other when the album panel opens and closes; see GlidingTileListView.
+    // Opening pushes the last tiles out of view, closing keeps them all in view. With less waiting it looks as quick.
+    private const double OpeningWaitShare = 0.6;
+    private const double ClosingWaitShare = 0.3;
+
     private readonly MainViewModel _viewModel;
     private readonly ThemeStudioLauncher _themeStudio;
     private readonly SystemMediaSession _mediaSession;
@@ -117,10 +122,16 @@ public partial class MainWindow : ChromeWindow
     private void OnFoldRightPanel(object sender, RoutedEventArgs e) =>
         _panelFold.SlideAway(_viewModel.Layout.FoldRightPanel, (double)FindResource("BarSongWidth"));
 
-    private void OnRightPanelDragStarted(object sender, DragStartedEventArgs e) => _viewModel.Layout.BeginRightPanelResize();
+    private void OnPanelDragStarted(object sender, DragStartedEventArgs e) => AlbumGrid.IsFollowingDrag = true;
+
+    private void OnRightPanelDragStarted(object sender, DragStartedEventArgs e)
+    {
+        AlbumGrid.IsFollowingDrag = true;
+        _viewModel.Layout.BeginRightPanelResize();
+    }
 
     // Widening stops where the now playing cover stops growing: past that the panel would only add empty space
-    // beside it. Never trims below the width the drag started from, so a short window keeps a wide panel.
+    // beside it. A panel that is wider already, in a short window, stays as it is.
     private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e)
     {
         if (_viewModel.Layout.IsDraggedToFold(e.HorizontalChange))
@@ -130,26 +141,37 @@ public partial class MainWindow : ChromeWindow
             return;
         }
 
-        var widening = -e.HorizontalChange;
-        var before = NowPlayingHero.ActualWidth;
-        _viewModel.Layout.ResizeRightPanel(widening);
-        if (widening <= 0 || !NowPlayingHero.IsVisible)
+        // The change is measured from where the edge was last laid out. Several can arrive before the next layout,
+        // so each one replaces what the earlier ones asked for.
+        var widening = Math.Min(-e.HorizontalChange, FindRoomForCover());
+        _viewModel.Layout.ResizeRightPanel(RightPanelColumn.ActualWidth + widening - RightPanelColumn.Width.Value);
+    }
+
+    // How much wider the cover can still get before the height of its row stops it. Worked out rather than tried: a
+    // trial would lay out the whole album grid on every mouse move.
+    private double FindRoomForCover()
+    {
+        if (!NowPlayingHero.IsVisible)
         {
-            return;
+            return double.PositiveInfinity;
         }
 
-        UpdateLayout();
-        var trim = Math.Min(NowPlayingHero.SpareWidth, NowPlayingHero.ActualWidth - before);
-        if (trim > 0.5)
-        {
-            _viewModel.Layout.ResizeRightPanel(-trim);
-        }
+        var height = NowPlayingRow.ActualHeight + QueueRow.ActualHeight;
+        var share = NowPlayingRow.Height.Value / (NowPlayingRow.Height.Value + QueueRow.Height.Value);
+        var tallest = Math.Min(height * share, height - QueueRow.MinHeight);
+        return Math.Max(0, tallest - NowPlayingHero.FullHeight);
     }
 
     private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) =>
         _viewModel.Layout.ResizeQueue(QueueRow.ActualHeight - e.VerticalChange, NowPlayingRow.ActualHeight + QueueRow.ActualHeight);
 
-    private void OnPanelDragCompleted(object sender, DragCompletedEventArgs e) => _viewModel.Layout.FinishResize();
+    private void OnPanelDragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        // The last movement still belongs to the drag, also when it is not laid out yet.
+        UpdateLayout();
+        AlbumGrid.IsFollowingDrag = false;
+        _viewModel.Layout.FinishResize();
+    }
 
     private void RestorePlacement(WindowPlacement? placement)
     {
@@ -223,6 +245,8 @@ public partial class MainWindow : ChromeWindow
         {
             return;
         }
+
+        AlbumGrid.HurryNextGlide(_viewModel.AlbumDetails.HasAlbum ? OpeningWaitShare : ClosingWaitShare);
 
         if (_viewModel.AlbumDetails.ShownAlbum is not { } album)
         {

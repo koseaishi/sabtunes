@@ -142,7 +142,7 @@ internal static class BoxSelection
         state.Adorner!.Box = drawn;
 
         // Rows on screen follow the box; rows scrolled out of view keep what they had.
-        foreach (var container in RealizedContainers(list))
+        foreach (var container in VisualTreeSearch.FindDescendants<ListBoxItem>(list).Where(row => row.IsVisible))
         {
             var bounds = container.TransformToAncestor(list).TransformBounds(new Rect(container.RenderSize));
             var item = container.DataContext;
@@ -174,26 +174,6 @@ internal static class BoxSelection
         foreach (var item in list.Items.Cast<object>().Where(item => wanted.Contains(item) && !already.Contains(item)).ToList())
         {
             selected.Add(item);
-        }
-    }
-
-    // Every item container on screen, also inside groups; the walk stops at each container.
-    private static IEnumerable<ListBoxItem> RealizedContainers(DependencyObject parent)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is ListBoxItem { IsVisible: true } container)
-            {
-                yield return container;
-            }
-            else if (child is not ListBoxItem)
-            {
-                foreach (var nested in RealizedContainers(child))
-                {
-                    yield return nested;
-                }
-            }
         }
     }
 

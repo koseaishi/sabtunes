@@ -48,6 +48,19 @@ public sealed partial class ThemeResourcesTests
         Assert.Equal(expected, ThemeResources.All.Single(resource => resource.Key == "BarSongWidth").Create(theme));
     }
 
+    [Theory]
+    [InlineData("20", "16", -6)]
+    [InlineData("10", "16", -8)]
+    [InlineData("20", "4", -4)]
+    public void AlbumButtonsMargin_LinesUpThePlayIconWithTheTrackNumbers_WithoutLeavingThePanel(string iconSize, string panelPadding, double expected)
+    {
+        var theme = Theme.Default.With(ThemeKeys.IconSize, iconSize).With(ThemeKeys.PanelPadding, panelPadding);
+
+        var margin = (Thickness)ThemeResources.All.Single(resource => resource.Key == "AlbumButtonsMargin").Create(theme);
+
+        Assert.Equal(expected, margin.Left);
+    }
+
     [Fact]
     public void ResourceKeys_AreUnique() =>
         Assert.Equal(ThemeResources.All.Count, ThemeResources.All.Select(resource => resource.Key).Distinct().Count());

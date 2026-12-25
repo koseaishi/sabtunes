@@ -164,7 +164,7 @@ public static class ThemeCatalog
 
         // Album grid
         Number(GridSection, ThemeKeys.GridArtSize, "Tiles", "Cover size", "139", 80, 400, tip: "Covers are cached at 256 px, so very large tiles look softer."),
-        Number(GridSection, ThemeKeys.GridTilePadding, "Tiles", "Tile padding", "8", 0, 32),
+        Number(GridSection, ThemeKeys.GridTilePadding, "Tiles", "Tile padding", "6.4", 0, 32, 0.2, tip: "Half the smallest gap between albums, and between rows."),
         Number(GridSection, ThemeKeys.GridPadding, "Tiles", "Grid padding", "0", 0, 64, tip: "Space between the grid and its edges."),
         Choice(GridSection, ThemeKeys.GridSpacing, "Tiles", "Spare space", "Uniform", SpacingModes,
             "Where the width left over in each row goes: evenly around tiles, only between them, only at the edges, or nowhere."),

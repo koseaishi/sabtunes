@@ -12,4 +12,7 @@ Setup after cloning: run `tools/Get-BassLibraries.ps1` once. It downloads the BA
   - Every file needs a reason to be in the repository. Leave out scratch, debug and one-off test files, logs, screenshots, build output, personal paths and private data.
   - List the added and removed files for the owner before committing. If a file is doubtful, leave it out and ask.
 - Commits are authored by koseaishi only: use the configured git identity and never add Claude as author or co-author, nor any "Generated with" line.
+- After every change to the app, restart Sabtunes without asking, so the owner always has the new version open:
+  - Close the running app through its window (`CloseMainWindow`), so it saves its session. Never force it: if it does not close, say so and leave it.
+  - Build, then start the new version. If the build fails, start the previous version again and say so.
 - Playback and UI feel are verified by the owner by hand; say which changes need that.
