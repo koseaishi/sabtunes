@@ -56,6 +56,9 @@ public enum HotkeyAction
     /// <summary>Folds or unfolds the now playing and queue panel.</summary>
     ToggleRightPanel,
 
+    /// <summary>Opens or closes the audio picture.</summary>
+    ToggleSoundPicture,
+
     /// <summary>Brings the window to the front, or minimizes it when it is there already.</summary>
     ShowOrHideWindow,
 

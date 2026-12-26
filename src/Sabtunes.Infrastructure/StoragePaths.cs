@@ -17,6 +17,7 @@ public sealed class StoragePaths
         DatabasePath = Path.Join(dataRoot, "library.db");
         ThumbnailRoot = Path.Join(dataRoot, "thumbs");
         PlaylistCoverRoot = Path.Join(dataRoot, "playlist-covers");
+        SoundGraphRoot = Path.Join(dataRoot, "sound-graphs");
         SettingsPath = Path.Join(dataRoot, "settings.json");
         ActiveThemePath = Path.Join(dataRoot, "theme.json");
         ThemesRoot = Path.Join(dataRoot, "themes");
@@ -34,6 +35,9 @@ public sealed class StoragePaths
 
     /// <summary>Gets the folder of the covers drawn for playlists.</summary>
     public string PlaylistCoverRoot { get; }
+
+    /// <summary>Gets the root of the sharded cache of songs' sound graphs.</summary>
+    public string SoundGraphRoot { get; }
 
     /// <summary>Gets the user settings file path.</summary>
     public string SettingsPath { get; }

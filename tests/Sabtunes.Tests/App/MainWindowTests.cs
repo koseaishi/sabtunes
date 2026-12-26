@@ -409,6 +409,8 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
     [Fact]
     public Task SeekBar_LooksLikeTheVolume_ThickAndDarkUnlessSomethingPlays() => _library.RunAsync(async (window, viewModel) =>
     {
+        wpf.Themes.Set(ThemeKeys.SeekStyle, nameof(SeekStyle.Line));
+        OffScreen.Flush(window);
         var played = OffScreen.Descendants<RepeatButton>(window.SeekBar).First();
         var bar = OffScreen.Descendants<Border>(played).First();
         var volume = OffScreen.Descendants<VolumeMeter>(window).Single();

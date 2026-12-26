@@ -6,6 +6,7 @@ using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Core.Application.Settings;
+using Sabtunes.Core.Application.Sound;
 using Sabtunes.Core.Application.Tags;
 using Sabtunes.Infrastructure.Appearance;
 using Sabtunes.Infrastructure.Artwork;
@@ -52,6 +53,8 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Resolve first on the UI thread: the engine posts its events to the context it was created on.
         services.AddSingleton<IAudioEngine, BassAudioEngine>();
+        services.AddSingleton<IAudioDecoder, BassAudioDecoder>();
+        services.AddSingleton<ISoundGraphStore, SoundGraphStore>();
         return services;
     }
 }

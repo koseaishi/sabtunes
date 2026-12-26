@@ -12,6 +12,7 @@ public sealed class LibraryScanServiceTests
     private readonly FakeAudioFileSource _files = new();
     private readonly FakeTagReader _tagReader = new();
     private readonly InMemoryLibraryRepository _repository = new();
+    private readonly FakeSoundGraphStore _soundGraphs = new();
     private readonly LibraryScanService _service;
 
     public LibraryScanServiceTests()
@@ -20,6 +21,7 @@ public sealed class LibraryScanServiceTests
             _files,
             _tagReader,
             _repository,
+            _soundGraphs,
             TimeProvider.System,
             NullLogger<LibraryScanService>.Instance);
     }
@@ -77,6 +79,7 @@ public sealed class LibraryScanServiceTests
 
         var result = await ScanAsync(MusicRoot);
 
+        Assert.Equal([deleted.Path], _soundGraphs.Deleted);
         Assert.Equal(1, result.TracksRemoved);
         Assert.DoesNotContain(deleted.Path, _repository.Tracks.Keys);
     }

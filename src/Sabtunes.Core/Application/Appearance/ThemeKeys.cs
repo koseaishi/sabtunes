@@ -56,6 +56,18 @@ public static class ThemeKeys
     /// <summary>The seek and volume knob.</summary>
     public const string SliderKnobColor = "color.sliderKnob";
 
+    /// <summary>The part of the song's wave that has not been played.</summary>
+    public const string WaveRestColor = "color.waveRest";
+
+    /// <summary>The bass in a wave drawn in layers.</summary>
+    public const string WaveBassColor = "color.waveBass";
+
+    /// <summary>Voices and most instruments in a wave drawn in layers.</summary>
+    public const string WaveMiddleColor = "color.waveMiddle";
+
+    /// <summary>High sounds in a wave drawn in layers.</summary>
+    public const string WaveTrebleColor = "color.waveTreble";
+
     /// <summary>Scrollbar thumb.</summary>
     public const string ScrollThumbColor = "color.scrollThumb";
 
@@ -197,6 +209,18 @@ public static class ThemeKeys
     /// <summary>Transport bar padding.</summary>
     public const string TransportPadding = "layout.transportPadding";
 
+    /// <summary>Whether the audio picture above the player bar is open.</summary>
+    public const string ShowSoundPicture = "layout.showSoundPicture";
+
+    /// <summary>The audio picture's height.</summary>
+    public const string SoundPictureHeight = "layout.soundPictureHeight";
+
+    /// <summary>What the audio picture shows; one of <see cref="Appearance.SoundPictureKind"/>.</summary>
+    public const string SoundPictureKind = "layout.soundPictureKind";
+
+    /// <summary>The audio picture's colours; one of <see cref="Appearance.SoundPictureColors"/>.</summary>
+    public const string SoundPictureColors = "layout.soundPictureColors";
+
     /// <summary>Corner radius of buttons and fields.</summary>
     public const string ControlCorner = "layout.controlCorner";
 
@@ -241,6 +265,12 @@ public static class ThemeKeys
 
     /// <summary>Space between the left and right bars of the volume meter.</summary>
     public const string VolumeMeterGap = "volume.channelGap";
+
+    /// <summary>How the seek bar looks; one of <see cref="Appearance.SeekStyle"/>.</summary>
+    public const string SeekStyle = "seek.style";
+
+    /// <summary>Height of the wave on the seek bar.</summary>
+    public const string SeekWaveHeight = "seek.waveHeight";
 
     /// <summary>Width of the marker at the playing position.</summary>
     public const string SeekMarkerWidth = "seek.markerWidth";

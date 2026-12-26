@@ -49,6 +49,28 @@ public static class ThemeCatalog
         new("None", "Packed"),
     ];
 
+    private static readonly ThemeChoice[] SeekStyles =
+    [
+        new(nameof(SeekStyle.Line), "Line"),
+        new(nameof(SeekStyle.Bars), "Bars"),
+        new(nameof(SeekStyle.Solid), "Solid wave"),
+        new(nameof(SeekStyle.Rising), "Rising bars"),
+        new(nameof(SeekStyle.LeftRight), "Left and right"),
+        new(nameof(SeekStyle.Layers), "Three layers"),
+    ];
+
+    private static readonly ThemeChoice[] SoundPictureKinds =
+    [
+        new(nameof(SoundPictureKind.Musical), "Musical"),
+        new(nameof(SoundPictureKind.Technical), "Technical"),
+    ];
+
+    private static readonly ThemeChoice[] SoundPictureColorSets =
+    [
+        new(nameof(SoundPictureColors.Heat), "Heat"),
+        new(nameof(SoundPictureColors.Blue), "Blue"),
+    ];
+
     // Static initializers run in text order: the choice arrays above must come before this list.
     private static readonly List<ThemeParameter> AllParameters = BuildParameters();
 
@@ -148,6 +170,10 @@ public static class ThemeCatalog
         Color(ThemeKeys.SliderFillColor, "Seek and volume", "Played part", "#E07B3C"),
         Color(ThemeKeys.SliderTrackColor, "Seek and volume", "Rest of the bar", "#333338"),
         Color(ThemeKeys.SliderKnobColor, "Seek and volume", "Position and volume markers", "#EDEDED"),
+        Color(ThemeKeys.WaveRestColor, "Seek and volume", "Rest of the wave", "#66666F", "The part of the song that has not been played."),
+        Color(ThemeKeys.WaveBassColor, "Seek and volume", "Wave layers: bass", "#2F7FAE"),
+        Color(ThemeKeys.WaveMiddleColor, "Seek and volume", "Wave layers: middle", "#F4D17D", "Voices and most instruments."),
+        Color(ThemeKeys.WaveTrebleColor, "Seek and volume", "Wave layers: treble", "#F2F2F2"),
         Color(ThemeKeys.ScrollThumbColor, "Scrollbars", "Thumb", "#48484F"),
         Color(ThemeKeys.ScrollThumbHoverColor, "Scrollbars", "Thumb, hovered", "#6C6C75"),
         Color(ThemeKeys.ScrollTrackColor, "Scrollbars", "Track", "#00000000", "Fully clear by default, so only the thumb shows."),
@@ -206,6 +232,13 @@ public static class ThemeCatalog
         Number(LayoutSection, ThemeKeys.PanelPadding, "Now playing and queue", "Panel padding", "16", 4, 40),
         Number(LayoutSection, ThemeKeys.VolumeWidth, "Player bar", "Volume width", "130", 60, 400),
         Number(LayoutSection, ThemeKeys.TransportPadding, "Player bar", "Padding", "5", 2, 24),
+        Toggle(LayoutSection, ThemeKeys.ShowSoundPicture, "Audio picture", "Show panel", false,
+            "How strong every sound of the song is, above the player bar. The button beside repeat does the same."),
+        Number(LayoutSection, ThemeKeys.SoundPictureHeight, "Audio picture", "Height", "220", 120, 480,
+            tip: "You can also drag the panel's top edge in the main window."),
+        Choice(LayoutSection, ThemeKeys.SoundPictureKind, "Audio picture", "Shows", nameof(SoundPictureKind.Musical), SoundPictureKinds,
+            "Musical gives every octave the same height, technical every frequency. The mouse wheel zooms in."),
+        Choice(LayoutSection, ThemeKeys.SoundPictureColors, "Audio picture", "Colours", nameof(SoundPictureColors.Heat), SoundPictureColorSets),
         Number(LayoutSection, ThemeKeys.ControlCorner, "Corners", "Buttons and fields", "4", 0, 20),
         Number(LayoutSection, ThemeKeys.CoverCorner, "Corners", "Large covers", "1", 0, 40),
         Number(LayoutSection, ThemeKeys.MenuCorner, "Corners", "Menus", "7", 0, 20),
@@ -229,6 +262,9 @@ public static class ThemeCatalog
         // Controls
         Number(ControlsSection, ThemeKeys.ScrollBarWidth, "Scrollbars", "Width", "10", 4, 20),
         Toggle(ControlsSection, ThemeKeys.ScrollBarAutoThin, "Scrollbars", "Thin until hovered", true),
+        Choice(ControlsSection, ThemeKeys.SeekStyle, "Seek and volume", "Seek bar", nameof(SeekStyle.Bars), SeekStyles,
+            "A plain line, or the song's loudness. You can also right-click the seek bar."),
+        Number(ControlsSection, ThemeKeys.SeekWaveHeight, "Seek and volume", "Wave height", "44", 20, 120),
         Number(ControlsSection, ThemeKeys.SliderTrackHeight, "Seek and volume", "Bar thickness", "4", 2, 12, tip: "One volume bar. The seek bar is as thick as both together."),
         Number(ControlsSection, ThemeKeys.VolumeMeterGap, "Seek and volume", "Volume channel gap", "0", 0, 8, tip: "Space between the left and right bars. Also makes the seek bar thicker."),
         Number(ControlsSection, ThemeKeys.SeekMarkerWidth, "Seek and volume", "Marker width", "4", 0, 24, tip: "0 hides the marker."),

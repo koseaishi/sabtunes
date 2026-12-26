@@ -100,6 +100,7 @@ public sealed class WindowHotkeys
         _actions[HotkeyAction.ToggleLibraryPanel] = window.ToggleLibraryPanel;
         _actions[HotkeyAction.TogglePlaylistGrid] = () => viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
         _actions[HotkeyAction.ToggleRightPanel] = window.ToggleRightPanel;
+        _actions[HotkeyAction.ToggleSoundPicture] = () => viewModel.Player.Sound.TogglePictureCommand.Execute(null);
         _actions[HotkeyAction.ShowOrHideWindow] = () => ShowOrHide(window);
         _actions[HotkeyAction.OpenSettings] = () => viewModel.Tools.OpenSettingsCommand.Execute(null);
         _actions[HotkeyAction.RescanLibrary] = () =>

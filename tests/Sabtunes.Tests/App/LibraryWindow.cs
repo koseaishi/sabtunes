@@ -12,6 +12,7 @@ using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Settings;
+using Sabtunes.Core.Application.Sound;
 using Sabtunes.Infrastructure;
 using Sabtunes.Tests.Fakes;
 
@@ -34,6 +35,10 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     public FakeTagReader Tags { get; } = new();
 
     public GatedArtworkReader Artwork { get; } = new();
+
+    public FakeAudioDecoder Decoder { get; } = new();
+
+    public FakeSoundGraphStore SoundGraphs { get; } = new();
 
     public FakeHotkeyRegistrar Hotkeys { get; } = new();
 
@@ -71,6 +76,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         await using var services = BuildServices();
         _services = services;
         _playlists = services.GetRequiredService<PlaylistService>();
+        var theme = wpf.Themes.Current;
         var viewModel = services.GetRequiredService<MainViewModel>();
         var window = services.GetRequiredService<MainWindow>();
         OffScreen.Show(window);
@@ -86,6 +92,9 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         finally
         {
             window.Close();
+
+            // Every window shares one theme: the next test must not find panels opened or resized by this one.
+            wpf.Themes.Use(theme);
         }
 
         bindingErrors.AssertNone();
@@ -105,6 +114,8 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSabtunesViews();
         services.AddSingleton<IMessenger>(Messenger);
         services.AddSingleton<IAudioEngine>(new FakeAudioEngine());
+        services.AddSingleton<IAudioDecoder>(Decoder);
+        services.AddSingleton<ISoundGraphStore>(SoundGraphs);
         services.AddSingleton<IAudioFileSource>(Files);
         services.AddSingleton<ITagReader>(Tags);
         services.AddSingleton<IArtworkReader>(Artwork);

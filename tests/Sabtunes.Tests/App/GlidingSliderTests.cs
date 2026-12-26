@@ -50,13 +50,23 @@ public sealed class GlidingSliderTests(WpfApplicationFixture wpf)
         return Task.CompletedTask;
     });
 
-    [Fact]
-    public Task Scrubbing_FollowsMuchFasterThanAClick() => RunAsync(async slider =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Scrubbing_FollowsMuchFasterThanAClick(bool isHeldElsewhere) => RunAsync(async slider =>
     {
         slider.Value = 90;
         var click = await TimeArrivalAsync(slider);
 
-        slider.CaptureMouse();
+        if (isHeldElsewhere)
+        {
+            slider.IsHeld = true;
+        }
+        else
+        {
+            slider.CaptureMouse();
+        }
+
         slider.Value = 10;
         var scrub = await TimeArrivalAsync(slider);
         slider.ReleaseMouseCapture();

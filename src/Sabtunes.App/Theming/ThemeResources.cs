@@ -22,6 +22,10 @@ internal static class ThemeResources
     private const double WidestBarSongPart = 560;
 
     private const double SliderHitHeight = 20;
+
+    // On a wave the marker is a line from top to bottom, and a wide one would hide the music under it.
+    private const double WidestWaveMarker = 2;
+
     private const double VolumeMeterClearance = 2;
     private const double PlayIconScale = 0.55;
 
@@ -64,6 +68,10 @@ internal static class ThemeResources
         ("SliderFillBrush", theme => Brush(theme, ThemeKeys.SliderFillColor)),
         ("SliderTrackBrush", theme => Brush(theme, ThemeKeys.SliderTrackColor)),
         ("SliderKnobBrush", theme => Brush(theme, ThemeKeys.SliderKnobColor)),
+        ("WaveRestBrush", theme => Brush(theme, ThemeKeys.WaveRestColor)),
+        ("WaveBassBrush", theme => Brush(theme, ThemeKeys.WaveBassColor)),
+        ("WaveMiddleBrush", theme => Brush(theme, ThemeKeys.WaveMiddleColor)),
+        ("WaveTrebleBrush", theme => Brush(theme, ThemeKeys.WaveTrebleColor)),
         ("ScrollThumbBrush", theme => Brush(theme, ThemeKeys.ScrollThumbColor)),
         ("ScrollThumbHoverBrush", theme => Brush(theme, ThemeKeys.ScrollThumbHoverColor)),
         ("ScrollTrackBrush", theme => Brush(theme, ThemeKeys.ScrollTrackColor)),
@@ -124,6 +132,9 @@ internal static class ThemeResources
         ("DetailsVisibility", theme => Visible(theme, ThemeKeys.ShowDetails)),
         ("VolumeWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.VolumeWidth))),
         ("TransportPadding", theme => BarPadding(theme, ThemeKeys.TransportPadding)),
+        ("SoundPictureHeight", theme => theme.GetNumber(ThemeKeys.SoundPictureHeight)),
+        ("SoundPictureKind", theme => Enum.Parse<SoundPictureKind>(theme.GetValue(ThemeKeys.SoundPictureKind))),
+        ("SoundPictureColors", theme => Enum.Parse<SoundPictureColors>(theme.GetValue(ThemeKeys.SoundPictureColors))),
         ("ControlCornerRadius", theme => Corner(theme, ThemeKeys.ControlCorner)),
         ("MenuCornerRadius", theme => Corner(theme, ThemeKeys.MenuCorner)),
         ("BadgeCornerRadius", theme => Corner(theme, ThemeKeys.BadgeCorner)),
@@ -150,7 +161,12 @@ internal static class ThemeResources
         ("SeekMarkerWidth", theme => theme.GetNumber(ThemeKeys.SeekMarkerWidth)),
         ("SeekMarkerHeight", theme => theme.GetNumber(ThemeKeys.SeekMarkerHeight)),
         ("SeekMarkerCornerRadius", theme => Corner(theme, ThemeKeys.SeekMarkerCorner)),
-        ("SeekBarHeight", theme => Math.Max(SliderHitHeight, Math.Max(VolumeBarsHeight(theme), theme.GetNumber(ThemeKeys.SeekMarkerHeight)))),
+        ("SeekStyle", theme => SeekStyleOf(theme)),
+        ("SeekLineVisibility", theme => SeekStyleOf(theme) == SeekStyle.Line ? Visibility.Visible : Visibility.Collapsed),
+        ("SeekWaveVisibility", theme => SeekStyleOf(theme) == SeekStyle.Line ? Visibility.Collapsed : Visibility.Visible),
+        ("SeekThumbWidth", SeekThumbWidth),
+        ("SeekThumbHeight", theme => theme.GetNumber(SeekStyleOf(theme) == SeekStyle.Line ? ThemeKeys.SeekMarkerHeight : ThemeKeys.SeekWaveHeight)),
+        ("SeekBarHeight", SeekBarHeight),
         ("VolumeMeterGap", theme => theme.GetNumber(ThemeKeys.VolumeMeterGap)),
         ("VolumeMeterHeight", VolumeMeterHeight),
         ("IconFontSize", theme => theme.GetNumber(ThemeKeys.IconSize)),
@@ -199,6 +215,18 @@ internal static class ThemeResources
         var left = Math.Max(Math.Round(RowSidePadding - emptySpace), -theme.GetNumber(ThemeKeys.PanelPadding));
         return new Thickness(left, AlbumButtonsGap, 0, AlbumButtonsGap);
     }
+
+    private static SeekStyle SeekStyleOf(Theme theme) => Enum.Parse<SeekStyle>(theme.GetValue(ThemeKeys.SeekStyle));
+
+    private static object SeekThumbWidth(Theme theme)
+    {
+        var width = theme.GetNumber(ThemeKeys.SeekMarkerWidth);
+        return SeekStyleOf(theme) == SeekStyle.Line ? width : Math.Min(width, WidestWaveMarker);
+    }
+
+    private static object SeekBarHeight(Theme theme) => SeekStyleOf(theme) == SeekStyle.Line
+        ? Math.Max(SliderHitHeight, Math.Max(VolumeBarsHeight(theme), theme.GetNumber(ThemeKeys.SeekMarkerHeight)))
+        : theme.GetNumber(ThemeKeys.SeekWaveHeight);
 
     // The left and right bars of the volume together; the seek bar is as thick.
     private static double VolumeBarsHeight(Theme theme) =>

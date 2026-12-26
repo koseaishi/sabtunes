@@ -8,6 +8,8 @@ namespace Sabtunes.App.ViewModels.Studio;
 /// </summary>
 public sealed partial class ChoiceParameterViewModel : ParameterViewModel
 {
+    private const int MostInOneRow = 4;
+
     [ObservableProperty]
     private ThemeChoice? _selectedChoice;
 
@@ -18,6 +20,9 @@ public sealed partial class ChoiceParameterViewModel : ParameterViewModel
     }
 
     public IReadOnlyList<ThemeChoice> Choices => Parameter.Choices;
+
+    /// <summary>Gets whether the choices are too many to fit side by side.</summary>
+    public bool NeedsSeveralRows => Choices.Count > MostInOneRow;
 
     protected override void OnValueRefreshed() => SelectedChoice = Find(Value);
 

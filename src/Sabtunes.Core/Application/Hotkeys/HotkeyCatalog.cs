@@ -53,6 +53,7 @@ public static class HotkeyCatalog
         Define(HotkeyAction.ToggleLibraryPanel, App, "Open or close the library panel", "S", null),
         Define(HotkeyAction.TogglePlaylistGrid, App, "Playlists as grid or list", "Ctrl+G", null),
         Define(HotkeyAction.ToggleRightPanel, App, "Open or close now playing", "D", null),
+        Define(HotkeyAction.ToggleSoundPicture, App, "Open or close the audio picture", "X", null),
         Define(HotkeyAction.RescanLibrary, App, "Rescan library", "F5", null),
         Define(HotkeyAction.OpenSettings, App, "Settings", "Ctrl+OemComma", null),
     ];

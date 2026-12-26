@@ -10,6 +10,7 @@ using Sabtunes.App.Views;
 using Sabtunes.Core;
 using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Sound;
 using Sabtunes.Infrastructure;
 
 namespace Sabtunes.App;
@@ -48,6 +49,7 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+        _ = _host.Services.GetRequiredService<SoundGraphExpiry>().Start();
     }
 
     protected override void OnExit(ExitEventArgs e)

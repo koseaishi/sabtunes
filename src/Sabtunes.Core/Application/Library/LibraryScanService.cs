@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Sound;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Core.Application.Library;
@@ -20,6 +21,7 @@ public sealed partial class LibraryScanService
     private readonly IAudioFileSource _fileSource;
     private readonly ITagReader _tagReader;
     private readonly ILibraryRepository _repository;
+    private readonly ISoundGraphStore _soundGraphs;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<LibraryScanService> _logger;
 
@@ -27,18 +29,21 @@ public sealed partial class LibraryScanService
     /// <param name="fileSource">Finds audio files.</param>
     /// <param name="tagReader">Reads tags.</param>
     /// <param name="repository">Stores tracks and albums.</param>
+    /// <param name="soundGraphs">Forgets the songs that are gone.</param>
     /// <param name="timeProvider">Supplies the current time.</param>
     /// <param name="logger">The logger.</param>
     public LibraryScanService(
         IAudioFileSource fileSource,
         ITagReader tagReader,
         ILibraryRepository repository,
+        ISoundGraphStore soundGraphs,
         TimeProvider timeProvider,
         ILogger<LibraryScanService> logger)
     {
         _fileSource = fileSource;
         _tagReader = tagReader;
         _repository = repository;
+        _soundGraphs = soundGraphs;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -117,6 +122,7 @@ public sealed partial class LibraryScanService
         CancellationToken cancellationToken)
     {
         _repository.RemoveTracks(plan.RemovedPaths);
+        _soundGraphs.Delete(plan.RemovedPaths);
 
         int updated, failed;
         try

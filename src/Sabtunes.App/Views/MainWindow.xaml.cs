@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Sabtunes.App.Controls;
 using Sabtunes.App.Services;
@@ -52,6 +53,8 @@ public partial class MainWindow : ChromeWindow
         _gridAnchor = new GridAnchor(AlbumGrid);
         AlbumPeek = new AlbumPeek(this, AlbumGrid, viewModel.AlbumDetails);
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
+        PictureSlide = new SoundPictureSlide(
+            this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel));
         AlbumArt.SetLoader(this, thumbnailLoader);
         CoverArt.SetLoader(this, coverLoader);
         RestorePlacement(settings.Current.Window);
@@ -83,6 +86,9 @@ public partial class MainWindow : ChromeWindow
 
     /// <summary>Gets what shows albums in the panel while Shift is held.</summary>
     internal AlbumPeek AlbumPeek { get; }
+
+    /// <summary>Gets what opens and closes the audio picture.</summary>
+    internal SoundPictureSlide PictureSlide { get; }
 
     /// <summary>Folds the now playing and queue panel into the player bar, or brings it back.</summary>
     internal void ToggleRightPanel()
@@ -233,8 +239,10 @@ public partial class MainWindow : ChromeWindow
         return Math.Max(0, tallest - NowPlayingHero.FullHeight);
     }
 
-    private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) =>
-        _viewModel.Layout.ResizeQueue(QueueRow.ActualHeight - e.VerticalChange, NowPlayingRow.ActualHeight + QueueRow.ActualHeight);
+    // Not below the row's smallest height, or the audio picture would shrink along to leave the cover its size.
+    private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeQueue(
+        Math.Max(QueueRow.MinHeight, QueueRow.ActualHeight - e.VerticalChange),
+        NowPlayingRow.ActualHeight + QueueRow.ActualHeight);
 
     // The scrollbar takes width from the rows but not from the column names above them.
     private void OnPlaylistScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -406,10 +414,11 @@ public partial class MainWindow : ChromeWindow
         _viewModel.Player.CommitSeek();
     }
 
-    // Capture lost without a release (e.g. Alt+Tab mid-drag): finish the seek rather than freeze the bar.
+    // Capture lost without a release (e.g. Alt+Tab mid-drag): finish the seek rather than freeze the bar. Its own knob
+    // taking the capture over is still the same drag.
     private void OnSeekBarLostMouseCapture(object sender, MouseEventArgs e)
     {
-        if (Mouse.LeftButton == MouseButtonState.Released)
+        if (Mouse.Captured is not Visual holder || !SeekBar.IsAncestorOf(holder))
         {
             _viewModel.Player.CommitSeek();
         }

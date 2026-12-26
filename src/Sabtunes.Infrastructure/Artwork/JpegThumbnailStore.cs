@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Artwork;
@@ -14,10 +12,6 @@ internal sealed partial class JpegThumbnailStore : IThumbnailStore
 {
     internal const int ThumbnailWidth = 200;
     private const int JpegQuality = 85;
-    private const int ShardLength = 2;
-
-    // 160 bits of SHA-256 is far beyond collision range for a music library and keeps names short.
-    private const int HashHexLength = 40;
 
     private readonly string _root;
     private readonly ILogger<JpegThumbnailStore> _logger;
@@ -32,9 +26,7 @@ internal sealed partial class JpegThumbnailStore : IThumbnailStore
     {
         ArgumentNullException.ThrowIfNull(albumKey);
 
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(albumKey)))
-            .ToLowerInvariant()[..HashHexLength];
-        return Path.Join(_root, hash[..ShardLength], hash + ".jpg");
+        return HashedPaths.Find(_root, albumKey, ".jpg");
     }
 
     public ThumbnailSaveResult Save(string albumKey, byte[] imageBytes)

@@ -39,7 +39,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly PeriodicTimer _refreshTimer = new(PositionRefreshInterval);
     private readonly Task _refreshLoop;
 
-    private bool _isSeeking;
     private double? _volumeBeforeMute;
     private QueueItem? _seekItem;
 
@@ -48,6 +47,10 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private double _positionSeconds;
+
+    // Held on the seek bar or in the audio picture. The position is then where it is held, not where the song is.
+    [ObservableProperty]
+    private bool _isSeeking;
 
     [ObservableProperty]
     private double _durationSeconds;
@@ -73,6 +76,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         IShell shell,
         CoverChoiceService covers,
         ICoverFilePicker coverPicker,
+        SoundViewModel sound,
         IMessenger messenger,
         ILogger<PlayerViewModel> logger)
     {
@@ -83,7 +87,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         _repository = repository;
         _shell = shell;
         _logger = logger;
+        Sound = sound;
         ReadLevel = playback.GetLevel;
+        ReadPosition = () => IsSeeking ? TimeSpan.FromSeconds(PositionSeconds) : playback.Position;
 
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
         _playback.StateChanged += OnStateChanged;
@@ -92,6 +98,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets how to read the loudness right now. Pulled by the meter each frame instead of pushed as changes.</summary>
     public Func<StereoLevel> ReadLevel { get; }
+
+    /// <summary>Gets how to read the position right now, for what moves too smoothly for <see cref="PositionSeconds"/>.</summary>
+    public Func<TimeSpan> ReadPosition { get; }
+
+    /// <summary>Gets the pictures of the current song's sound.</summary>
+    public SoundViewModel Sound { get; }
 
     /// <summary>Puts back the volume, shuffle and repeat from the last session. Call it before restoring the queue.</summary>
     /// <param name="settings">The saved settings.</param>
@@ -142,12 +154,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Jumps ahead (positive) or back within the song. Ignored while the seek bar is held.</summary>
+    /// <summary>Jumps ahead (positive) or back within the song. Ignored while the position is held.</summary>
     /// <param name="offset">How far.</param>
     public void SeekBy(TimeSpan offset)
     {
         var duration = _playback.Duration;
-        if (_isSeeking || duration <= TimeSpan.Zero)
+        if (IsSeeking || duration <= TimeSpan.Zero)
         {
             return;
         }
@@ -162,29 +174,37 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         RefreshPosition();
     }
 
-    /// <summary>Called by the view when the user presses on the seek bar.</summary>
+    /// <summary>Called by the view when the user presses on the seek bar or the audio picture.</summary>
     public void BeginSeek()
     {
-        _isSeeking = true;
+        IsSeeking = true;
         _seekItem = _playback.CurrentItem;
     }
 
-    /// <summary>Called by the view when the user releases the seek bar; seeks to where the bar now is.</summary>
+    /// <summary>Called by the view when the user lets go; seeks to where the position now is.</summary>
     public void CommitSeek()
     {
-        if (!_isSeeking)
+        if (!IsSeeking)
         {
             return;
         }
 
-        _isSeeking = false;
+        IsSeeking = false;
 
-        // The track changed during the drag: the bar's position belongs to the old track.
+        // The track changed during the drag: the position held belongs to the old track.
         if (_seekItem is not null && _seekItem == _playback.CurrentItem)
         {
             _playback.Seek(TimeSpan.FromSeconds(PositionSeconds));
         }
 
+        _seekItem = null;
+        RefreshPosition();
+    }
+
+    /// <summary>Called by the view when the drag was interrupted; goes back to where the song is.</summary>
+    public void CancelSeek()
+    {
+        IsSeeking = false;
         _seekItem = null;
         RefreshPosition();
     }
@@ -310,7 +330,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private void RefreshPosition()
     {
         IsPlaying = _playback.State == PlayerState.Playing;
-        if (_isSeeking)
+        if (IsSeeking)
         {
             return;
         }

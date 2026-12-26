@@ -18,7 +18,7 @@ public sealed class AlbumRescanTests
 
     public AlbumRescanTests()
     {
-        _service = new LibraryScanService(_files, _tagReader, _repository, TimeProvider.System, NullLogger<LibraryScanService>.Instance);
+        _service = new LibraryScanService(_files, _tagReader, _repository, new FakeSoundGraphStore(), TimeProvider.System, NullLogger<LibraryScanService>.Instance);
         _first = _files.AddFile(MusicRoot, @"A\01.flac").Path;
         _second = _files.AddFile(MusicRoot, @"A\02.flac").Path;
     }

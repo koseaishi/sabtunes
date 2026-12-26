@@ -23,6 +23,7 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<ICoverFilePicker, WpfCoverFilePicker>();
         services.AddSingleton<IShell, WindowsShell>();
         services.AddSingleton<ThumbnailImageLoader>();
+        services.AddSingleton<SoundViewModel>();
         services.AddSingleton<PlayerViewModel>();
         services.AddSingleton<CoverImageLoader>();
         services.AddSingleton<AlbumDetailsViewModel>();

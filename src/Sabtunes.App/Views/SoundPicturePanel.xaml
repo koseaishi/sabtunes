@@ -1,0 +1,71 @@
+<UserControl x:Class="Sabtunes.App.Views.SoundPicturePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Sabtunes.App.Controls"
+             xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:PlayerViewModel}">
+  <UserControl.Resources>
+    <!-- One of a row of looks: filled in when it is the one shown -->
+    <DataTemplate x:Key="OptionTemplate" DataType="{x:Type vm:PickableOption}">
+      <Button Content="{Binding Label}" Command="{Binding PickCommand}" Padding="10,2" Margin="0,0,4,0" Focusable="False">
+        <Button.Style>
+          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Button.Style>
+      </Button>
+    </DataTemplate>
+
+    <ItemsPanelTemplate x:Key="OptionRow">
+      <StackPanel Orientation="Horizontal" />
+    </ItemsPanelTemplate>
+  </UserControl.Resources>
+
+  <DockPanel Background="{DynamicResource ToolbarBackgroundBrush}">
+    <Thumb DockPanel.Dock="Top" Style="{StaticResource RowResizeThumbStyle}"
+           DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted" ToolTip="Drag to resize" />
+
+    <DockPanel DockPanel.Dock="Top" Margin="12,4,6,4">
+      <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="28" Height="26" FontSize="11"
+              Content="&#xE711;" ToolTip="Close the audio picture" Command="{Binding Sound.TogglePictureCommand}" />
+      <ItemsControl DockPanel.Dock="Right" Focusable="False" VerticalAlignment="Center" Margin="0,0,8,0"
+                    ItemsSource="{Binding Sound.PictureColors}" ItemTemplate="{StaticResource OptionTemplate}"
+                    ItemsPanel="{StaticResource OptionRow}" />
+      <ItemsControl DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center"
+                    ItemsSource="{Binding Sound.PictureKinds}" ItemTemplate="{StaticResource OptionTemplate}"
+                    ItemsPanel="{StaticResource OptionRow}" />
+      <TextBlock Text="{Binding Readout, ElementName=Picture}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                 Foreground="{DynamicResource SecondaryTextBrush}" />
+    </DockPanel>
+
+    <Grid Margin="12,0,12,8">
+      <controls:SoundPicture x:Name="Picture"
+                             AutomationProperties.Name="Audio picture"
+                             Spectrum="{Binding Sound.Spectrum}"
+                             Kind="{DynamicResource SoundPictureKind}"
+                             Colors="{DynamicResource SoundPictureColors}"
+                             Maximum="{Binding DurationSeconds}"
+                             Position="{Binding PositionSeconds, Mode=TwoWay}"
+                             PositionSource="{Binding ReadPosition}"
+                             IsActive="{Binding IsPlaying}"
+                             SeekStarted="OnSeekStarted"
+                             SeekCompleted="OnSeekCompleted"
+                             SeekCancelled="OnSeekCancelled"
+                             LabelBrush="{DynamicResource SecondaryTextBrush}"
+                             MarkerBrush="{DynamicResource SliderKnobBrush}" />
+      <TextBlock Text="{Binding Sound.PictureStatus}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 IsHitTestVisible="False" Foreground="{DynamicResource SecondaryTextBrush}" />
+    </Grid>
+  </DockPanel>
+</UserControl>

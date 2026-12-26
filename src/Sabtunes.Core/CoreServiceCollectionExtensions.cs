@@ -7,6 +7,7 @@ using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Core.Application.Settings;
+using Sabtunes.Core.Application.Sound;
 using Sabtunes.Core.Application.Tags;
 
 namespace Sabtunes.Core;
@@ -28,6 +29,8 @@ public static class CoreServiceCollectionExtensions
         services.AddOptions<PlaybackOptions>();
         services.AddSingleton<PlaybackService>();
         services.AddSingleton<PlaybackSessionService>();
+        services.AddSingleton<SoundAnalysisService>();
+        services.AddSingleton<SoundGraphExpiry>();
         services.AddSingleton<PlaylistService>();
         services.AddSingleton<PlaylistCoverService>();
         services.AddSingleton<PlayStatsRecorder>();

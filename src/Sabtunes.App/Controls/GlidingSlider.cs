@@ -16,11 +16,16 @@ public sealed class GlidingSlider : Slider
     public static readonly DependencyProperty ShownValueProperty = DependencyProperty.Register(
         nameof(ShownValue), typeof(double), typeof(GlidingSlider), new PropertyMetadata(0d));
 
-    // Settles in about a quarter of a second.
-    private static readonly TimeSpan Friction = TimeSpan.FromMilliseconds(70);
+    public static readonly DependencyProperty IsHeldProperty = DependencyProperty.Register(
+        nameof(IsHeld), typeof(bool), typeof(GlidingSlider), new PropertyMetadata(false, (d, _) => ((GlidingSlider)d).OnPressed()));
 
-    // About one frame behind the pointer: just enough to round off the steps of the mouse.
-    private static readonly TimeSpan ScrubFriction = TimeSpan.FromMilliseconds(12);
+    /// <summary>The friction of a glide after a click or a hotkey: it settles in about a quarter of a second.</summary>
+    internal static readonly TimeSpan Friction = TimeSpan.FromMilliseconds(70);
+
+    /// <summary>
+    /// The friction while dragging: about one frame behind the pointer, just enough to round off the steps of the mouse.
+    /// </summary>
+    internal static readonly TimeSpan ScrubFriction = TimeSpan.FromMilliseconds(12);
 
     // In pixels, so a glide ends once the rest of it is invisible, however long the track is.
     private readonly ScrollGlide _glide = new(Friction);
@@ -31,7 +36,7 @@ public sealed class GlidingSlider : Slider
 
     private bool _isDraggingKnob;
 
-    // Pressed on the track and moved since. A plain click keeps the slow glide, even with an unsteady hand.
+    // Pressed on the track, or in another control, and moved since. A plain click keeps the slow glide, even with an unsteady hand.
     private bool _isScrubbing;
     private double _pressedShare;
     private TimeSpan? _lastFrameAt;
@@ -48,6 +53,16 @@ public sealed class GlidingSlider : Slider
         set => SetValue(ShownValueProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the user holds the value in another control. The knob then follows as
+    /// closely as when it is dragged here.
+    /// </summary>
+    public bool IsHeld
+    {
+        get => (bool)GetValue(IsHeldProperty);
+        set => SetValue(IsHeldProperty, value);
+    }
+
     /// <summary>Gets a value indicating whether the knob is on its way to the value.</summary>
     internal bool IsGliding { get; private set; }
 
@@ -56,7 +71,7 @@ public sealed class GlidingSlider : Slider
     protected override void OnValueChanged(double oldValue, double newValue)
     {
         base.OnValueChanged(oldValue, newValue);
-        _isScrubbing |= IsMouseCaptured
+        _isScrubbing |= (IsMouseCaptured || IsHeld)
             && Math.Abs(ValueShare - _pressedShare) * ActualWidth > SystemParameters.MinimumHorizontalDragDistance;
         Follow();
     }
@@ -70,8 +85,7 @@ public sealed class GlidingSlider : Slider
     protected override void OnGotMouseCapture(MouseEventArgs e)
     {
         base.OnGotMouseCapture(e);
-        _pressedShare = ValueShare;
-        _isScrubbing = false;
+        OnPressed();
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -94,6 +108,12 @@ public sealed class GlidingSlider : Slider
     {
         base.OnThumbDragCompleted(e);
         _isDraggingKnob = false;
+    }
+
+    private void OnPressed()
+    {
+        _pressedShare = ValueShare;
+        _isScrubbing = false;
     }
 
     private void Follow()

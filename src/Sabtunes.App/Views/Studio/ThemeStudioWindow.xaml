@@ -125,7 +125,23 @@
       </DataTemplate>
 
       <DataTemplate DataType="{x:Type studio:ChoiceParameterViewModel}">
-        <ListBox Style="{StaticResource SegmentedListStyle}" ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}">
+        <ListBox ItemsSource="{Binding Choices}" SelectedItem="{Binding SelectedChoice}">
+          <ListBox.Style>
+            <Style TargetType="ListBox" BasedOn="{StaticResource SegmentedListStyle}">
+              <Style.Triggers>
+                <!-- The looks of the seek bar: too many for one row -->
+                <DataTrigger Binding="{Binding NeedsSeveralRows}" Value="True">
+                  <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Columns="2" />
+                      </ItemsPanelTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ListBox.Style>
           <ListBox.ItemTemplate>
             <DataTemplate DataType="{x:Type appearance:ThemeChoice}">
               <TextBlock Text="{Binding Label}" />

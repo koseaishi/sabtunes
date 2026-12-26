@@ -175,11 +175,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    // A single click on an album opens it in the album panel.
     /// <summary>Gets or sets whether a selection box is being dragged over the grid (set by the view).</summary>
     public bool IsBoxSelecting { get; set; }
 
-    // Selecting with a box (several albums at once) leaves the album panel as it is.
+    // A click on an album opens it in the album panel; selecting with a box leaves the panel as it is.
     partial void OnSelectedAlbumChanged(AlbumTileViewModel? value)
     {
         if (!_isReplacingAlbums && !IsBoxSelecting)
@@ -226,7 +225,12 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void CloseAlbum() => SelectedAlbum = null;
+    private void CloseAlbum()
+    {
+        // The panel can be open with nothing selected, and then clearing the selection does not close it.
+        SelectedAlbum = null;
+        AlbumDetails.ShowCommand.Execute(null);
+    }
 
     // From the queue's "Show album". async void: called from a message handler, so errors are logged here.
     private async void ShowAlbum(string albumKey)
@@ -369,23 +373,20 @@ public sealed partial class MainViewModel : ObservableObject
         MusicFolders = folders;
     }
 
-    private async Task ScanLibraryAsync(CancellationToken cancellationToken)
+    private Task ScanLibraryAsync(CancellationToken cancellationToken) =>
+        ScanAsync((roots, progress) => _scanService.ScanAsync(roots, progress, cancellationToken), cancellationToken);
+
+    private Task ScanAlbumsAsync(IReadOnlyList<long> albumIds, CancellationToken cancellationToken) =>
+        ScanAsync((roots, progress) => _scanService.RescanAlbumsAsync(albumIds, roots, progress, cancellationToken), cancellationToken);
+
+    private async Task ScanAsync(
+        Func<IReadOnlyList<string>, IProgress<ScanProgress>, Task<ScanResult>> scan, CancellationToken cancellationToken)
     {
         StatusText = LookingForChangesStatus;
         var roots = MusicFolders;
         var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(ReadingTagsActivity, report));
 
-        var result = await Task.Run(() => _scanService.ScanAsync(roots, progress, cancellationToken), cancellationToken);
-        await ShowScannedTracksAsync(result);
-    }
-
-    private async Task ScanAlbumsAsync(IReadOnlyList<long> albumIds, CancellationToken cancellationToken)
-    {
-        StatusText = LookingForChangesStatus;
-        var roots = MusicFolders;
-        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(ReadingTagsActivity, report));
-
-        var result = await Task.Run(() => _scanService.RescanAlbumsAsync(albumIds, roots, progress, cancellationToken), cancellationToken);
+        var result = await Task.Run(() => scan(roots, progress), cancellationToken);
         await ShowScannedTracksAsync(result);
     }
 

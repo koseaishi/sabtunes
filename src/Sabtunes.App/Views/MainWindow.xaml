@@ -32,8 +32,8 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Thumb">
-            <Border Width="{DynamicResource SeekMarkerWidth}"
-                    Height="{DynamicResource SeekMarkerHeight}"
+            <Border Width="{DynamicResource SeekThumbWidth}"
+                    Height="{DynamicResource SeekThumbHeight}"
                     CornerRadius="{DynamicResource SeekMarkerCornerRadius}"
                     SnapsToDevicePixels="True"
                     Background="{DynamicResource SliderKnobBrush}" />
@@ -51,7 +51,8 @@
         <Setter.Value>
           <ControlTemplate TargetType="RepeatButton">
             <Grid Background="Transparent">
-              <Border Height="{DynamicResource SeekTrackHeight}"
+              <Border Visibility="{DynamicResource SeekLineVisibility}"
+                      Height="{DynamicResource SeekTrackHeight}"
                       CornerRadius="{DynamicResource SeekTrackCornerRadius}"
                       UseLayoutRounding="True"
                       Background="{TemplateBinding Background}"
@@ -72,11 +73,26 @@
         <Setter.Value>
           <ControlTemplate TargetType="controls:GlidingSlider">
             <Grid Height="{DynamicResource SeekBarHeight}" Background="Transparent">
-              <Border Height="{DynamicResource SeekTrackHeight}"
+              <Border Visibility="{DynamicResource SeekLineVisibility}"
+                      Height="{DynamicResource SeekTrackHeight}"
                       CornerRadius="{DynamicResource SeekTrackCornerRadius}"
                       UseLayoutRounding="True"
                       Background="{DynamicResource SliderTrackBrush}"
                       VerticalAlignment="Center" />
+              <!-- Or the song's loudness, in one of several styles -->
+              <controls:SeekWave x:Name="Wave"
+                                 Visibility="{DynamicResource SeekWaveVisibility}"
+                                 PlayedOpacity="{x:Static controls:SeekWave.PausedOpacity}"
+                                 Waveform="{Binding Sound.Waveform}"
+                                 WaveStyle="{DynamicResource SeekStyle}"
+                                 Maximum="{TemplateBinding Maximum}"
+                                 Position="{TemplateBinding ShownValue}"
+                                 MarkerWidth="{DynamicResource SeekThumbWidth}"
+                                 FillBrush="{DynamicResource SliderFillBrush}"
+                                 RestBrush="{DynamicResource WaveRestBrush}"
+                                 BassBrush="{DynamicResource WaveBassBrush}"
+                                 MiddleBrush="{DynamicResource WaveMiddleBrush}"
+                                 TrebleBrush="{DynamicResource WaveTrebleBrush}" />
               <Track x:Name="PART_Track" Value="{TemplateBinding ShownValue}">
                 <Track.DecreaseRepeatButton>
                   <RepeatButton x:Name="Played" Opacity="{x:Static controls:VolumeMeter.ReachOpacity}"
@@ -102,6 +118,8 @@
                     <Storyboard>
                       <DoubleAnimation Storyboard.TargetName="Played" Storyboard.TargetProperty="Opacity"
                                        To="1" Duration="{StaticResource SeekFadeDuration}" />
+                      <DoubleAnimation Storyboard.TargetName="Wave" Storyboard.TargetProperty="PlayedOpacity"
+                                       To="1" Duration="{StaticResource SeekFadeDuration}" />
                     </Storyboard>
                   </BeginStoryboard>
                 </DataTrigger.EnterActions>
@@ -110,6 +128,8 @@
                     <Storyboard>
                       <DoubleAnimation Storyboard.TargetName="Played" Storyboard.TargetProperty="Opacity"
                                        To="{x:Static controls:VolumeMeter.ReachOpacity}" Duration="{StaticResource SeekFadeDuration}" />
+                      <DoubleAnimation Storyboard.TargetName="Wave" Storyboard.TargetProperty="PlayedOpacity"
+                                       To="{x:Static controls:SeekWave.PausedOpacity}" Duration="{StaticResource SeekFadeDuration}" />
                     </Storyboard>
                   </BeginStoryboard>
                 </DataTrigger.ExitActions>
@@ -292,7 +312,7 @@
             BorderBrush="{DynamicResource SeparatorBrush}"
             BorderThickness="0,1,0,0"
             Padding="{DynamicResource TransportPadding}"
-            Panel.ZIndex="1"
+            Panel.ZIndex="2"
             DataContext="{Binding Player}">
       <Grid>
         <Grid.ColumnDefinitions>
@@ -345,7 +365,7 @@
                               AutomationProperties.Name="Volume"
                               ToolTip="Volume" />
 
-        <!-- Shuffle and repeat: in the accent colour when on -->
+        <!-- Shuffle, repeat and the audio picture: in the accent colour when on -->
         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Command="{Binding ToggleShuffleCommand}" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}">
             <Button.Style>
@@ -379,10 +399,24 @@
               </Style>
             </Button.Style>
           </Button>
+          <Button x:Name="SoundPictureButton" Command="{Binding Sound.TogglePictureCommand}"
+                  Content="{StaticResource SoundPictureIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+                <Setter Property="ToolTip" Value="Open the audio picture" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Sound.IsPictureShown}" Value="True">
+                    <Setter Property="ToolTip" Value="Close the audio picture" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
         </StackPanel>
 
         <!-- Timeline -->
-        <DockPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center">
+        <DockPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" UseLayoutRounding="True">
           <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" MinWidth="44" TextAlignment="Right"
                      VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
           <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" MinWidth="44"
@@ -393,7 +427,21 @@
                   Margin="10,0"
                   Minimum="0"
                   Maximum="{Binding DurationSeconds}"
-                  Value="{Binding PositionSeconds, Mode=TwoWay}" />
+                  Value="{Binding PositionSeconds, Mode=TwoWay}"
+                  IsHeld="{Binding IsSeeking}">
+            <!-- Right-click to pick how it looks -->
+            <controls:GlidingSlider.ContextMenu>
+              <ContextMenu ItemsSource="{Binding Sound.SeekStyles}">
+                <ContextMenu.ItemContainerStyle>
+                  <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding Label}" />
+                    <Setter Property="Command" Value="{Binding PickCommand}" />
+                    <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+                  </Style>
+                </ContextMenu.ItemContainerStyle>
+              </ContextMenu>
+            </controls:GlidingSlider.ContextMenu>
+          </controls:GlidingSlider>
         </DockPanel>
 
         <!-- What plays, while the panel showing it is folded away -->
@@ -428,6 +476,11 @@
                 Command="{Binding Data.Layout.UnfoldRightPanelCommand, Source={StaticResource Root}}" />
       </Grid>
     </Border>
+
+    <!-- The audio picture: opened with its button in the bar, out of which it slides over the rest -->
+    <views:SoundPicturePanel x:Name="SoundPicturePanel" DockPanel.Dock="Bottom" Panel.ZIndex="1"
+                             DataContext="{Binding Player}"
+                             Height="{DynamicResource SoundPictureHeight}" />
 
     <Grid>
       <Grid.ColumnDefinitions>
@@ -1056,7 +1109,7 @@
                ToolTip="Drag to resize" />
 
         <!-- Queue -->
-        <DockPanel Grid.Row="2" DataContext="{Binding Queue}" Margin="12,8,12,8">
+        <DockPanel x:Name="QueuePanel" Grid.Row="2" DataContext="{Binding Queue}" Margin="12,8,12,8">
           <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6">
             <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearCommand}" Padding="10,2"
                     ToolTip="Remove everything except the playing track" />
