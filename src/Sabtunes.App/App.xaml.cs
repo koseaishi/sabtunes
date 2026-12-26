@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Hosting;
 using Sabtunes.App.Theming;
+using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
 using Sabtunes.Core;
 using Sabtunes.Core.Application.Appearance;
@@ -42,6 +43,7 @@ public partial class App : Application
         _host.Services.GetRequiredService<ThemeApplier>().Attach(Resources);
         _host.Services.GetRequiredService<ThemeAutoSave>().Start();
         _host.Services.GetRequiredService<PlayStatsRecorder>();
+        _host.Services.GetRequiredService<PlaylistCoverUpdater>();
 
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;

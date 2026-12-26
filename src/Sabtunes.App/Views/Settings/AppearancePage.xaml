@@ -1,0 +1,14 @@
+<UserControl x:Class="Sabtunes.App.Views.Settings.AppearancePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:settings="clr-namespace:Sabtunes.App.ViewModels.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:AppearanceViewModel}">
+  <StackPanel>
+    <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+               Text="Colours, fonts, sizes and which panels are shown are set in the Theme Studio. It opens beside the library, so you see each change at once." />
+    <Button Content="Open Theme Studio" HorizontalAlignment="Left" Command="{Binding OpenThemeStudioCommand}" />
+  </StackPanel>
+</UserControl>

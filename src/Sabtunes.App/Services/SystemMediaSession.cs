@@ -60,6 +60,7 @@ public sealed partial class SystemMediaSession : IDisposable
         _controls.DisplayUpdater.Type = MediaPlaybackType.Music;
 
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged += OnCurrentTrackChanged;
         _playback.StateChanged += OnStateChanged;
         OnCurrentTrackChanged(this, EventArgs.Empty);
         OnStateChanged(this, EventArgs.Empty);
@@ -68,6 +69,7 @@ public sealed partial class SystemMediaSession : IDisposable
     public void Dispose()
     {
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged -= OnCurrentTrackChanged;
         _playback.StateChanged -= OnStateChanged;
         if (_controls is not null)
         {

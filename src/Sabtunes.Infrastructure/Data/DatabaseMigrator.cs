@@ -78,6 +78,30 @@ internal static class DatabaseMigrator
             image_path TEXT NOT NULL
         );
         """,
+
+        // 3 -> 4: when each track was added, so an album whose title or artist is corrected keeps its date.
+        """
+        ALTER TABLE tracks ADD COLUMN date_added_ticks INTEGER;
+
+        UPDATE tracks SET date_added_ticks = (SELECT date_added_ticks FROM albums WHERE key = album_key);
+        """,
+
+        // 4 -> 5: plays waiting to be sent to Last.fm.
+        """
+        CREATE TABLE pending_scrobbles (
+            id            INTEGER PRIMARY KEY,
+            artist        TEXT NOT NULL,
+            title         TEXT NOT NULL,
+            album         TEXT NOT NULL,
+            album_artist  TEXT NOT NULL,
+            track_number  INTEGER NOT NULL,
+            duration_ms   INTEGER NOT NULL,
+            started_ticks INTEGER NOT NULL
+        );
+        """,
+
+        // 5 -> 6: a picture the user chose for a playlist.
+        "ALTER TABLE playlists ADD COLUMN picture_path TEXT;",
     ];
 
     public static void Migrate(SqliteConnection connection)

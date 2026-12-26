@@ -65,6 +65,32 @@ public sealed class ThemeServiceTests
     }
 
     [Fact]
+    public void SetTogether_RepeatedQuickly_IsOneUndoStep()
+    {
+        _service.Initialize();
+
+        _service.SetTogether((ThemeKeys.PlaylistPlaysWidth, "70"), (ThemeKeys.PlaylistLengthWidth, "80"));
+        _service.SetTogether((ThemeKeys.PlaylistPlaysWidth, "75"), (ThemeKeys.PlaylistLengthWidth, "85"));
+        Assert.Equal(75, _service.Current.GetNumber(ThemeKeys.PlaylistPlaysWidth));
+        Assert.Equal(85, _service.Current.GetNumber(ThemeKeys.PlaylistLengthWidth));
+
+        _service.Undo();
+        Assert.True(_service.Current.HasSameValues(Theme.Default));
+    }
+
+    [Fact]
+    public void SetTogether_OtherValues_IsAnotherUndoStep()
+    {
+        _service.Initialize();
+        _service.SetTogether((ThemeKeys.PlaylistPlaysWidth, "70"), (ThemeKeys.PlaylistLengthWidth, "80"));
+
+        _service.SetTogether((ThemeKeys.PlaylistAlbumShare, "50"), (ThemeKeys.PlaylistPlaysWidth, "90"));
+        _service.Undo();
+
+        Assert.Equal(70, _service.Current.GetNumber(ThemeKeys.PlaylistPlaysWidth));
+    }
+
+    [Fact]
     public void Reset_PutsTheDefaultBack()
     {
         _service.Initialize();

@@ -18,6 +18,7 @@ public sealed partial class ThumbnailImageLoader : IRecipient<ArtworkUpdatedMess
     private const int CacheCapacity = 300;
 
     private readonly LruCache<string, ImageSource> _cache = new(CacheCapacity);
+    private readonly IMessenger _messenger;
     private readonly ILogger<ThumbnailImageLoader> _logger;
 
     // Bumped when thumbnails change on disk, so loads started before then don't refill the cache with old images.
@@ -27,6 +28,7 @@ public sealed partial class ThumbnailImageLoader : IRecipient<ArtworkUpdatedMess
     {
         ArgumentNullException.ThrowIfNull(messenger);
 
+        _messenger = messenger;
         _logger = logger;
         messenger.Register<ArtworkUpdatedMessage>(this);
     }
@@ -54,6 +56,7 @@ public sealed partial class ThumbnailImageLoader : IRecipient<ArtworkUpdatedMess
     {
         _cacheGeneration++;
         _cache.Clear();
+        _messenger.Send(new ThumbnailsReplacedMessage());
     }
 
     /// <summary>Logs a failure the loader did not expect while showing a thumbnail.</summary>

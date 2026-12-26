@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls.Primitives;
@@ -18,12 +17,13 @@ public sealed class VolumeMeter : RangeBase
         nameof(IsActive),
         typeof(bool),
         typeof(VolumeMeter),
-        new PropertyMetadata(false, (d, _) => ((VolumeMeter)d).UpdateMeasuring()));
+        new PropertyMetadata(false, (d, _) => ((VolumeMeter)d)._follower.Update()));
 
     public static readonly DependencyProperty LevelSourceProperty = DependencyProperty.Register(
         nameof(LevelSource),
         typeof(Func<StereoLevel>),
-        typeof(VolumeMeter));
+        typeof(VolumeMeter),
+        new PropertyMetadata(null, (d, _) => ((VolumeMeter)d)._follower.Update()));
 
     public static readonly DependencyProperty FillBrushProperty = RegisterLook(nameof(FillBrush), typeof(Brush), null);
 
@@ -42,8 +42,8 @@ public sealed class VolumeMeter : RangeBase
     public static readonly DependencyProperty MarkerCornerRadiusProperty =
         RegisterLook(nameof(MarkerCornerRadius), typeof(CornerRadius), new CornerRadius(1));
 
-    // How much of the fill colour shows in the part of the bars the music could reach.
-    private const double ReachOpacity = 0.25;
+    /// <summary>How much of the fill colour shows where no music does. The seek bar dims to the same while nothing plays.</summary>
+    public const double ReachOpacity = 0.25;
 
     private const double SeparateBarCorner = 1;
 
@@ -51,14 +51,11 @@ public sealed class VolumeMeter : RangeBase
     private readonly RectangleGeometry _leftFill = new();
     private readonly RectangleGeometry _rightFill = new();
 
-    private Window? _window;
-    private long _lastFrameAt;
+    private readonly LevelFollower _follower;
 
     public VolumeMeter()
     {
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
-        IsVisibleChanged += (_, _) => UpdateMeasuring();
+        _follower = new LevelFollower(this, () => IsActive ? LevelSource : null, LayOutFill);
     }
 
     /// <summary>Gets or sets a value indicating whether music plays; the bars fall to silence once it stops.</summary>
@@ -125,16 +122,12 @@ public sealed class VolumeMeter : RangeBase
     }
 
     /// <summary>Gets a value indicating whether the meter asks for the level on every frame.</summary>
-    internal bool IsMeasuring { get; private set; }
-
-    /// <summary>Gets the level the bars show, before the volume is applied.</summary>
-    internal StereoLevel ShownLevel { get; private set; }
+    internal bool IsMeasuring => _follower.IsMeasuring;
 
     /// <summary>Gets how far the bars are filled, in pixels.</summary>
     internal (double Left, double Right) FillWidths => (_leftFill.Rect.Width, _rightFill.Rect.Width);
 
-    // Bars that touch are square, or their rounded corners would leave notches where they meet.
-    private double BarCorner => BarGap > 0 ? SeparateBarCorner : 0;
+    private double BarCorner => CornerFor(BarGap);
 
     private double MetersHeight => (BarHeight * 2) + BarGap;
 
@@ -143,14 +136,18 @@ public sealed class VolumeMeter : RangeBase
     // Where the volume marker starts, and so how far the bars reach at full level.
     private double Reach => Maximum > Minimum ? Travel * (Value - Minimum) / (Maximum - Minimum) : 0;
 
-    /// <summary>Moves the bars on by one frame: up at once, down at a steady pace so peaks can be seen.</summary>
+    /// <summary>
+    /// Gets how round the bars are. Bars that touch are square, or their rounded corners would leave notches where
+    /// they meet.
+    /// </summary>
+    /// <param name="barGap">The space between the bars.</param>
+    /// <returns>The corner radius.</returns>
+    internal static double CornerFor(double barGap) => barGap > 0 ? SeparateBarCorner : 0;
+
+    /// <summary>Moves the bars on by one frame.</summary>
     /// <param name="measured">The level now.</param>
     /// <param name="elapsed">The time since the last frame.</param>
-    internal void Advance(StereoLevel measured, TimeSpan elapsed)
-    {
-        ShownLevel = PeakFall.Next(ShownLevel, measured, elapsed);
-        LayOutFill();
-    }
+    internal void Advance(StereoLevel measured, TimeSpan elapsed) => _follower.Advance(measured, elapsed);
 
     /// <summary>Sets the volume to where the pointer is.</summary>
     /// <param name="x">The pointer, from the left edge.</param>
@@ -240,78 +237,8 @@ public sealed class VolumeMeter : RangeBase
 
     private void LayOutFill()
     {
-        _leftFill.Rect = new Rect(0, BarTop(0), Reach * ShownLevel.Left, BarHeight);
-        _rightFill.Rect = new Rect(0, BarTop(1), Reach * ShownLevel.Right, BarHeight);
-    }
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
-    {
-        // Loaded can come twice without an Unloaded between.
-        WatchWindow(Window.GetWindow(this));
-        UpdateMeasuring();
-    }
-
-    private void OnUnloaded(object sender, RoutedEventArgs e)
-    {
-        WatchWindow(null);
-        StopMeasuring();
-    }
-
-    // Everything in a minimized window still counts as visible, so its state has to be watched too.
-    private void WatchWindow(Window? window)
-    {
-        if (_window is not null)
-        {
-            _window.StateChanged -= OnWindowStateChanged;
-        }
-
-        _window = window;
-        if (_window is not null)
-        {
-            _window.StateChanged += OnWindowStateChanged;
-        }
-    }
-
-    private void OnWindowStateChanged(object? sender, EventArgs e) => UpdateMeasuring();
-
-    // Asking for frames keeps WPF rendering, so only while there is something to show.
-    private void UpdateMeasuring()
-    {
-        if (!IsVisible || !IsLoaded || _window?.WindowState == WindowState.Minimized)
-        {
-            StopMeasuring();
-        }
-        else if (IsActive && !IsMeasuring)
-        {
-            IsMeasuring = true;
-            _lastFrameAt = Stopwatch.GetTimestamp();
-            CompositionTarget.Rendering += OnRendering;
-        }
-    }
-
-    private void StopMeasuring()
-    {
-        if (IsMeasuring)
-        {
-            IsMeasuring = false;
-            CompositionTarget.Rendering -= OnRendering;
-
-            // Playback may be paused before the meter shows again; do not come back with the old level.
-            ShownLevel = default;
-            LayOutFill();
-        }
-    }
-
-    private void OnRendering(object? sender, EventArgs e)
-    {
-        var now = Stopwatch.GetTimestamp();
-        var elapsed = Stopwatch.GetElapsedTime(_lastFrameAt, now);
-        _lastFrameAt = now;
-        Advance(IsActive && LevelSource is { } read ? read() : default, elapsed);
-        if (!IsActive && ShownLevel == default)
-        {
-            StopMeasuring();
-        }
+        _leftFill.Rect = new Rect(0, BarTop(0), Reach * _follower.ShownLevel.Left, BarHeight);
+        _rightFill.Rect = new Rect(0, BarTop(1), Reach * _follower.ShownLevel.Right, BarHeight);
     }
 
     // The base peer reads and sets the volume; this one says what kind of control it is.

@@ -5,7 +5,7 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.Core.Application.Playlists;
 
 /// <summary>
-/// Playlists and auto-playlists: the sidebar list, their songs, and edits to them.
+/// Playlists and auto-playlists: the list, their songs, and edits to them.
 /// </summary>
 /// <remarks>
 /// Use it from the UI thread: its events are raised there, and its awaits resume there
@@ -45,7 +45,7 @@ public sealed class PlaylistService : IDisposable
     /// <summary>Raised when a playlist's songs (or an auto-playlist's rule) changed.</summary>
     public event EventHandler<PlaylistChangedEventArgs>? ContentsChanged;
 
-    /// <summary>Gets the playlists in sidebar order (after <see cref="LoadAsync"/>).</summary>
+    /// <summary>Gets the playlists in the order they are listed (after <see cref="LoadAsync"/>).</summary>
     public IReadOnlyList<Playlist> Playlists { get; private set; } = [];
 
     /// <summary>Loads the playlists.</summary>
@@ -92,9 +92,7 @@ public sealed class PlaylistService : IDisposable
         {
             var unique = UniqueName(name.Trim(), except: playlist.Id);
             await Task.Run(() => _playlists.Rename(playlist.Id, unique)).ConfigureAwait(true);
-            var updated = playlist with { Name = unique };
-            Playlists = Playlists.Select(item => item.Id == playlist.Id ? updated : item).ToList();
-            return updated;
+            return Change(playlist, current => current with { Name = unique });
         }).ConfigureAwait(true);
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
         return renamed;
@@ -110,10 +108,23 @@ public sealed class PlaylistService : IDisposable
         ArgumentNullException.ThrowIfNull(rule);
 
         await RunEditAsync(() => _playlists.SetRule(playlist.Id, rule)).ConfigureAwait(true);
-        var updated = playlist with { Rule = rule };
-        Replace(updated);
+        var updated = Change(playlist, current => current with { Rule = rule });
+        PlaylistsChanged?.Invoke(this, EventArgs.Empty);
         ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
         return updated;
+    }
+
+    /// <summary>Changes the picture a playlist is shown with.</summary>
+    /// <param name="playlist">The playlist.</param>
+    /// <param name="path">The image file, or <see langword="null"/> for its songs' covers.</param>
+    /// <returns>A task that completes once it is stored.</returns>
+    public async Task SetPictureAsync(Playlist playlist, string? path)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+
+        await RunEditAsync(() => _playlists.SetPicture(playlist.Id, path)).ConfigureAwait(true);
+        Change(playlist, current => current with { PicturePath = path });
+        PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Deletes a playlist.</summary>
@@ -128,9 +139,9 @@ public sealed class PlaylistService : IDisposable
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Moves playlists in the sidebar, keeping their order.</summary>
+    /// <summary>Moves playlists in the list, keeping their order.</summary>
     /// <param name="moving">The playlists to move.</param>
-    /// <param name="index">The drop position in the sidebar before moving; past the end appends.</param>
+    /// <param name="index">The drop position in the list before moving; past the end appends.</param>
     /// <returns>A task that completes once stored.</returns>
     public async Task MoveAsync(IReadOnlyCollection<Playlist> moving, int index)
     {
@@ -332,9 +343,11 @@ public sealed class PlaylistService : IDisposable
         }
     }
 
-    private void Replace(Playlist playlist)
+    // Changes the playlist as it is now: the caller's copy may be from before another edit.
+    private Playlist Change(Playlist playlist, Func<Playlist, Playlist> change)
     {
-        Playlists = Playlists.Select(item => item.Id == playlist.Id ? playlist : item).ToList();
-        PlaylistsChanged?.Invoke(this, EventArgs.Empty);
+        var changed = change(Playlists.FirstOrDefault(item => item.Id == playlist.Id) ?? playlist);
+        Playlists = Playlists.Select(item => item.Id == playlist.Id ? changed : item).ToList();
+        return changed;
     }
 }

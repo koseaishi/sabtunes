@@ -7,6 +7,7 @@ namespace Sabtunes.Tests.Infrastructure;
 /// <summary>
 /// Runs real BASS on its silent "no sound" device: playback advances in real time but nothing is heard.
 /// </summary>
+[Collection(BassTests.Name)]
 public sealed class BassAudioEngineTests : IDisposable
 {
     private const int NoSoundDevice = 0;

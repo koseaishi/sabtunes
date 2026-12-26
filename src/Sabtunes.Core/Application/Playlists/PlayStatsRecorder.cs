@@ -27,6 +27,9 @@ public sealed partial class PlayStatsRecorder : IDisposable
         _playback.TrackFinished += OnTrackFinished;
     }
 
+    /// <summary>Raised on the thread playback runs on, once a play is stored.</summary>
+    public event EventHandler? PlayRecorded;
+
     /// <inheritdoc/>
     public void Dispose() => _playback.TrackFinished -= OnTrackFinished;
 
@@ -37,7 +40,8 @@ public sealed partial class PlayStatsRecorder : IDisposable
         var playedUtc = _time.GetUtcNow().UtcDateTime;
         try
         {
-            await Task.Run(() => _stats.RecordPlay(path, playedUtc)).ConfigureAwait(false);
+            await Task.Run(() => _stats.RecordPlay(path, playedUtc)).ConfigureAwait(true);
+            PlayRecorded?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {

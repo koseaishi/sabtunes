@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Infrastructure.Tags;
-using TagLib;
 
 namespace Sabtunes.Infrastructure.Artwork;
 
@@ -38,14 +37,7 @@ internal sealed partial class TagLibArtworkReader : IArtworkReader
         try
         {
             using var file = TagLib.File.Create(trackPath);
-            var pictures = file.Tag.Pictures;
-            if (pictures.Length == 0)
-            {
-                return (null, file.Tag.Album);
-            }
-
-            var cover = Array.Find(pictures, picture => picture.Type == PictureType.FrontCover) ?? pictures[0];
-            return (cover.Data.Data, file.Tag.Album);
+            return (EmbeddedCover.Find(file.Tag.Pictures)?.Data.Data, file.Tag.Album);
         }
         catch (Exception ex) when (TagLibTagReader.IsUnreadableFile(ex))
         {

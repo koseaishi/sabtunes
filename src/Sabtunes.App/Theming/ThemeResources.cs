@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using Sabtunes.App.Controls;
 using Sabtunes.Core.Application.Appearance;
 using WpfToolkit.Controls;
 
@@ -102,9 +103,9 @@ internal static class ThemeResources
         ("TitleBarHeight", theme => theme.GetNumber(ThemeKeys.TitleBarHeight)),
         ("ToolbarPadding", theme => BarPadding(theme, ThemeKeys.ToolbarPadding)),
         ("FoldersVisibility", theme => Visible(theme, ThemeKeys.ShowFolders)),
+        ("LibraryPanelVisibility", theme => Visible(theme, ThemeKeys.ShowLibraryPanel)),
+        ("LibraryPanelWidth", theme => theme.GetNumber(ThemeKeys.LibraryPanelWidth)),
         ("AlbumPanelWidth", theme => theme.GetNumber(ThemeKeys.AlbumPanelWidth)),
-        ("SidebarVisibility", theme => Visible(theme, ThemeKeys.ShowSidebar)),
-        ("SidebarWidth", theme => theme.GetNumber(ThemeKeys.SidebarWidth)),
         ("AlbumButtonsMargin", AlbumButtonsMargin),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
         ("RightPanelWidth", theme => new GridLength(theme.GetToggle(ThemeKeys.ShowRightPanel) ? theme.GetNumber(ThemeKeys.RightPanelWidth) : 0)),
@@ -131,6 +132,10 @@ internal static class ThemeResources
         ("RowPadding", theme => new Thickness(RowSidePadding, theme.GetNumber(ThemeKeys.RowPadding), RowSidePadding, theme.GetNumber(ThemeKeys.RowPadding))),
         ("RowCornerRadius", theme => Corner(theme, ThemeKeys.RowCorner)),
         ("NumberColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.NumberColumnWidth))),
+        ("PlaylistTitleColumnWidth", theme => new GridLength(PercentScale - theme.GetNumber(ThemeKeys.PlaylistAlbumShare), GridUnitType.Star)),
+        ("PlaylistAlbumColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistAlbumShare), GridUnitType.Star)),
+        ("PlaylistPlaysColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistPlaysWidth))),
+        ("PlaylistLengthColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistLengthWidth))),
         ("TrackArtistVisibility", theme => Visible(theme, ThemeKeys.ShowTrackArtist)),
         ("PlayedOpacity", theme => theme.GetNumber(ThemeKeys.PlayedOpacity) / PercentScale),
 
@@ -140,10 +145,12 @@ internal static class ThemeResources
         ("ScrollBarTotalWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset),
         ("SliderTrackHeight", theme => theme.GetNumber(ThemeKeys.SliderTrackHeight)),
         ("SliderTrackCornerRadius", theme => new CornerRadius(theme.GetNumber(ThemeKeys.SliderTrackHeight) / 2)),
+        ("SeekTrackHeight", theme => VolumeBarsHeight(theme)),
+        ("SeekTrackCornerRadius", theme => new CornerRadius(VolumeMeter.CornerFor(theme.GetNumber(ThemeKeys.VolumeMeterGap)))),
         ("SeekMarkerWidth", theme => theme.GetNumber(ThemeKeys.SeekMarkerWidth)),
         ("SeekMarkerHeight", theme => theme.GetNumber(ThemeKeys.SeekMarkerHeight)),
         ("SeekMarkerCornerRadius", theme => Corner(theme, ThemeKeys.SeekMarkerCorner)),
-        ("SeekBarHeight", theme => Math.Max(SliderHitHeight, theme.GetNumber(ThemeKeys.SeekMarkerHeight))),
+        ("SeekBarHeight", theme => Math.Max(SliderHitHeight, Math.Max(VolumeBarsHeight(theme), theme.GetNumber(ThemeKeys.SeekMarkerHeight)))),
         ("VolumeMeterGap", theme => theme.GetNumber(ThemeKeys.VolumeMeterGap)),
         ("VolumeMeterHeight", VolumeMeterHeight),
         ("IconFontSize", theme => theme.GetNumber(ThemeKeys.IconSize)),
@@ -193,10 +200,14 @@ internal static class ThemeResources
         return new Thickness(left, AlbumButtonsGap, 0, AlbumButtonsGap);
     }
 
+    // The left and right bars of the volume together; the seek bar is as thick.
+    private static double VolumeBarsHeight(Theme theme) =>
+        (theme.GetNumber(ThemeKeys.SliderTrackHeight) * 2) + theme.GetNumber(ThemeKeys.VolumeMeterGap);
+
     // Room for the two bars, the gap between them and the marker, whichever is tallest.
     private static object VolumeMeterHeight(Theme theme)
     {
-        var bars = (theme.GetNumber(ThemeKeys.SliderTrackHeight) * 2) + theme.GetNumber(ThemeKeys.VolumeMeterGap) + VolumeMeterClearance;
+        var bars = VolumeBarsHeight(theme) + VolumeMeterClearance;
         return Math.Max(SliderHitHeight, Math.Max(bars, theme.GetNumber(ThemeKeys.SeekMarkerHeight)));
     }
 

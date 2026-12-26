@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Sabtunes.App.Controls;
 using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
@@ -25,28 +26,31 @@ public partial class MainWindow : ChromeWindow
     private const double ClosingWaitShare = 0.3;
 
     private readonly MainViewModel _viewModel;
-    private readonly ThemeStudioLauncher _themeStudio;
     private readonly SystemMediaSession _mediaSession;
     private readonly GridAnchor _gridAnchor;
     private readonly PanelFold _panelFold;
+
+    // The album the library panel last kept at its height, and that height.
+    private (object Album, double Top)? _keptInPlace;
 
     public MainWindow(
         MainViewModel viewModel,
         ThumbnailImageLoader thumbnailLoader,
         CoverImageLoader coverLoader,
-        ThemeStudioLauncher themeStudio,
         SystemMediaSession mediaSession,
-        UserSettingsService settings)
+        UserSettingsService settings,
+        WindowHotkeys hotkeys)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(hotkeys);
 
         InitializeComponent();
         _viewModel = viewModel;
-        _themeStudio = themeStudio;
         _mediaSession = mediaSession;
         DataContext = viewModel;
         _gridAnchor = new GridAnchor(AlbumGrid);
+        AlbumPeek = new AlbumPeek(this, AlbumGrid, viewModel.AlbumDetails);
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
         AlbumArt.SetLoader(this, thumbnailLoader);
         CoverArt.SetLoader(this, coverLoader);
@@ -62,64 +66,131 @@ public partial class MainWindow : ChromeWindow
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
         _viewModel.AlbumShown += OnAlbumShown;
+        _viewModel.Playlists.AttentionNeeded += (_, _) =>
+        {
+            ShowLibraryPanel();
+            LibraryPanel.ShowRenaming();
+        };
 
-        SourceInitialized += (_, _) => _mediaSession.Attach(this);
+        SourceInitialized += (_, _) =>
+        {
+            _mediaSession.Attach(this);
+            hotkeys.Attach(this, viewModel);
+        };
         Loaded += OnLoaded;
         Closing += OnClosing;
+    }
+
+    /// <summary>Gets what shows albums in the panel while Shift is held.</summary>
+    internal AlbumPeek AlbumPeek { get; }
+
+    /// <summary>Folds the now playing and queue panel into the player bar, or brings it back.</summary>
+    internal void ToggleRightPanel()
+    {
+        if (RightPanel.IsVisible)
+        {
+            FoldRightPanel();
+        }
+        else
+        {
+            _viewModel.Layout.UnfoldRightPanelCommand.Execute(null);
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => _viewModel.InitializeCommand.Execute(null);
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_viewModel.Tools.ShowRunningSave())
+        {
+            e.Cancel = true;
+            return;
+        }
+
         _viewModel.CancelBackgroundWork();
         _viewModel.SaveSession(CapturePlacement());
         _mediaSession.Dispose();
     }
 
-    private void OnOpenThemeStudio(object sender, RoutedEventArgs e) => _themeStudio.Show(this);
-
-    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    /// <summary>Opens the library panel if it is closed.</summary>
+    internal void ShowLibraryPanel()
     {
-        var isTyping = Keyboard.FocusedElement is TextBox;
-        switch (e.Key)
+        if (LibraryPanel.Visibility != Visibility.Visible)
         {
-            case Key.F when Keyboard.Modifiers == ModifierKeys.Control:
-                SearchBox.Focus();
-                SearchBox.SelectAll();
-                e.Handled = true;
-                break;
-            case Key.T when Keyboard.Modifiers == ModifierKeys.Control:
-                _themeStudio.Show(this);
-                e.Handled = true;
-                break;
-
-            // Preview, because lists use Space to select and would swallow it. Text boxes still get their spaces.
-            case Key.Space when !isTyping:
-                _viewModel.Player.PlayPauseCommand.Execute(null);
-                e.Handled = true;
-                break;
-
-            // Windows routes media keys to the media session when it is connected; these cover the case it is not.
-            case Key.MediaPlayPause when !_mediaSession.IsConnected:
-                _viewModel.Player.PlayPauseCommand.Execute(null);
-                e.Handled = true;
-                break;
-            case Key.MediaNextTrack when !_mediaSession.IsConnected:
-                _viewModel.Player.NextCommand.Execute(null);
-                e.Handled = true;
-                break;
-            case Key.MediaPreviousTrack when !_mediaSession.IsConnected:
-                _viewModel.Player.PreviousCommand.Execute(null);
-                e.Handled = true;
-                break;
+            ToggleLibraryPanel();
         }
     }
 
+    /// <summary>Opens or closes the library panel. The album looked at stays at its height, though its row changes.</summary>
+    internal void ToggleLibraryPanel()
+    {
+        // Out of a panel that is about to disappear, or the hotkeys would have nowhere to arrive.
+        if (LibraryPanel.IsKeyboardFocusWithin)
+        {
+            Focus();
+        }
+
+        AlbumGrid.HurryNextGlide(LibraryPanel.Visibility == Visibility.Visible ? ClosingWaitShare : OpeningWaitShare);
+        var album = AlbumGrid.IsVisible ? FindAlbumInView() : null;
+        var top = album is null ? null : _gridAnchor.FindVisibleTop(album);
+        _viewModel.Layout.ToggleLibraryPanel();
+        if (album is null || top is not { } height)
+        {
+            return;
+        }
+
+        // Before the next frame is drawn, and after the panel has updated.
+        Dispatcher.BeginInvoke(DispatcherPriority.Normal, () =>
+        {
+            _gridAnchor.Hold(album, height);
+            _keptInPlace = _gridAnchor.FindVisibleTop(album) is { } kept ? (album, kept) : null;
+        });
+    }
+
+    // The open album, or the first one in view.
+    private object? FindAlbumInView()
+    {
+        if (_viewModel.AlbumDetails.ShownAlbum is { } shown && _gridAnchor.FindVisibleTop(shown) is not null)
+        {
+            return shown;
+        }
+
+        // The same one as last time while nobody has scrolled. It need not be the first of its row any more, and
+        // starting from the new first one would move the grid up a row each time the panel opens and closes.
+        if (_keptInPlace is { } last && _gridAnchor.FindVisibleTop(last.Album) is { } top && Math.Abs(top - last.Top) < 1)
+        {
+            return last.Album;
+        }
+
+        var header = VisualTreeSearch.FindDescendant<StickyHeader>(AlbumGrid)?.ActualHeight ?? 0;
+        return VisualTreeSearch.FindFirstInView(AlbumGrid, header)?.DataContext;
+    }
+
+    private void OnToggleLibraryPanel(object sender, RoutedEventArgs e) => ToggleLibraryPanel();
+
+    private void OnLibraryButtonDragEnter(object sender, DragEventArgs e)
+    {
+        if (DragItems.Read(e.Data) is { Count: > 0 })
+        {
+            ShowLibraryPanel();
+        }
+    }
+
+    // It only opens the panel; the songs go onto a playlist in there.
+    private void OnLibraryButtonDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
     // Panel edges: each drag step goes into the theme (see PanelLayoutViewModel).
+    private void OnLibraryPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeLibraryPanel(e.HorizontalChange);
+
     private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange);
 
-    private void OnFoldRightPanel(object sender, RoutedEventArgs e) =>
+    private void OnFoldRightPanel(object sender, RoutedEventArgs e) => FoldRightPanel();
+
+    private void FoldRightPanel() =>
         _panelFold.SlideAway(_viewModel.Layout.FoldRightPanel, (double)FindResource("BarSongWidth"));
 
     private void OnPanelDragStarted(object sender, DragStartedEventArgs e) => AlbumGrid.IsFollowingDrag = true;
@@ -164,6 +235,15 @@ public partial class MainWindow : ChromeWindow
 
     private void OnQueueDragDelta(object sender, DragDeltaEventArgs e) =>
         _viewModel.Layout.ResizeQueue(QueueRow.ActualHeight - e.VerticalChange, NowPlayingRow.ActualHeight + QueueRow.ActualHeight);
+
+    // The scrollbar takes width from the rows but not from the column names above them.
+    private void OnPlaylistScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportWidth > 0)
+        {
+            PlaylistHeader.Margin = PlaylistHeader.Margin with { Right = Math.Max(0, PlaylistTrackList.ActualWidth - e.ViewportWidth) };
+        }
+    }
 
     private void OnPanelDragCompleted(object sender, DragCompletedEventArgs e)
     {
@@ -293,41 +373,6 @@ public partial class MainWindow : ChromeWindow
         return node is System.Windows.Controls.ContextMenu { PlacementTarget: ListBox list }
             ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
             : null;
-    }
-
-    private void OnSidebarMoreClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { ContextMenu: { } menu } button)
-        {
-            menu.DataContext = button.DataContext;
-            menu.PlacementTarget = button;
-            menu.Placement = PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-    }
-
-    private void OnSidebarDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeSidebar(e.HorizontalChange);
-
-    // The inline rename box takes the keyboard as soon as it appears, with the old name selected.
-    private void OnRenameBoxVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (sender is TextBox { IsVisible: true } box)
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                box.Focus();
-                box.SelectAll();
-            });
-        }
-    }
-
-    // Clicking elsewhere keeps the typed name, as in Explorer.
-    private void OnRenameBoxLostFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (sender is TextBox { DataContext: PlaylistItemViewModel item })
-        {
-            _viewModel.Playlists.CommitRenameCommand.Execute(item);
-        }
     }
 
     // While the seek bar is held, playback position updates must not move it; the seek happens on release.

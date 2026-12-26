@@ -1,8 +1,11 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
+using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
@@ -12,12 +15,14 @@ namespace Sabtunes.App.ViewModels;
 /// <summary>
 /// The open playlist in the middle of the window: its songs, playing them, and editing the list or the rule.
 /// </summary>
-public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
+public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<ThumbnailsReplacedMessage>, IDisposable
 {
     private readonly PlaylistService _playlists;
     private readonly PlaybackService _playback;
     private readonly TrackResolver _resolver;
     private readonly IShell _shell;
+    private readonly IThumbnailStore _thumbnails;
+    private readonly IMessenger _messenger;
     private readonly ILogger<PlaylistViewModel> _logger;
 
     // Bumped per load, so a slow load of a playlist the user already left never shows.
@@ -54,15 +59,20 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
         PlaybackService playback,
         TrackResolver resolver,
         IShell shell,
+        IThumbnailStore thumbnails,
+        IMessenger messenger,
         ILogger<PlaylistViewModel> logger)
     {
         _playlists = playlists;
         _playback = playback;
         _resolver = resolver;
         _shell = shell;
+        _thumbnails = thumbnails;
+        _messenger = messenger;
         _logger = logger;
         _playlists.ContentsChanged += OnContentsChanged;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
+        _messenger.Register(this);
     }
 
     public string Title => Playlist?.Name ?? "";
@@ -127,6 +137,15 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
     {
         _playlists.ContentsChanged -= OnContentsChanged;
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+        _messenger.UnregisterAll(this);
+    }
+
+    public void Receive(ThumbnailsReplacedMessage message)
+    {
+        foreach (var row in Rows)
+        {
+            row.RefreshCover();
+        }
     }
 
     [RelayCommand]
@@ -238,7 +257,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IDisposable
         }
 
         Rows = contents.Entries
-            .Select((entry, index) => new PlaylistRowViewModel(index + 1, entry.Position, entry.Track, contents.Stats.GetValueOrDefault(entry.Track.Path)))
+            .Select((entry, index) => new PlaylistRowViewModel(index + 1, entry, contents.Stats.GetValueOrDefault(entry.Track.Path), _thumbnails))
             .ToList();
         Summary = Describe(contents);
         MissingFiles = contents.MissingPaths.Select(path => new MissingFileRow(path)).ToList();

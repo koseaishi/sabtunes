@@ -40,9 +40,34 @@ public sealed partial class WindowsShell : IShell
         }
     }
 
+    public bool OpenWebPage(Uri page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        // Windows would run a file or a program just as well.
+        if (page.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new ArgumentException("Only https pages are opened.", nameof(page));
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Win32Exception ex)
+        {
+            LogBrowserFailed(page.Host, ex.Message);
+            return false;
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Cannot show {Path}: neither it nor its folder exists")]
     private partial void LogNothingToShow(string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Explorer did not open for {Path}: {Reason}")]
     private partial void LogExplorerFailed(string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The browser did not open for {Host}: {Reason}")]
+    private partial void LogBrowserFailed(string host, string reason);
 }

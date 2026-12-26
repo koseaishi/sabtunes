@@ -1,6 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media;
+using System.Windows.Interop;
 using System.Windows.Shell;
 using Sabtunes.App.Interop;
 
@@ -34,10 +35,12 @@ public class ChromeWindow : Window
         UseAeroCaptionButtons = false,
     };
 
+    // Whether the frame is left out of the drawing area: while maximized, and while minimized from there.
+    private bool _isFrameLeftOut;
+
     public ChromeWindow()
     {
         WindowChrome.SetWindowChrome(this, _chrome);
-        BorderThickness = new Thickness(1);
         SetResourceReference(BorderBrushProperty, BorderBrushResourceKey);
 
         CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(this)));
@@ -45,10 +48,9 @@ public class ChromeWindow : Window
         CommandBindings.Add(new CommandBinding(SystemCommands.RestoreWindowCommand, (_, _) => SystemCommands.RestoreWindow(this)));
         CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(this)));
 
-        // A window restored maximized from the last session never raises StateChanged, so fit once it exists too.
-        StateChanged += (_, _) => FitToScreenWhenMaximized();
-        SourceInitialized += (_, _) => FitToScreenWhenMaximized();
-        DpiChanged += (_, _) => FitToScreenWhenMaximized();
+        // A window restored maximized from the last session never raises StateChanged, so it is also updated once it exists.
+        StateChanged += (_, _) => UpdateBorder();
+        SourceInitialized += OnSourceInitialized;
     }
 
     /// <summary>Gets or sets the height of the draggable title bar area.</summary>
@@ -61,23 +63,72 @@ public class ChromeWindow : Window
     private static void OnCaptionHeightChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
         ((ChromeWindow)d)._chrome.CaptionHeight = (double)e.NewValue;
 
-    // A maximized window is sized past the screen edges by its (invisible) resize frame. Pad the content
-    // by the same amount so nothing is cut off, and drop the 1 px border that would otherwise show.
-    private void FitToScreenWhenMaximized()
+    private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        if (WindowState == WindowState.Maximized)
+        // The hook added last runs first, so this one answers before WindowChrome's own, which was added earlier.
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(OnWindowMessage);
+        UpdateBorder();
+    }
+
+    private IntPtr OnWindowMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // WPF subtracts the frame from the window's size also when it lays out a minimized window. If the frame changed
+        // there, the content would get another size and the album tiles would move when the window comes back.
+        if (message == NativeMethods.WmNcCalcSize && !NativeMethods.IsIconic(window))
         {
-            var dpi = VisualTreeHelper.GetDpi(this);
-            var padded = NativeMethods.GetSystemMetrics(NativeMethods.SmCxPaddedBorder);
-            var horizontal = (NativeMethods.GetSystemMetrics(NativeMethods.SmCxSizeFrame) + padded) / dpi.DpiScaleX;
-            var vertical = (NativeMethods.GetSystemMetrics(NativeMethods.SmCySizeFrame) + padded) / dpi.DpiScaleY;
-            BorderThickness = new Thickness(horizontal, vertical, horizontal, vertical);
-            BorderBrush = Brushes.Transparent;
+            _isFrameLeftOut = NativeMethods.IsZoomed(window);
         }
-        else
+
+        // At its normal size WindowChrome answers everything.
+        if (message is not (NativeMethods.WmNcCalcSize or NativeMethods.WmNcHitTest) || !_isFrameLeftOut)
         {
-            BorderThickness = new Thickness(1);
-            SetResourceReference(BorderBrushProperty, BorderBrushResourceKey);
+            return IntPtr.Zero;
+        }
+
+        handled = true;
+        return message == NativeMethods.WmNcHitTest ? HitTestMaximized(lParam) : LeaveOutFrame(window, wParam, lParam);
+    }
+
+    // A maximized window is sized past the screen edges by its resize frame. WindowChrome makes the whole window
+    // drawing area, and the part past the edge then covers the top of the taskbar with a black strip. Leaving the
+    // frame out of the drawing area, as in ordinary windows, makes the content end exactly where the taskbar starts.
+    private static IntPtr LeaveOutFrame(IntPtr window, IntPtr wParam, IntPtr lParam)
+    {
+        var dpi = NativeMethods.GetDpiForWindow(window);
+        var padded = NativeMethods.GetSystemMetricsForDpi(NativeMethods.SmCxPaddedBorder, dpi);
+        var horizontal = NativeMethods.GetSystemMetricsForDpi(NativeMethods.SmCxSizeFrame, dpi) + padded;
+        var vertical = NativeMethods.GetSystemMetricsForDpi(NativeMethods.SmCySizeFrame, dpi) + padded;
+
+        // Both forms of the message start with the window's rectangle, to be replaced by the drawing area.
+        var area = Marshal.PtrToStructure<NativeMethods.PixelRect>(lParam);
+        area.Left += horizontal;
+        area.Top += vertical;
+        area.Right -= horizontal;
+        area.Bottom -= vertical;
+        Marshal.StructureToPtr(area, lParam, fDeleteOld: false);
+
+        return wParam == IntPtr.Zero ? IntPtr.Zero : NativeMethods.WvrRedraw;
+    }
+
+    // WindowChrome measures from the window's corner, which is no longer where the content starts: its answers would be
+    // off by the frame, and the close button would miss clicks in the corner of the screen.
+    private IntPtr HitTestMaximized(IntPtr lParam)
+    {
+        // Two signed 16-bit numbers: they are negative on a monitor left of or above the main one.
+        var packed = lParam.ToInt64();
+        var point = PointFromScreen(new Point(unchecked((short)packed), unchecked((short)(packed >> 16))));
+
+        var isOnControl = InputHitTest(point) is { } element && WindowChrome.GetIsHitTestVisibleInChrome(element);
+        return isOnControl || point.Y >= CaptionHeight ? NativeMethods.HtClient : NativeMethods.HtCaption;
+    }
+
+    // The 1 px outline separates the window from what is behind it; a maximized one has nothing beside it. Minimizing
+    // leaves it alone, so the content is not laid out at another size in the meantime.
+    private void UpdateBorder()
+    {
+        if (WindowState != WindowState.Minimized)
+        {
+            BorderThickness = new Thickness(WindowState == WindowState.Maximized ? 0 : 1);
         }
     }
 }

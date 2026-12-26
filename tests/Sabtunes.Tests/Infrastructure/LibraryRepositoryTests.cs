@@ -150,6 +150,19 @@ public sealed class LibraryRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void RebuildAlbums_AlbumRenamed_KeepsItsDateAdded()
+    {
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac", album: "Kid B")]);
+        _repository.RebuildAlbums(Now);
+
+        _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac", album: "Kid A"), CreateTrack(@"C:\M\B\01.flac", album: "New")]);
+        _repository.RebuildAlbums(Now.AddDays(1));
+
+        var dates = _repository.GetAlbums().ToDictionary(album => album.Title, album => album.DateAddedTicks);
+        Assert.Equal(new Dictionary<string, long> { ["Kid A"] = Now.Ticks, ["New"] = Now.AddDays(1).Ticks }, dates);
+    }
+
+    [Fact]
     public void RebuildAlbums_AfterAllTracksRemoved_DeletesAlbum()
     {
         _repository.UpsertTracks([CreateTrack(@"C:\M\A\01.flac")]);

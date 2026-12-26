@@ -20,7 +20,7 @@ public static class DropTarget
 
     /// <summary>
     /// Identifies the DropsIntoRows attached property: items from elsewhere go into the row under the pointer
-    /// (playlists in the sidebar) instead of between rows. Items from the list itself still move between rows.
+    /// (playlists in the library panel) instead of between rows. Items from the list itself still move between rows.
     /// </summary>
     public static readonly DependencyProperty DropsIntoRowsProperty = DependencyProperty.RegisterAttached(
         "DropsIntoRows", typeof(bool), typeof(DropTarget), new PropertyMetadata(false));
@@ -31,6 +31,9 @@ public static class DropTarget
     // While dragging, hovering this close to the top or bottom scrolls the list.
     private const double ScrollMargin = 24;
     private const double ScrollStep = 12;
+
+    // The line between two cards.
+    private const double CardLineWidth = 4;
 
     public static ICommand? GetCommand(DependencyObject element) => (ICommand?)element.GetValue(CommandProperty);
 
@@ -113,6 +116,14 @@ public static class DropTarget
             return new ItemsDrop(items, list.ItemContainerGenerator.IndexFromContainer(row), target);
         }
 
+        if (row is not null && IsBesideOthers(list, row))
+        {
+            var isRightHalf = point.X - row.TranslatePoint(default, list).X > row.ActualWidth / 2;
+            var edge = row.TranslatePoint(new Point(isRightHalf ? row.ActualWidth : 0, 0), list);
+            indicate = indicator => indicator.ShowBox(new Rect(edge.X - (CardLineWidth / 2), edge.Y, CardLineWidth, row.ActualHeight));
+            return new ItemsDrop(items, list.ItemContainerGenerator.IndexFromContainer(row) + (isRightHalf ? 1 : 0));
+        }
+
         // Before the row under the pointer, or after it in its lower half.
         if (row is not null)
         {
@@ -131,6 +142,10 @@ public static class DropTarget
         indicate = indicator => indicator.ShowLine(endY);
         return new ItemsDrop(items, count);
     }
+
+    // Cards in several columns go to the left or right of each other instead of above or below.
+    private static bool IsBesideOthers(ListBox list, ListBoxItem row) =>
+        VisualTreeHelper.GetParent(row) is Panel panel && row.ActualWidth <= panel.ActualWidth / 2 && list.Items.Count > 1;
 
     private static bool IsFromList(ListBox list, IReadOnlyList<object> items) => list.Items.Contains(items[0]);
 

@@ -24,7 +24,7 @@ public sealed class QueueViewModelTests : IDisposable
         var store = new InMemoryPlaylistRepository();
         var library = new InMemoryLibraryRepository();
         _playlists = new PlaylistService(store, store, library, TimeProvider.System);
-        _queue = new QueueViewModel(_playback, _messenger, _shell, new TrackResolver(library, _playlists));
+        _queue = new QueueViewModel(_playback, _messenger, _shell, new TrackResolver(library, _playlists), new FakeThumbnailStore());
     }
 
     public void Dispose()

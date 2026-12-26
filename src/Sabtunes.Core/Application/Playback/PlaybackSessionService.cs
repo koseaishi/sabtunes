@@ -92,6 +92,17 @@ public sealed class PlaybackSessionService
         }
     }
 
+    /// <summary>Shows queued tracks with the tags the library has now, after a scan.</summary>
+    /// <returns>A task that completes once the queue is up to date.</returns>
+    public async Task RefreshTracksAsync()
+    {
+        var paths = _playback.Queue.Select(item => item.Track.Path).ToList();
+        if (paths.Count > 0)
+        {
+            _playback.UpdateTracks(await Task.Run(() => _repository.GetTracksByPath(paths)).ConfigureAwait(true));
+        }
+    }
+
     private static int IndexOf(IReadOnlyList<QueueItem> queue, QueueItem item)
     {
         for (var i = 0; i < queue.Count; i++)

@@ -16,9 +16,11 @@ public sealed class StoragePaths
         DataRoot = dataRoot;
         DatabasePath = Path.Join(dataRoot, "library.db");
         ThumbnailRoot = Path.Join(dataRoot, "thumbs");
+        PlaylistCoverRoot = Path.Join(dataRoot, "playlist-covers");
         SettingsPath = Path.Join(dataRoot, "settings.json");
         ActiveThemePath = Path.Join(dataRoot, "theme.json");
         ThemesRoot = Path.Join(dataRoot, "themes");
+        LastFmAccountPath = Path.Join(dataRoot, "lastfm.dat");
     }
 
     /// <summary>Gets the folder that holds all app data.</summary>
@@ -30,6 +32,9 @@ public sealed class StoragePaths
     /// <summary>Gets the root of the sharded thumbnail cache.</summary>
     public string ThumbnailRoot { get; }
 
+    /// <summary>Gets the folder of the covers drawn for playlists.</summary>
+    public string PlaylistCoverRoot { get; }
+
     /// <summary>Gets the user settings file path.</summary>
     public string SettingsPath { get; }
 
@@ -38,6 +43,9 @@ public sealed class StoragePaths
 
     /// <summary>Gets the folder of the user's saved themes.</summary>
     public string ThemesRoot { get; }
+
+    /// <summary>Gets the encrypted file that holds the connected Last.fm profile.</summary>
+    public string LastFmAccountPath { get; }
 
     /// <summary>Creates the default paths under <c>%APPDATA%\Sabtunes</c>.</summary>
     /// <returns>The default storage paths.</returns>

@@ -62,6 +62,10 @@ public sealed class ThemeCatalogTests
         Assert.Equal("13.5", ThemeCatalog.Normalize(ThemeCatalog.Get(ThemeKeys.BaseFontSize), "13.4"));
 
     [Fact]
+    public void Normalize_Number_WithAPrecision_KeepsValuesFinerThanTheStep() =>
+        Assert.Equal("38.47", ThemeCatalog.Normalize(ThemeCatalog.Get(ThemeKeys.PlaylistAlbumShare), "38.468"));
+
+    [Fact]
     public void Normalize_Choice_MatchesIgnoringCase() =>
         Assert.Equal("BetweenItemsOnly", ThemeCatalog.Normalize(ThemeCatalog.Get(ThemeKeys.GridSpacing), "betweenitemsonly"));
 

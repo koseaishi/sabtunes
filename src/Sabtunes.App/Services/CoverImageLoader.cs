@@ -16,7 +16,8 @@ namespace Sabtunes.App.Services;
 /// The last few covers are kept, so going back to an album shows its cover at once. The cache is used on the UI
 /// thread only: lookups happen there and loads add to it after they resume there.
 /// </remarks>
-public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, IRecipient<ArtworkUpdatedMessage>
+public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, IRecipient<ArtworkUpdatedMessage>,
+    IRecipient<TagsChangedMessage>
 {
     // Sharp at the panel's widest on a 2x display, without holding a 3000 px scan in memory.
     private const int DecodePixelWidth = 800;
@@ -48,6 +49,16 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, I
 
     /// <inheritdoc />
     public void Receive(ArtworkUpdatedMessage message) => ForgetCovers();
+
+    /// <inheritdoc />
+    public void Receive(TagsChangedMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        if (message.HasNewCover)
+        {
+            ForgetCovers();
+        }
+    }
 
     /// <summary>Loads the cover, or <see langword="null"/> when the album has none or it cannot be decoded.</summary>
     public Task<ImageSource?> LoadAsync(string trackPath)

@@ -155,14 +155,17 @@ public static class ThemeKeys
     /// <summary>Toolbar padding.</summary>
     public const string ToolbarPadding = "layout.toolbarPadding";
 
+    /// <summary>Whether the library panel is shown. Named after the sidebar it was, as saved themes know it.</summary>
+    public const string ShowLibraryPanel = "layout.showSidebar";
+
+    /// <summary>The library panel's width.</summary>
+    public const string LibraryPanelWidth = "layout.sidebarWidth";
+
+    /// <summary>Whether playlists are shown as large covers instead of a list.</summary>
+    public const string PlaylistGrid = "layout.playlistGrid";
+
     /// <summary>Album panel width.</summary>
     public const string AlbumPanelWidth = "layout.albumPanelWidth";
-
-    /// <summary>Whether the playlists sidebar is shown.</summary>
-    public const string ShowSidebar = "layout.showSidebar";
-
-    /// <summary>The playlists sidebar's width.</summary>
-    public const string SidebarWidth = "layout.sidebarWidth";
 
     /// <summary>Album panel cover size.</summary>
     public const string AlbumCoverSize = "layout.albumCoverSize";
@@ -211,6 +214,15 @@ public static class ThemeKeys
 
     /// <summary>Width of the track number column.</summary>
     public const string NumberColumnWidth = "list.numberWidth";
+
+    /// <summary>The album column's share of the width titles and albums have in a playlist, in percent.</summary>
+    public const string PlaylistAlbumShare = "list.playlistAlbumShare";
+
+    /// <summary>Width of a playlist's play count column.</summary>
+    public const string PlaylistPlaysWidth = "list.playlistPlaysWidth";
+
+    /// <summary>Width of a playlist's song length column.</summary>
+    public const string PlaylistLengthWidth = "list.playlistLengthWidth";
 
     /// <summary>Show the artist line under track titles.</summary>
     public const string ShowTrackArtist = "list.showArtist";

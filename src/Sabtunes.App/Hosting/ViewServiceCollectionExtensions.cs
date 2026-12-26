@@ -3,7 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
+using Sabtunes.App.ViewModels.Scrobbling;
+using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.ViewModels.Studio;
+using Sabtunes.App.ViewModels.Tags;
 using Sabtunes.App.Views;
 
 namespace Sabtunes.App.Hosting;
@@ -30,6 +33,20 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<IPlaylistFiles, WpfPlaylistFiles>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistsViewModel>();
+        services.AddSingleton<PlaylistCoverUpdater>();
+        services.AddTransient<TagEditorViewModel>();
+        services.AddSingleton<AppearanceViewModel>();
+        services.AddSingleton<HotkeysViewModel>();
+        services.AddSingleton<IHotkeyRegistrar, WindowsHotkeyRegistrar>();
+        services.AddSingleton<GlobalHotkeys>();
+        services.AddSingleton<WindowHotkeys>();
+        services.AddSingleton<LastFmViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<IToolWindows>(provider => new WpfToolWindows(
+            provider.GetRequiredService<TagEditorViewModel>,
+            provider.GetRequiredService<SettingsViewModel>,
+            provider.GetRequiredService<ThemeStudioLauncher>()));
+        services.AddSingleton<LibraryToolsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 

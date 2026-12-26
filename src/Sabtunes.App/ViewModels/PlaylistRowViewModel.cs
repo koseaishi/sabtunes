@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
 
@@ -10,17 +11,19 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class PlaylistRowViewModel : ObservableObject
 {
+    private readonly IThumbnailStore _thumbnails;
+
     [ObservableProperty]
     private bool _isPlaying;
 
-    public PlaylistRowViewModel(int number, int position, Track track, TrackPlayStats? stats)
+    public PlaylistRowViewModel(int number, PlaylistEntry entry, TrackPlayStats? stats, IThumbnailStore thumbnails)
     {
-        ArgumentNullException.ThrowIfNull(track);
+        ArgumentNullException.ThrowIfNull(entry);
 
         Number = number.ToString(CultureInfo.InvariantCulture);
-        Position = position;
-        Track = track;
-        Duration = TimeFormat.Format(track.Duration);
+        _thumbnails = thumbnails;
+        Entry = entry;
+        Duration = TimeFormat.Format(entry.Track.Duration);
         Plays = stats is { PlayCount: > 0 } ? stats.PlayCount.ToString(CultureInfo.InvariantCulture) : "";
         PlaysTip = stats is null
             ? "Never played"
@@ -31,12 +34,12 @@ public sealed partial class PlaylistRowViewModel : ObservableObject
     public string Number { get; }
 
     /// <summary>Gets the song's place in the playlist's stored entries (missing files keep their places).</summary>
-    public int Position { get; }
+    public int Position => Entry.Position;
 
-    public Track Track { get; }
+    public Track Track => Entry.Track;
 
     /// <summary>Gets the entry this row shows, for edits that check it is still where it was.</summary>
-    public PlaylistEntry Entry => new(Position, Track);
+    public PlaylistEntry Entry { get; }
 
     public string Title => Track.Title;
 
@@ -46,8 +49,14 @@ public sealed partial class PlaylistRowViewModel : ObservableObject
 
     public string Duration { get; }
 
+    /// <summary>Gets the album's cover. A new reference each time, so a refreshed row loads its image again.</summary>
+    public ThumbnailReference Thumbnail => new(_thumbnails.GetThumbnailPath(Track.AlbumKey));
+
     /// <summary>Gets the play count, or empty when never played.</summary>
     public string Plays { get; }
 
     public string PlaysTip { get; }
+
+    /// <summary>Shows the cover again after thumbnails changed.</summary>
+    public void RefreshCover() => OnPropertyChanged(nameof(Thumbnail));
 }

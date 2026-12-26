@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Sabtunes.App.Controls;
 using static Sabtunes.App.Views.VisualTreeSearch;
@@ -28,10 +29,16 @@ internal sealed class GridAnchor
     {
         _grid = grid;
 
-        // The user moving through the grid always wins.
+        // The user moving through the grid always wins. Shift alone moves nothing, and is held while peeking (AlbumPeek).
         grid.PreviewMouseWheel += (_, _) => Release();
         grid.PreviewMouseDown += (_, _) => Release();
-        grid.PreviewKeyDown += (_, _) => Release();
+        grid.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.LeftShift or Key.RightShift))
+            {
+                Release();
+            }
+        };
     }
 
     /// <summary>Gets where a tile is drawn, measured from the top of the grid's visible area.</summary>

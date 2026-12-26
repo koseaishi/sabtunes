@@ -91,7 +91,7 @@ public sealed class BoxSelectionTests
             var run = new Run("match");
             var text = new TextBlock();
             text.Inlines.Add(run);
-            return DragItems.ParentOf(run) == text;
+            return VisualTreeSearch.ParentOf(run) == text;
         });
 
         Assert.True(parent);

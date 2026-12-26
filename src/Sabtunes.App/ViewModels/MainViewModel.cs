@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -10,6 +9,7 @@ using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Core.Application.Settings;
 
 namespace Sabtunes.App.ViewModels;
@@ -22,7 +22,6 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private const string LoadingStatus = "Loading library…";
     private const string LookingForChangesStatus = "Looking for changes…";
-    private const string NoFoldersStatus = "Add a music folder to get started";
     private const string ScanCancelledStatus = "Scan cancelled";
     private const string ReadingTagsActivity = "Reading tags";
     private const string UpdatingArtworkActivity = "Updating artwork";
@@ -33,6 +32,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IThumbnailStore _thumbnailStore;
     private readonly UserSettingsService _settings;
     private readonly PlaybackSessionService _session;
+    private readonly ScrobbleService _scrobbling;
     private readonly IFolderPicker _folderPicker;
     private readonly IMessenger _messenger;
     private readonly ILogger<MainViewModel> _logger;
@@ -86,6 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
         IThumbnailStore thumbnailStore,
         UserSettingsService settings,
         PlaybackSessionService session,
+        ScrobbleService scrobbling,
         IFolderPicker folderPicker,
         IMessenger messenger,
         PlayerViewModel player,
@@ -94,6 +95,7 @@ public sealed partial class MainViewModel : ObservableObject
         QueueViewModel queue,
         PanelLayoutViewModel layout,
         PlaylistsViewModel playlists,
+        LibraryToolsViewModel tools,
         ThemeService themes,
         ILogger<MainViewModel> logger)
     {
@@ -108,18 +110,21 @@ public sealed partial class MainViewModel : ObservableObject
         Queue = queue;
         Layout = layout;
         Playlists = playlists;
+        Tools = tools;
         _scanService = scanService;
         _artworkService = artworkService;
         _repository = repository;
         _thumbnailStore = thumbnailStore;
         _settings = settings;
         _session = session;
+        _scrobbling = scrobbling;
         _folderPicker = folderPicker;
         _messenger = messenger;
         _logger = logger;
 
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbum(message.AlbumKey));
         _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.StartRescanAsync());
+        _messenger.Register<MainViewModel, TagsChangedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
     }
 
     /// <summary>Raised when an album was opened from elsewhere, so the view scrolls the grid to it.</summary>
@@ -136,6 +141,8 @@ public sealed partial class MainViewModel : ObservableObject
     public PanelLayoutViewModel Layout { get; }
 
     public PlaylistsViewModel Playlists { get; }
+
+    public LibraryToolsViewModel Tools { get; }
 
     /// <summary>Stops any running scan; called when the window closes.</summary>
     public void CancelBackgroundWork() => RescanCommand.Cancel();
@@ -271,6 +278,7 @@ public sealed partial class MainViewModel : ObservableObject
             return _settings.Current;
         });
 
+        _scrobbling.Start();
         MusicFolders = settings.MusicFolders;
         await Player.RestoreAsync(settings);
         SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
@@ -286,6 +294,18 @@ public sealed partial class MainViewModel : ObservableObject
         RescanCommand.IsRunning
             ? RescanCommand.ExecutionTask ?? Task.CompletedTask
             : RescanCommand.ExecuteAsync(null);
+
+    // A scan already running may be past the edited files, so it does not count.
+    private async Task RescanAfterEditAsync()
+    {
+        if (RescanCommand.ExecutionTask is { IsCompleted: false } running)
+        {
+            // Not awaited itself: its failure is reported where it was started.
+            await Task.WhenAny(running);
+        }
+
+        await StartRescanAsync();
+    }
 
     // One command for the whole library (no parameter) and for the grid's selected albums, so the two never run
     // at the same time and share the Cancel button.
@@ -353,7 +373,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         StatusText = LookingForChangesStatus;
         var roots = MusicFolders;
-        var progress = new Progress<ScanProgress>(report => StatusText = FormatProgress(ReadingTagsActivity, report));
+        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(ReadingTagsActivity, report));
 
         var result = await Task.Run(() => _scanService.ScanAsync(roots, progress, cancellationToken), cancellationToken);
         await ShowScannedTracksAsync(result);
@@ -363,7 +383,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         StatusText = LookingForChangesStatus;
         var roots = MusicFolders;
-        var progress = new Progress<ScanProgress>(report => StatusText = FormatProgress(ReadingTagsActivity, report));
+        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(ReadingTagsActivity, report));
 
         var result = await Task.Run(() => _scanService.RescanAlbumsAsync(albumIds, roots, progress, cancellationToken), cancellationToken);
         await ShowScannedTracksAsync(result);
@@ -375,12 +395,14 @@ public sealed partial class MainViewModel : ObservableObject
         {
             await ReloadAlbumsAsync();
             await Playlists.View.ReloadAfterScanAsync();
+            _messenger.Send(new LibraryChangedMessage());
+            await _session.RefreshTracksAsync();
         }
     }
 
     private async Task UpdateArtworkAsync(CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(report => StatusText = FormatProgress(UpdatingArtworkActivity, report));
+        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(UpdatingArtworkActivity, report));
 
         var processed = await Task.Run(() => _artworkService.UpdateThumbnails(progress, cancellationToken), cancellationToken);
         if (processed > 0)
@@ -461,20 +483,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private string DescribeLibrary()
-    {
-        if (MusicFolders.Count == 0 && _allAlbums.Count == 0)
-        {
-            return NoFoldersStatus;
-        }
-
-        return Albums.Count == _allAlbums.Count
-            ? string.Create(CultureInfo.CurrentCulture, $"{_allAlbums.Count:N0} albums")
-            : string.Create(CultureInfo.CurrentCulture, $"{Albums.Count:N0} of {_allAlbums.Count:N0} albums");
-    }
-
-    private static string FormatProgress(string activity, ScanProgress report) =>
-        string.Create(CultureInfo.CurrentCulture, $"{activity}… {report.Processed:N0} of {report.Total:N0}");
+    private string DescribeLibrary() => LibraryStatus.DescribeAlbums(Albums.Count, _allAlbums.Count, hasFolders: MusicFolders.Count > 0);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {AlbumCount} albums in {ElapsedMs} ms")]
     private partial void LogAlbumsLoaded(int albumCount, long elapsedMs);

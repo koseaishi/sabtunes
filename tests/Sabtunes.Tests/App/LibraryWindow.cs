@@ -27,12 +27,15 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
 
     private readonly TemporaryDirectory _directory = new();
     private PlaylistService? _playlists;
+    private IServiceProvider? _services;
 
     public FakeAudioFileSource Files { get; } = new();
 
     public FakeTagReader Tags { get; } = new();
 
     public GatedArtworkReader Artwork { get; } = new();
+
+    public FakeHotkeyRegistrar Hotkeys { get; } = new();
 
     public WeakReferenceMessenger Messenger { get; } = new();
 
@@ -48,6 +51,10 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         _directory.Dispose();
     }
 
+    /// <summary>Gets one of the open window's services.</summary>
+    public T Get<T>()
+        where T : notnull => (_services ?? throw new InvalidOperationException("The window is not open.")).GetRequiredService<T>();
+
     public static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow + Timeout;
@@ -62,6 +69,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     {
         using var bindingErrors = BindingErrorListener.Attach();
         await using var services = BuildServices();
+        _services = services;
         _playlists = services.GetRequiredService<PlaylistService>();
         var viewModel = services.GetRequiredService<MainViewModel>();
         var window = services.GetRequiredService<MainWindow>();
@@ -101,6 +109,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSingleton<ITagReader>(Tags);
         services.AddSingleton<IArtworkReader>(Artwork);
         services.AddSingleton<IShell>(new RecordingShell());
+        services.AddSingleton<IHotkeyRegistrar>(Hotkeys);
         services.AddSingleton(wpf.Themes);
 
         var provider = services.BuildServiceProvider();

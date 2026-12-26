@@ -65,6 +65,25 @@ public sealed class PlaybackSessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RefreshTracksAsync_TagsEdited_UpdatesTheQueueWithoutChangingTheTrack()
+    {
+        await _playback.PlayAsync(TestTracks.Many("a.flac", "b.flac"), 0);
+        var item = _playback.CurrentItem;
+        var changes = new List<string>();
+        _playback.CurrentTrackChanged += (_, _) => changes.Add("track");
+        _playback.TrackDetailsChanged += (_, _) => changes.Add("details");
+        _repository.UpsertTracks([TestTracks.Create("a.flac") with { Title = "Corrected" }]);
+
+        await _session.RefreshTracksAsync();
+        await _session.RefreshTracksAsync();
+
+        Assert.Same(item, _playback.CurrentItem);
+        Assert.Equal("Corrected", _playback.CurrentTrack?.Title);
+        Assert.Equal(["details"], changes);
+        Assert.Single(_engine.Played);
+    }
+
+    [Fact]
     public async Task Capture_AfterRestore_GivesTheSameSession()
     {
         await _session.RestoreAsync(new PlaybackSession(["b.flac", "a.flac"], CurrentIndex: 1, PositionSeconds: 5));

@@ -10,7 +10,7 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The playlists sidebar: the list, making, renaming, deleting, ordering, importing and exporting playlists,
+/// The library panel: the list, making, renaming, deleting, ordering, importing and exporting playlists,
 /// and which playlist (if any) is open in the middle of the window.
 /// </summary>
 public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
@@ -22,6 +22,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     private readonly PlaybackService _playback;
     private readonly TrackResolver _resolver;
     private readonly IPlaylistFiles _files;
+    private readonly ICoverFilePicker _pictures;
     private readonly ILogger<PlaylistsViewModel> _logger;
 
     [ObservableProperty]
@@ -42,6 +43,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         PlaybackService playback,
         TrackResolver resolver,
         IPlaylistFiles files,
+        ICoverFilePicker pictures,
         PlaylistViewModel view,
         ILogger<PlaylistsViewModel> logger)
     {
@@ -49,10 +51,14 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         _playback = playback;
         _resolver = resolver;
         _files = files;
+        _pictures = pictures;
         _logger = logger;
         View = view;
         _playlists.PlaylistsChanged += OnPlaylistsChanged;
     }
+
+    /// <summary>Raised when the list has something to show: a playlist that waits for its name, or a problem.</summary>
+    public event EventHandler? AttentionNeeded;
 
     public ObservableCollection<PlaylistItemViewModel> Items { get; } = [];
 
@@ -121,6 +127,24 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private async Task ChoosePictureAsync(PlaylistItemViewModel? item)
+    {
+        if (item is not null && _pictures.PickImage(Path.GetDirectoryName(item.Playlist.PicturePath)) is { } picture)
+        {
+            await _playlists.SetPictureAsync(item.Playlist, picture);
+        }
+    }
+
+    [RelayCommand]
+    private async Task UseSongCoversAsync(PlaylistItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            await _playlists.SetPictureAsync(item.Playlist, path: null);
+        }
+    }
+
+    [RelayCommand]
     private async Task ImportAsync()
     {
         Notice = "";
@@ -136,7 +160,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 LogImportFailed(path, ex);
-                Notice = $"Could not import {Path.GetFileName(path)}";
+                Report($"Could not import {Path.GetFileName(path)}");
             }
         }
 
@@ -149,6 +173,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ExportAsync(PlaylistItemViewModel? item)
     {
+        Notice = "";
         if (item is null || _files.PickExportPath(item.Name) is not { } path)
         {
             return;
@@ -158,17 +183,16 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         {
             var contents = await _playlists.GetContentsAsync(item.Playlist);
             await _files.WriteAsync(path, M3uFormat.Write(contents.Entries.Select(entry => entry.Track)));
-            Notice = "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogExportFailed(path, ex);
-            Notice = $"Could not export {item.Name}";
+            Report($"Could not export {item.Name}");
         }
     }
 
     [RelayCommand]
-    private static void BeginRename(PlaylistItemViewModel? item)
+    private void BeginRename(PlaylistItemViewModel? item)
     {
         // F2 while already renaming must not throw away what was typed.
         if (item is null || item.IsRenaming)
@@ -178,6 +202,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
 
         item.EditName = item.Name;
         item.IsRenaming = true;
+
+        // The name is typed in the list, also for a playlist made from the album grid.
+        AttentionNeeded?.Invoke(this, EventArgs.Empty);
     }
 
     [RelayCommand]
@@ -211,12 +238,13 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         }
     }
 
+    // One playlist's button, or Escape for whichever is asking: that need not be the open one.
     [RelayCommand]
-    private static void CancelDelete(PlaylistItemViewModel? item)
+    private void CancelDelete(PlaylistItemViewModel? item)
     {
-        if (item is not null)
+        foreach (var asking in Items.Where(other => item is null || other == item))
         {
-            item.IsConfirmingDelete = false;
+            asking.IsConfirmingDelete = false;
         }
     }
 
@@ -276,7 +304,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         BeginRename(Find(playlist));
     }
 
-    // Playlists dropped in the sidebar move; songs and albums dropped onto a playlist are added to it.
+    // Playlists dropped in the list move; songs and albums dropped onto a playlist are added to it.
     [RelayCommand(CanExecute = nameof(CanDrop))]
     private async Task DropAsync(ItemsDrop? drop)
     {
@@ -302,6 +330,12 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         drop is not null
         && (drop.Items.All(item => item is PlaylistItemViewModel) || drop.Target is PlaylistItemViewModel { IsAuto: false });
 
+    private void Report(string problem)
+    {
+        Notice = problem;
+        AttentionNeeded?.Invoke(this, EventArgs.Empty);
+    }
+
     partial void OnSelectedItemChanged(PlaylistItemViewModel? value)
     {
         if (value is null)
@@ -324,7 +358,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             LogOpenFailed(playlist.Name, ex);
-            Notice = $"Could not open {playlist.Name}";
+            Report($"Could not open {playlist.Name}");
         }
     }
 

@@ -1,0 +1,36 @@
+using System.Globalization;
+using Sabtunes.Core.Application.Library;
+
+namespace Sabtunes.App.ViewModels;
+
+/// <summary>
+/// The wording of the library's status line.
+/// </summary>
+internal static class LibraryStatus
+{
+    private const string NoFolders = "Add a music folder in Settings";
+
+    /// <summary>Describes how many albums are shown.</summary>
+    /// <param name="shown">The albums in the grid.</param>
+    /// <param name="total">The albums in the library.</param>
+    /// <param name="hasFolders">Whether there are music folders.</param>
+    /// <returns>The status line.</returns>
+    public static string DescribeAlbums(int shown, int total, bool hasFolders)
+    {
+        if (!hasFolders && total == 0)
+        {
+            return NoFolders;
+        }
+
+        return shown == total
+            ? string.Create(CultureInfo.CurrentCulture, $"{total:N0} albums")
+            : string.Create(CultureInfo.CurrentCulture, $"{shown:N0} of {total:N0} albums");
+    }
+
+    /// <summary>Describes how far something is.</summary>
+    /// <param name="activity">What is being done.</param>
+    /// <param name="progress">How far it is.</param>
+    /// <returns>The status line.</returns>
+    public static string DescribeProgress(string activity, ScanProgress progress) =>
+        string.Create(CultureInfo.CurrentCulture, $"{activity}… {progress.Processed:N0} of {progress.Total:N0}");
+}

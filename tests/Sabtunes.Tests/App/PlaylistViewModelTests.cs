@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Sabtunes.App.Services;
@@ -20,7 +21,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     private readonly PlaylistService _service;
     private readonly PlaybackService _playback;
     private readonly PlaylistViewModel _view;
-    private readonly PlaylistsViewModel _sidebar;
+    private readonly PlaylistsViewModel _panel;
     private readonly RecordingPlaylistFiles _files = new();
 
     public PlaylistViewModelTests()
@@ -33,13 +34,13 @@ public sealed class PlaylistViewModelTests : IDisposable
         _service = new PlaylistService(_store, _store, _library, TimeProvider.System);
         _playback = new PlaybackService(_engine, Options.Create(new PlaybackOptions()), NullLogger<PlaybackService>.Instance);
         var resolver = new TrackResolver(_library, _service);
-        _view = new PlaylistViewModel(_service, _playback, resolver, new RecordingShell(), NullLogger<PlaylistViewModel>.Instance);
-        _sidebar = new PlaylistsViewModel(_service, _playback, resolver, _files, _view, NullLogger<PlaylistsViewModel>.Instance);
+        _view = new PlaylistViewModel(_service, _playback, resolver, new RecordingShell(), new FakeThumbnailStore(), new WeakReferenceMessenger(), NullLogger<PlaylistViewModel>.Instance);
+        _panel = new PlaylistsViewModel(_service, _playback, resolver, _files, new NoPictures(), _view, NullLogger<PlaylistsViewModel>.Instance);
     }
 
     public void Dispose()
     {
-        _sidebar.Dispose();
+        _panel.Dispose();
         _view.Dispose();
         _playback.Dispose();
         _engine.Dispose();
@@ -48,13 +49,27 @@ public sealed class PlaylistViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Edits_WithACopyFromBeforeAnotherEdit_KeepThatEdit()
+    {
+        var before = await _service.CreateAsync(rule: new AutoPlaylistRule { AddedWithinDays = 30 });
+
+        await _service.SetPictureAsync(before, @"C:\Pictures\mix.png");
+        await _service.RenameAsync(before, "Mix");
+        await _service.SetRuleAsync(before, new AutoPlaylistRule { AddedWithinDays = 7 });
+
+        var after = Assert.Single(_service.Playlists);
+        Assert.Equal(("Mix", @"C:\Pictures\mix.png", 7), (after.Name, after.PicturePath, after.Rule?.AddedWithinDays));
+        Assert.Equal(after, Assert.Single(_store.GetPlaylists()));
+    }
+
+    [Fact]
     public async Task NewPlaylistFromSelection_AddsTheSongsAndAsksForAName()
     {
-        await _sidebar.LoadAsync();
+        await _panel.LoadAsync();
 
-        await _sidebar.AddToPlaylistCommand.ExecuteAsync(new PlaylistAddition(null, [Row("b"), Row("a")]));
+        await _panel.AddToPlaylistCommand.ExecuteAsync(new PlaylistAddition(null, [Row("b"), Row("a")]));
 
-        var item = Assert.Single(_sidebar.Items);
+        var item = Assert.Single(_panel.Items);
         Assert.True(item.IsRenaming);
         Assert.Equal(PlaylistService.NewPlaylistName, item.EditName);
         Assert.Equal([@"C:\M\b.flac", @"C:\M\a.flac"], await PathsOf(item.Playlist));
@@ -63,16 +78,16 @@ public sealed class PlaylistViewModelTests : IDisposable
     [Fact]
     public async Task Rename_CommitsOnceAndKeepsTheSelection()
     {
-        await _sidebar.LoadAsync();
-        await _sidebar.NewPlaylistCommand.ExecuteAsync(null);
-        var item = _sidebar.SelectedItem!;
+        await _panel.LoadAsync();
+        await _panel.NewPlaylistCommand.ExecuteAsync(null);
+        var item = _panel.SelectedItem!;
 
         item.EditName = "  Road trip ";
-        await _sidebar.CommitRenameCommand.ExecuteAsync(item);
-        await _sidebar.CommitRenameCommand.ExecuteAsync(item);
+        await _panel.CommitRenameCommand.ExecuteAsync(item);
+        await _panel.CommitRenameCommand.ExecuteAsync(item);
 
         Assert.Equal("Road trip", item.Name);
-        Assert.Same(item, _sidebar.SelectedItem);
+        Assert.Same(item, _panel.SelectedItem);
         Assert.Equal("Road trip", _view.Title);
     }
 
@@ -116,8 +131,8 @@ public sealed class PlaylistViewModelTests : IDisposable
     [Fact]
     public async Task AutoPlaylist_RefusesDropsAndRemoval()
     {
-        await _sidebar.LoadAsync();
-        await _sidebar.NewAutoPlaylistCommand.ExecuteAsync(null);
+        await _panel.LoadAsync();
+        await _panel.NewAutoPlaylistCommand.ExecuteAsync(null);
 
         Assert.True(_view.IsAuto);
         Assert.True(_view.IsEditingRule);
@@ -126,37 +141,67 @@ public sealed class PlaylistViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task SidebarDrop_SongsGoIntoTheRow_PlaylistsMove()
+    public async Task LibraryPanelDrop_SongsGoIntoTheRow_PlaylistsMove()
     {
-        await _sidebar.LoadAsync();
+        await _panel.LoadAsync();
         var first = await _service.CreateAsync("First");
         await _service.CreateAsync("Second");
         var auto = await _service.CreateAsync("Auto", new AutoPlaylistRule());
 
-        Assert.False(_sidebar.DropCommand.CanExecute(new ItemsDrop([Row("a")], 2, _sidebar.Items[2])));
-        Assert.False(_sidebar.DropCommand.CanExecute(new ItemsDrop([Row("a")], 0)));
+        Assert.False(_panel.DropCommand.CanExecute(new ItemsDrop([Row("a")], 2, _panel.Items[2])));
+        Assert.False(_panel.DropCommand.CanExecute(new ItemsDrop([Row("a")], 0)));
 
-        await _sidebar.DropCommand.ExecuteAsync(new ItemsDrop([Row("a")], 0, _sidebar.Items[0]));
-        await _sidebar.DropCommand.ExecuteAsync(new ItemsDrop([_sidebar.Items[2]], 0));
+        await _panel.DropCommand.ExecuteAsync(new ItemsDrop([Row("a")], 0, _panel.Items[0]));
+        await _panel.DropCommand.ExecuteAsync(new ItemsDrop([_panel.Items[2]], 0));
 
         Assert.Equal([@"C:\M\a.flac"], await PathsOf(first));
-        Assert.Equal(["Auto", "First", "Second"], _sidebar.Items.Select(item => item.Name));
-        Assert.Equal(["First", "Second"], _sidebar.ManualItems.Select(item => item.Name));
-        Assert.Equal(auto.Id, _sidebar.Items[0].Playlist.Id);
+        Assert.Equal(["Auto", "First", "Second"], _panel.Items.Select(item => item.Name));
+        Assert.Equal(["First", "Second"], _panel.ManualItems.Select(item => item.Name));
+        Assert.Equal(auto.Id, _panel.Items[0].Playlist.Id);
+    }
+
+    [Fact]
+    public async Task Export_FailsTwice_AsksForAttentionBothTimes()
+    {
+        await _panel.LoadAsync();
+        await _panel.NewPlaylistCommand.ExecuteAsync(null);
+        _files.IsDiskFull = true;
+        var calls = 0;
+        _panel.AttentionNeeded += (_, _) => calls++;
+
+        await _panel.ExportCommand.ExecuteAsync(_panel.Items[0]);
+        await _panel.ExportCommand.ExecuteAsync(_panel.Items[0]);
+
+        Assert.Equal(2, calls);
+        Assert.NotEmpty(_panel.Notice);
+    }
+
+    [Fact]
+    public async Task Import_OneFileUnreadable_OpensTheOtherAndKeepsTheNotice()
+    {
+        await _panel.LoadAsync();
+        _files.Imports["D:\\Lists\\Bad.m3u8"] = "";
+        _files.Unreadable.Add("D:\\Lists\\Bad.m3u8");
+        _files.Imports["D:\\Lists\\Good.m3u8"] = "C:\\M\\a.flac";
+
+        await _panel.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal("Good", _panel.SelectedItem?.Name);
+        Assert.Contains("Bad.m3u8", _panel.Notice, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task ImportAndExport_RoundTripThroughM3u8()
     {
-        await _sidebar.LoadAsync();
+        await _panel.LoadAsync();
         _files.Imports["D:\\Lists\\Mix.m3u8"] = "#EXTM3U\r\nC:\\M\\c.flac\r\nC:\\M\\a.flac\r\n";
 
-        await _sidebar.ImportCommand.ExecuteAsync(null);
-        var item = Assert.Single(_sidebar.Items);
-        await _sidebar.ExportCommand.ExecuteAsync(item);
+        await _panel.ImportCommand.ExecuteAsync(null);
+        var item = Assert.Single(_panel.Items);
+        await _panel.ExportCommand.ExecuteAsync(item);
 
         Assert.Equal("Mix", item.Name);
-        Assert.Same(item, _sidebar.SelectedItem);
+        Assert.Same(item, _panel.SelectedItem);
         Assert.Equal([@"C:\M\c.flac", @"C:\M\a.flac"], M3uFormat.Parse(_files.Written.Single().Value, @"C:\"));
     }
 
@@ -164,12 +209,12 @@ public sealed class PlaylistViewModelTests : IDisposable
     public async Task DeletingTheOpenPlaylist_ShowsTheLibrary()
     {
         await OpenPlaylistAsync("a");
-        var item = _sidebar.SelectedItem!;
+        var item = _panel.SelectedItem!;
 
-        await _sidebar.ConfirmDeleteCommand.ExecuteAsync(item);
+        await _panel.ConfirmDeleteCommand.ExecuteAsync(item);
 
-        Assert.True(_sidebar.IsLibraryShown);
-        Assert.Empty(_sidebar.Items);
+        Assert.True(_panel.IsLibraryShown);
+        Assert.Empty(_panel.Items);
         Assert.Null(_view.Playlist);
     }
 
@@ -178,10 +223,10 @@ public sealed class PlaylistViewModelTests : IDisposable
 
     private async Task<Playlist> OpenPlaylistAsync(params string[] names)
     {
-        await _sidebar.LoadAsync();
+        await _panel.LoadAsync();
         var playlist = await _service.CreateAsync("Mine");
         await _service.AddAsync(playlist, names.Select(name => TestTracks.Create($@"C:\M\{name}.flac")).ToList());
-        _sidebar.SelectedItem = _sidebar.Items.Single(item => item.Playlist.Id == playlist.Id);
+        _panel.SelectedItem = _panel.Items.Single(item => item.Playlist.Id == playlist.Id);
         await WaitForRowsAsync(names.Count(name => name != "gone"));
         return playlist;
     }
@@ -200,9 +245,16 @@ public sealed class PlaylistViewModelTests : IDisposable
     // The stored entries, including ones whose files are not in the library.
     private Task<IReadOnlyList<string>> PathsOf(Playlist playlist) => Task.Run(() => _store.GetEntryPaths(playlist.Id));
 
+    private sealed class NoPictures : ICoverFilePicker
+    {
+        public string? PickImage(string? startFolder) => null;
+    }
+
     private sealed class RecordingPlaylistFiles : IPlaylistFiles
     {
         public Dictionary<string, string> Imports { get; } = [];
+
+        public HashSet<string> Unreadable { get; } = [];
 
         public Dictionary<string, string> Written { get; } = [];
 
@@ -210,10 +262,19 @@ public sealed class PlaylistViewModelTests : IDisposable
 
         public string? PickExportPath(string suggestedName) => $@"D:\Out\{suggestedName}.m3u8";
 
-        public Task<string> ReadAsync(string path) => Task.FromResult(Imports[path]);
+        public Task<string> ReadAsync(string path) => Unreadable.Contains(path)
+            ? Task.FromException<string>(new IOException("Unreadable"))
+            : Task.FromResult(Imports[path]);
+
+        public bool IsDiskFull { get; set; }
 
         public Task WriteAsync(string path, string content)
         {
+            if (IsDiskFull)
+            {
+                throw new IOException("Disk full");
+            }
+
             Written[path] = content;
             return Task.CompletedTask;
         }

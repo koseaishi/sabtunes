@@ -49,6 +49,19 @@ public sealed partial class ThemeResourcesTests
     }
 
     [Theory]
+    [InlineData("4", "0", 8, 0)]
+    [InlineData("12", "8", 32, 1)]
+    public void SeekTrack_IsAsThickAsBothVolumeBars(string barHeight, string gap, double expectedHeight, double expectedCorner)
+    {
+        var theme = Theme.Default.With(ThemeKeys.SliderTrackHeight, barHeight).With(ThemeKeys.VolumeMeterGap, gap);
+        object Create(string key) => ThemeResources.All.Single(resource => resource.Key == key).Create(theme);
+
+        Assert.Equal(expectedHeight, Create("SeekTrackHeight"));
+        Assert.Equal(new CornerRadius(expectedCorner), Create("SeekTrackCornerRadius"));
+        Assert.True((double)Create("SeekBarHeight") >= expectedHeight);
+    }
+
+    [Theory]
     [InlineData("20", "16", -6)]
     [InlineData("10", "16", -8)]
     [InlineData("20", "4", -4)]
@@ -70,6 +83,14 @@ public sealed partial class ThemeResourcesTests
     [InlineData("Themes/Theme.xaml")]
     [InlineData("Views/MainWindow.xaml")]
     [InlineData("Views/CaptionButtons.xaml")]
+    [InlineData("Views/LibraryPanel.xaml")]
+    [InlineData("Views/PlaylistColumns.xaml")]
+    [InlineData("Views/Tags/TagEditorWindow.xaml")]
+    [InlineData("Views/Settings/SettingsWindow.xaml")]
+    [InlineData("Views/Settings/LibraryPage.xaml")]
+    [InlineData("Views/Settings/LastFmPage.xaml")]
+    [InlineData("Views/Settings/HotkeysPage.xaml")]
+    [InlineData("Views/Settings/AppearancePage.xaml")]
     public void EveryDynamicResourceKey_IsProvidedByTheTheme(string relativePath)
     {
         var provided = ThemeResources.All.Select(resource => resource.Key).ToHashSet(StringComparer.Ordinal);

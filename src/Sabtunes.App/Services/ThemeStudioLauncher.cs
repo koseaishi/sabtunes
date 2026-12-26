@@ -29,12 +29,7 @@ public sealed class ThemeStudioLauncher
 
         if (_window is { } open)
         {
-            if (open.WindowState == WindowState.Minimized)
-            {
-                open.WindowState = WindowState.Normal;
-            }
-
-            open.Activate();
+            open.BringForward();
             return;
         }
 

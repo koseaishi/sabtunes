@@ -32,7 +32,10 @@ internal sealed partial class LibraryRepository
 
     // One row per album key: display values and cover track come from the album's first track
     // (lowest disc, then track number); year and modification time are the album-wide maximum.
+    // A new album is as old as its oldest track: it can be an old one under a corrected name.
     private const string RebuildAlbumsSql = """
+        UPDATE tracks SET date_added_ticks = $now_ticks WHERE date_added_ticks IS NULL;
+
         WITH ranked AS (
             SELECT
                 album_key,
@@ -42,11 +45,12 @@ internal sealed partial class LibraryRepository
                 ROW_NUMBER() OVER (PARTITION BY album_key ORDER BY disc_number, track_number, path) AS album_rank,
                 MAX(year) OVER (PARTITION BY album_key) AS album_year,
                 COUNT(*) OVER (PARTITION BY album_key) AS track_count,
-                MAX(modified_ticks) OVER (PARTITION BY album_key) AS source_modified_ticks
+                MAX(modified_ticks) OVER (PARTITION BY album_key) AS source_modified_ticks,
+                MIN(date_added_ticks) OVER (PARTITION BY album_key) AS date_added_ticks
             FROM tracks
         )
         INSERT INTO albums (key, album_artist, title, year, track_count, cover_track_path, source_modified_ticks, date_added_ticks)
-        SELECT album_key, album_artist, album, album_year, track_count, path, source_modified_ticks, $now_ticks
+        SELECT album_key, album_artist, album, album_year, track_count, path, source_modified_ticks, date_added_ticks
         FROM ranked
         WHERE album_rank = 1
         ON CONFLICT (key) DO UPDATE SET

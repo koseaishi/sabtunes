@@ -1,4 +1,5 @@
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Tags;
 using TagLib;
 
 namespace Sabtunes.Infrastructure.Tags;
@@ -8,8 +9,6 @@ namespace Sabtunes.Infrastructure.Tags;
 /// </summary>
 internal sealed class TagLibTagReader : ITagReader
 {
-    private const string MultiValueSeparator = "; ";
-
     public TrackTags Read(string path)
     {
         try
@@ -20,13 +19,13 @@ internal sealed class TagLibTagReader : ITagReader
             return new TrackTags
             {
                 Title = tag.Title ?? "",
-                Artist = string.Join(MultiValueSeparator, tag.Performers),
-                AlbumArtist = string.Join(MultiValueSeparator, tag.AlbumArtists),
+                Artist = ArtistTags.ReadPerformers(file),
+                AlbumArtist = ArtistTags.ReadAlbumArtists(file),
                 Album = tag.Album ?? "",
                 DiscNumber = (int)tag.Disc,
                 TrackNumber = (int)tag.Track,
                 Year = (int)tag.Year,
-                Genre = string.Join(MultiValueSeparator, tag.Genres),
+                Genre = TagText.Join(tag.Genres),
                 Duration = file.Properties?.Duration ?? TimeSpan.Zero,
                 ReplayGainTrackDb = ToGain(tag.ReplayGainTrackGain),
                 ReplayGainAlbumDb = ToGain(tag.ReplayGainAlbumGain),

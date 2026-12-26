@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.App.ViewModels;
@@ -13,12 +14,16 @@ namespace Sabtunes.App.ViewModels;
 /// The play queue panel: what was played, what plays now and what comes next. Entries playback jumped past are left
 /// out; they are not part of what was played, and "previous" still reaches them.
 /// </summary>
-public sealed partial class QueueViewModel : ObservableObject, IDisposable
+public sealed partial class QueueViewModel : ObservableObject, IRecipient<ThumbnailsReplacedMessage>, IDisposable
 {
+    // Room for two digits from the start, so that covers do not move when a short queue grows.
+    private const int MinPositionDigits = 2;
+
     private readonly PlaybackService _playback;
     private readonly IMessenger _messenger;
     private readonly IShell _shell;
     private readonly TrackResolver _resolver;
+    private readonly IThumbnailStore _thumbnails;
     private readonly Dictionary<QueueItem, QueueRowViewModel> _rowsByItem = [];
 
     [ObservableProperty]
@@ -30,14 +35,22 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _summary = "";
 
-    public QueueViewModel(PlaybackService playback, IMessenger messenger, IShell shell, TrackResolver resolver)
+    // As wide as the highest position; gives the position column the same width in every row.
+    [ObservableProperty]
+    private string _widestPosition = new('0', MinPositionDigits);
+
+    public QueueViewModel(
+        PlaybackService playback, IMessenger messenger, IShell shell, TrackResolver resolver, IThumbnailStore thumbnails)
     {
         _playback = playback;
         _messenger = messenger;
         _resolver = resolver;
         _shell = shell;
+        _thumbnails = thumbnails;
         _playback.QueueChanged += OnQueueChanged;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged += OnTrackDetailsChanged;
+        _messenger.Register(this);
     }
 
     public ObservableCollection<QueueRowViewModel> Rows { get; } = [];
@@ -46,6 +59,16 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
     {
         _playback.QueueChanged -= OnQueueChanged;
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged -= OnTrackDetailsChanged;
+        _messenger.UnregisterAll(this);
+    }
+
+    public void Receive(ThumbnailsReplacedMessage message)
+    {
+        foreach (var row in Rows)
+        {
+            row.RefreshCover();
+        }
     }
 
     /// <summary>Moves rows to a place in the queue (dragging rows within it).</summary>
@@ -134,13 +157,21 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
     // Going to another track can also bring back an entry that was passed over, or pass over others.
     private void OnCurrentTrackChanged(object? sender, EventArgs e) => Refresh();
 
+    private void OnTrackDetailsChanged(object? sender, EventArgs e)
+    {
+        foreach (var row in Rows)
+        {
+            row.RefreshTags();
+        }
+    }
+
     private void Refresh()
     {
         var queue = _playback.Queue.Where(item => !item.IsPassedOver).ToList();
         var rows = new List<QueueRowViewModel>(queue.Count);
         foreach (var item in queue)
         {
-            rows.Add(_rowsByItem.TryGetValue(item, out var row) ? row : new QueueRowViewModel(item));
+            rows.Add(_rowsByItem.TryGetValue(item, out var row) ? row : new QueueRowViewModel(item, _thumbnails));
         }
 
         _rowsByItem.Clear();
@@ -151,6 +182,9 @@ public sealed partial class QueueViewModel : ObservableObject, IDisposable
         }
 
         SyncRows(rows);
+
+        var digits = rows.Count.ToString(CultureInfo.InvariantCulture).Length;
+        WidestPosition = new string('0', Math.Max(digits, MinPositionDigits));
 
         var total = queue.Aggregate(TimeSpan.Zero, (sum, item) => sum + item.Track.Duration);
         Summary = string.Create(

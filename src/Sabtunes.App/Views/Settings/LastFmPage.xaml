@@ -1,0 +1,72 @@
+<UserControl x:Class="Sabtunes.App.Views.Settings.LastFmPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:scrobbling="clr-namespace:Sabtunes.App.ViewModels.Scrobbling"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=scrobbling:LastFmViewModel}">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+  </UserControl.Resources>
+
+  <StackPanel>
+    <!-- Step 1: the API key -->
+    <StackPanel>
+      <StackPanel.Style>
+        <Style TargetType="StackPanel">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsConnected}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsAwaitingApproval}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </StackPanel.Style>
+      <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                 Text="Songs you play are added to your Last.fm profile. This needs an API key: any name will do, and the callback can stay empty. Last.fm gives new keys to Pro accounts only, but keys made earlier work, and a key goes on working after Pro ends." />
+      <Button Content="Get a key on last.fm…" HorizontalAlignment="Left" Command="{Binding GetKeyCommand}" Margin="0,0,0,16" />
+      <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="API key" Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="API key" Margin="0,0,0,8" />
+      <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="Shared secret" Text="{Binding Secret, UpdateSourceTrigger=PropertyChanged}"
+               AutomationProperties.Name="Shared secret" Margin="0,0,0,12" />
+      <Button Content="Connect" HorizontalAlignment="Right" Padding="20,5" IsDefault="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Command="{Binding ConnectCommand}" />
+    </StackPanel>
+
+    <!-- Step 2: approval in the browser -->
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                Visibility="{Binding IsAwaitingApproval, Converter={StaticResource BoolToVisibility}}">
+      <Button Content="Start over" Command="{Binding StartOverCommand}" Margin="0,0,8,0" Padding="16,5" />
+      <Button Content="Finish" IsDefault="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Command="{Binding FinishCommand}" Padding="20,5" />
+    </StackPanel>
+
+    <!-- Connected -->
+    <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisibility}}">
+      <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"><Run Text="Connected as " /><Run Text="{Binding UserName, Mode=OneWay}" FontWeight="Bold" /></TextBlock>
+      <DockPanel>
+        <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding IsScrobbling}"
+                  Command="{Binding ToggleScrobblingCommand}" AutomationProperties.Name="Send the songs I play" />
+        <TextBlock Text="Send the songs I play" VerticalAlignment="Center" />
+      </DockPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <Button Content="Connect again" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
+                Visibility="{Binding NeedsReconnect, Converter={StaticResource BoolToVisibility}}" />
+        <Button Content="Disconnect" Command="{Binding DisconnectCommand}" ToolTip="Plays that were not sent yet are dropped" />
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource SecondaryTextBrush}">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding StatusText}" Value="">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+  </StackPanel>
+</UserControl>

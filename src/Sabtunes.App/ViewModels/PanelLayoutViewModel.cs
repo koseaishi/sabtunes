@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.Core.Application.Appearance;
 
@@ -7,12 +8,15 @@ namespace Sabtunes.App.ViewModels;
 /// Resizing and folding the main window's panels: the new layout goes into the theme, so the Theme Studio, undo
 /// and saved themes all see it.
 /// </summary>
-public sealed partial class PanelLayoutViewModel
+public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
 {
     private const double PercentScale = 100;
 
     // How far past its narrowest the right panel has to be dragged to fold away.
     private const double FoldDistance = 100;
+
+    // What dragging leaves of a playlist's title and album.
+    private const double MinPlaylistTextWidth = 60;
 
     private readonly ThemeService _themeService;
 
@@ -22,11 +26,20 @@ public sealed partial class PanelLayoutViewModel
     public PanelLayoutViewModel(ThemeService themeService)
     {
         _themeService = themeService;
+        _themeService.ThemeChanged += OnThemeChanged;
     }
 
-    /// <summary>Widens (positive) or narrows the playlists sidebar.</summary>
+    /// <summary>Gets whether playlists are shown as large covers instead of a list.</summary>
+    public bool IsPlaylistGrid => _themeService.Current.GetToggle(ThemeKeys.PlaylistGrid);
+
+    public void Dispose() => _themeService.ThemeChanged -= OnThemeChanged;
+
+    /// <summary>Widens (positive) or narrows the library panel.</summary>
     /// <param name="delta">The change in pixels.</param>
-    public void ResizeSidebar(double delta) => Nudge(ThemeKeys.SidebarWidth, delta);
+    public void ResizeLibraryPanel(double delta) => Nudge(ThemeKeys.LibraryPanelWidth, delta);
+
+    /// <summary>Opens or closes the library panel.</summary>
+    public void ToggleLibraryPanel() => Toggle(ThemeKeys.ShowLibraryPanel);
 
     /// <summary>Widens (positive) or narrows the album panel.</summary>
     /// <param name="delta">The change in pixels.</param>
@@ -84,6 +97,67 @@ public sealed partial class PanelLayoutViewModel
         }
     }
 
+    /// <summary>Moves the line between a playlist's title and album columns.</summary>
+    /// <param name="widths">The columns before the move.</param>
+    /// <param name="distance">How far to the right.</param>
+    public void MovePlaylistAlbumEdge(PlaylistColumnWidths widths, double distance)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+
+        var shared = widths.Title + widths.Album;
+        if (shared <= 0)
+        {
+            return;
+        }
+
+        var album = Limit(widths.Album - distance, SmallestText(widths.Album), shared - SmallestText(widths.Title));
+        _themeService.SetTogether(AlbumShare(album, shared));
+    }
+
+    /// <summary>Moves the line between a playlist's album and play count columns. The title keeps its width.</summary>
+    /// <param name="widths">The columns before the move.</param>
+    /// <param name="distance">How far to the right.</param>
+    public void MovePlaylistPlaysEdge(PlaylistColumnWidths widths, double distance)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+
+        if (widths.Title + widths.Album <= 0)
+        {
+            return;
+        }
+
+        // The album's share has limits of its own; past them the title would have to give way.
+        var share = ThemeCatalog.Get(ThemeKeys.PlaylistAlbumShare);
+        var narrowest = Math.Max(SmallestText(widths.Album), widths.Title * share.Minimum / (PercentScale - share.Minimum));
+        var widest = widths.Title * share.Maximum / (PercentScale - share.Maximum);
+
+        var limits = ThemeCatalog.Get(ThemeKeys.PlaylistPlaysWidth);
+        var both = widths.Album + widths.Plays;
+        var plays = Math.Round(Limit(
+            widths.Plays - distance, Math.Max(limits.Minimum, both - widest), Math.Min(limits.Maximum, both - narrowest)));
+        _themeService.SetTogether(
+            AlbumShare(both - plays, widths.Title + both - plays), (ThemeKeys.PlaylistPlaysWidth, ThemeCatalog.FormatNumber(plays)));
+    }
+
+    /// <summary>Moves the line between a playlist's play count and song length columns. The others stay.</summary>
+    /// <param name="widths">The columns before the move.</param>
+    /// <param name="distance">How far to the right.</param>
+    public void MovePlaylistLengthEdge(PlaylistColumnWidths widths, double distance)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+
+        var playsLimits = ThemeCatalog.Get(ThemeKeys.PlaylistPlaysWidth);
+        var limits = ThemeCatalog.Get(ThemeKeys.PlaylistLengthWidth);
+        var both = widths.Plays + widths.Length;
+        var length = Math.Round(Limit(
+            widths.Length - distance,
+            Math.Max(limits.Minimum, both - playsLimits.Maximum),
+            Math.Min(limits.Maximum, both - playsLimits.Minimum)));
+        _themeService.SetTogether(
+            (ThemeKeys.PlaylistPlaysWidth, ThemeCatalog.FormatNumber(both - length)),
+            (ThemeKeys.PlaylistLengthWidth, ThemeCatalog.FormatNumber(length)));
+    }
+
     /// <summary>Stores the theme once a drag ends.</summary>
     public void FinishResize() => _themeService.SaveActive();
 
@@ -95,6 +169,26 @@ public sealed partial class PanelLayoutViewModel
         _themeService.Set(ThemeKeys.ShowRightPanel, value);
         _themeService.SaveActive();
     }
+
+    [RelayCommand]
+    private void TogglePlaylistGrid() => Toggle(ThemeKeys.PlaylistGrid);
+
+    private void Toggle(string key)
+    {
+        _themeService.Set(key, (!_themeService.Current.GetToggle(key)).ToString());
+        _themeService.SaveActive();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(IsPlaylistGrid));
+
+    private static (string Key, string Value) AlbumShare(double album, double shared) =>
+        (ThemeKeys.PlaylistAlbumShare, ThemeCatalog.FormatNumber(album / shared * PercentScale));
+
+    // A column that is narrower already, in a small window, stays as it is instead of jumping to the minimum.
+    private static double SmallestText(double width) => Math.Min(MinPlaylistTextWidth, width);
+
+    // Unlike Math.Clamp, for limits that can cross when there is hardly any room.
+    private static double Limit(double value, double minimum, double maximum) => Math.Max(minimum, Math.Min(maximum, value));
 
     private void Nudge(string key, double delta) =>
         _themeService.Set(key, ThemeCatalog.FormatNumber(_themeService.Current.GetNumber(key) + delta));

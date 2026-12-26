@@ -73,6 +73,9 @@ public sealed partial class PlaybackService : IDisposable
     /// <summary>Raised when a different track becomes current.</summary>
     public event EventHandler? CurrentTrackChanged;
 
+    /// <summary>Raised when the tags of queued tracks changed; which track is current did not.</summary>
+    public event EventHandler? TrackDetailsChanged;
+
     /// <summary>Raised when playing, paused or stopped changes.</summary>
     public event EventHandler? StateChanged;
 
@@ -159,6 +162,30 @@ public sealed partial class PlaybackService : IDisposable
         QueueChanged?.Invoke(this, EventArgs.Empty);
         CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    /// <summary>Takes over the tags of queued tracks that were edited. Playback is not interrupted.</summary>
+    /// <param name="tracks">The tracks as they are now.</param>
+    public void UpdateTracks(IEnumerable<Track> tracks)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+
+        var byPath = tracks.DistinctBy(track => track.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(track => track.Path, StringComparer.OrdinalIgnoreCase);
+        var hasChanged = false;
+        foreach (var item in _queue)
+        {
+            if (byPath.TryGetValue(item.Track.Path, out var track) && track != item.Track)
+            {
+                item.Track = track;
+                hasChanged = true;
+            }
+        }
+
+        if (hasChanged)
+        {
+            TrackDetailsChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>Gets the order from before shuffling, as indexes into <see cref="Queue"/>.</summary>

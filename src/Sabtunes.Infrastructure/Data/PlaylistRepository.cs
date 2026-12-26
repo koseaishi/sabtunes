@@ -11,7 +11,7 @@ namespace Sabtunes.Infrastructure.Data;
 /// </summary>
 internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsRepository
 {
-    private const string SelectPlaylistsSql = "SELECT id, name, rule_json FROM playlists ORDER BY sort_order, id;";
+    private const string SelectPlaylistsSql = "SELECT id, name, rule_json, picture_path FROM playlists ORDER BY sort_order, id;";
 
     private const string InsertPlaylistSql = """
         INSERT INTO playlists (name, sort_order, rule_json)
@@ -24,6 +24,8 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
     private const string RenameSql = "UPDATE playlists SET name = $name WHERE id = $id;";
 
     private const string SetRuleSql = "UPDATE playlists SET rule_json = $rule WHERE id = $id;";
+
+    private const string SetPictureSql = "UPDATE playlists SET picture_path = $path WHERE id = $id;";
 
     private const string DeletePlaylistSql = "DELETE FROM playlists WHERE id = $id;";
 
@@ -64,7 +66,10 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
         while (reader.Read())
         {
             var rule = reader.IsDBNull(2) ? null : ReadRule(reader.GetString(2));
-            playlists.Add(new Playlist(reader.GetInt64(0), reader.GetString(1), rule));
+            playlists.Add(new Playlist(reader.GetInt64(0), reader.GetString(1), rule)
+            {
+                PicturePath = reader.IsDBNull(3) ? null : reader.GetString(3),
+            });
         }
 
         return playlists;
@@ -86,6 +91,9 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
 
     public void SetRule(long id, AutoPlaylistRule rule) =>
         Execute(SetRuleSql, ("$id", id), ("$rule", JsonSerializer.Serialize(rule, RuleOptions)));
+
+    public void SetPicture(long id, string? path) =>
+        Execute(SetPictureSql, ("$id", id), ("$path", path ?? (object)DBNull.Value));
 
     public void SetOrder(IReadOnlyList<long> ids)
     {

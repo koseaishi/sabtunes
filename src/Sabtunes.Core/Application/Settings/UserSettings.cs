@@ -30,6 +30,9 @@ public sealed record UserSettings
 
     /// <summary>Gets how the album grid was sorted.</summary>
     public string AlbumSort { get; init; } = "";
+
+    /// <summary>Gets the hotkeys the user changed; see <see cref="Hotkeys.HotkeyService"/>.</summary>
+    public IReadOnlyDictionary<string, string> Hotkeys { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>

@@ -28,6 +28,18 @@ public sealed class PlaylistRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void SetPicture_IsKept_AndCanBeRemoved()
+    {
+        var playlist = _playlists.Create("Mix", rule: null);
+
+        _playlists.SetPicture(playlist.Id, @"C:\Pictures\mix.png");
+        Assert.Equal(@"C:\Pictures\mix.png", Assert.Single(_playlists.GetPlaylists()).PicturePath);
+
+        _playlists.SetPicture(playlist.Id, null);
+        Assert.Null(Assert.Single(_playlists.GetPlaylists()).PicturePath);
+    }
+
+    [Fact]
     public void CreateRenameDelete_AndRuleRoundTrip()
     {
         var rule = new AutoPlaylistRule { Genre = "Rock", Plays = PlayHistoryFilter.NeverPlayed, Order = AutoPlaylistOrder.Random, Limit = 50 };

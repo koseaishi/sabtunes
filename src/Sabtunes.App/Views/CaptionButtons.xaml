@@ -4,8 +4,18 @@
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework">
   <!-- Minimize, maximize/restore and close, drawn by us. Commands are handled by ChromeWindow. -->
   <StackPanel Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-    <Button Style="{StaticResource CaptionButtonStyle}" Content="&#xE921;" ToolTip="Minimize"
-            Command="{x:Static SystemCommands.MinimizeWindowCommand}" />
+    <Button Content="&#xE921;" ToolTip="Minimize" Command="{x:Static SystemCommands.MinimizeWindowCommand}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+          <Style.Triggers>
+            <!-- Without a taskbar button there would be no way back -->
+            <DataTrigger Binding="{Binding ShowInTaskbar, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
     <!-- Defaults are setters, not attributes: attributes would win over the trigger and the button would never become restore. -->
     <Button x:Name="MaximizeButton">
       <Button.Style>

@@ -30,6 +30,9 @@ public static class ThemeCatalog
     private const string TrueText = "true";
     private const string FalseText = "false";
 
+    // Fine enough that a share never puts a column edge a pixel off.
+    private const double SharePrecision = 0.01;
+
     private static readonly ThemeChoice[] Weights =
     [
         new("Normal", "Normal"),
@@ -116,7 +119,8 @@ public static class ThemeCatalog
             return parameter.DefaultValue;
         }
 
-        var snapped = parameter.Step > 0 ? Math.Round(number / parameter.Step) * parameter.Step : number;
+        var unit = parameter.Precision ?? parameter.Step;
+        var snapped = unit > 0 ? Math.Round(number / unit) * unit : number;
         return FormatNumber(Math.Clamp(snapped, parameter.Minimum, parameter.Maximum));
     }
 
@@ -182,9 +186,12 @@ public static class ThemeCatalog
         Number(LayoutSection, ThemeKeys.TitleBarHeight, "Window", "Title bar height", "34", 28, 60),
         Number(LayoutSection, ThemeKeys.ToolbarPadding, "Window", "Toolbar padding", "4", 2, 24),
         Toggle(LayoutSection, ThemeKeys.ShowFolders, "Window", "Show library folders", false, "The folder chips in the toolbar."),
-        Toggle(LayoutSection, ThemeKeys.ShowSidebar, "Playlists sidebar", "Show sidebar", true),
-        Number(LayoutSection, ThemeKeys.SidebarWidth, "Playlists sidebar", "Width", "190", 120, 400,
-            tip: "You can also drag the sidebar's right edge in the main window."),
+        Toggle(LayoutSection, ThemeKeys.ShowLibraryPanel, "Library panel", "Show panel", true,
+            "The library and the playlists, on the left. The button above it does the same."),
+        Number(LayoutSection, ThemeKeys.LibraryPanelWidth, "Library panel", "Width", "190", 120, 400,
+            tip: "You can also drag the panel's right edge in the main window."),
+        Toggle(LayoutSection, ThemeKeys.PlaylistGrid, "Library panel", "Playlists as a grid", true,
+            "Large covers instead of a list. A wider panel fits more next to each other."),
         Number(LayoutSection, ThemeKeys.AlbumPanelWidth, "Album panel", "Width", "521", 260, 760,
             tip: "You can also drag the panel's right edge in the main window."),
         Number(LayoutSection, ThemeKeys.AlbumCoverSize, "Album panel", "Cover size", "177", 64, 320),
@@ -207,17 +214,23 @@ public static class ThemeCatalog
         // Lists
         Number(ListsSection, ThemeKeys.RowPadding, "Rows", "Row padding", "2", 0, 16, tip: "Height added above and below each track."),
         Number(ListsSection, ThemeKeys.RowCorner, "Rows", "Highlight corners", "2", 0, 16),
-        Number(ListsSection, ThemeKeys.NumberColumnWidth, "Rows", "Number column", "36", 20, 72),
+        Number(ListsSection, ThemeKeys.NumberColumnWidth, "Rows", "Number column", "36", 20, 72,
+            tip: "In the album panel and in playlists. The queue makes room for its own numbers."),
         Toggle(ListsSection, ThemeKeys.ShowTrackArtist, "Rows", "Artist under titles", true,
             "In the album panel, for tracks whose artist differs from the album artist."),
+        Number(ListsSection, ThemeKeys.PlaylistAlbumShare, "Playlist columns", "Album", "40", 10, 90, 0.1, Percent,
+            "How much of the width it shares with the title. You can also drag the lines above a playlist's songs.")
+            with { Precision = SharePrecision },
+        Number(ListsSection, ThemeKeys.PlaylistPlaysWidth, "Playlist columns", "Plays", "56", 46, 200),
+        Number(ListsSection, ThemeKeys.PlaylistLengthWidth, "Playlist columns", "Length", "56", 46, 200),
         Number(ListsSection, ThemeKeys.PlayedOpacity, "Queue", "Played tracks", "50", 10, 100, unit: Percent,
             tip: "How strongly tracks already played still show."),
 
         // Controls
         Number(ControlsSection, ThemeKeys.ScrollBarWidth, "Scrollbars", "Width", "10", 4, 20),
         Toggle(ControlsSection, ThemeKeys.ScrollBarAutoThin, "Scrollbars", "Thin until hovered", true),
-        Number(ControlsSection, ThemeKeys.SliderTrackHeight, "Seek and volume", "Bar thickness", "4", 2, 12),
-        Number(ControlsSection, ThemeKeys.VolumeMeterGap, "Seek and volume", "Volume channel gap", "0", 0, 8, tip: "Space between the left and right bars."),
+        Number(ControlsSection, ThemeKeys.SliderTrackHeight, "Seek and volume", "Bar thickness", "4", 2, 12, tip: "One volume bar. The seek bar is as thick as both together."),
+        Number(ControlsSection, ThemeKeys.VolumeMeterGap, "Seek and volume", "Volume channel gap", "0", 0, 8, tip: "Space between the left and right bars. Also makes the seek bar thicker."),
         Number(ControlsSection, ThemeKeys.SeekMarkerWidth, "Seek and volume", "Marker width", "4", 0, 24, tip: "0 hides the marker."),
         Number(ControlsSection, ThemeKeys.SeekMarkerHeight, "Seek and volume", "Marker height", "10", 4, 40),
         Number(ControlsSection, ThemeKeys.SeekMarkerCorner, "Seek and volume", "Marker corners", "1", 0, 12),

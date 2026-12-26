@@ -19,8 +19,8 @@ public sealed class QueueItem
         Track = track;
     }
 
-    /// <summary>Gets the queued track.</summary>
-    public Track Track { get; }
+    /// <summary>Gets the queued track, with its tags as they were last read.</summary>
+    public Track Track { get; internal set; }
 
     /// <summary>
     /// Gets a value indicating whether playback started further down the queue and never reached this entry, such

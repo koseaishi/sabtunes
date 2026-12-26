@@ -54,6 +54,16 @@ public sealed partial class ThemeService
     /// <param name="value">The new value; it is normalized.</param>
     public void Set(string key, string value) => Replace(Current.With(key, value), mergeKey: key);
 
+    /// <summary>Changes values that belong together, as one undo step (merged with quick edits to the same ones).</summary>
+    /// <param name="values">The parameter keys and their new values.</param>
+    public void SetTogether(params (string Key, string Value)[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+
+        var theme = values.Aggregate(Current, (changed, pair) => changed.With(pair.Key, pair.Value));
+        Replace(theme, mergeKey: string.Join(' ', values.Select(pair => pair.Key)));
+    }
+
     /// <summary>Puts one value back to its default.</summary>
     /// <param name="key">The parameter key.</param>
     public void Reset(string key) => Replace(Current.With(key, ThemeCatalog.Get(key).DefaultValue), mergeKey: null);

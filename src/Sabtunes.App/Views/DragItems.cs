@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace Sabtunes.App.Views;
 
@@ -113,7 +112,7 @@ public static class DragItems
         list.ClearValue(PressProperty);
 
         // Presses on the scrollbar or in a text box (inline rename) are theirs.
-        if (source is null || FindAncestor<ScrollBar>(source, list) is not null || FindAncestor<TextBoxBase>(source, list) is not null)
+        if (source is null || VisualTreeSearch.FindAncestor<ScrollBar>(source, list) is not null || VisualTreeSearch.FindAncestor<TextBoxBase>(source, list) is not null)
         {
             return;
         }
@@ -241,7 +240,7 @@ public static class DragItems
     // Whether the press was on what the item shows (its text or a cover) rather than empty space around it.
     private static bool IsOnContent(DependencyObject source, ListBoxItem container, MouseButtonEventArgs e)
     {
-        for (var node = source; node is not null && node != container; node = ParentOf(node))
+        for (var node = source; node is not null && node != container; node = VisualTreeSearch.ParentOf(node))
         {
             switch (node)
             {
@@ -280,26 +279,6 @@ public static class DragItems
         var left = Math.Max(0, Math.Min(first.Left, last.Left)) - TextSlack;
         var right = Math.Min(text.ActualWidth, Math.Max(first.Right, last.Right)) + TextSlack;
         return point.X >= left && point.X <= right;
-    }
-
-    // Text pieces such as a highlighted Run are not visuals: asking the visual tree for their parent throws.
-    internal static DependencyObject? ParentOf(DependencyObject node) =>
-        node is Visual or System.Windows.Media.Media3D.Visual3D
-            ? VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node)
-            : LogicalTreeHelper.GetParent(node);
-
-    private static T? FindAncestor<T>(DependencyObject start, DependencyObject stop)
-        where T : DependencyObject
-    {
-        for (var node = start; node is not null && node != stop; node = ParentOf(node))
-        {
-            if (node is T match)
-            {
-                return match;
-            }
-        }
-
-        return null;
     }
 
     private enum BoxPress

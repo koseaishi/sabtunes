@@ -58,9 +58,14 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         _propertiesReader = propertiesReader;
         _logger = logger;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged += OnCurrentTrackChanged;
     }
 
-    public void Dispose() => _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+    public void Dispose()
+    {
+        _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
+        _playback.TrackDetailsChanged -= OnCurrentTrackChanged;
+    }
 
     internal static string FormatQuality(string path, AudioProperties? properties)
     {

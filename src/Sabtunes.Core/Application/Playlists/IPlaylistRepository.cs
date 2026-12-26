@@ -7,11 +7,11 @@ namespace Sabtunes.Core.Application.Playlists;
 /// </summary>
 public interface IPlaylistRepository
 {
-    /// <summary>Gets every playlist, in sidebar order.</summary>
+    /// <summary>Gets every playlist, in the order they are listed.</summary>
     /// <returns>The playlists.</returns>
     IReadOnlyList<Playlist> GetPlaylists();
 
-    /// <summary>Creates a playlist at the end of the sidebar.</summary>
+    /// <summary>Creates a playlist at the end of the list.</summary>
     /// <param name="name">The name.</param>
     /// <param name="rule">The rule of an auto-playlist, or <see langword="null"/>.</param>
     /// <returns>The new playlist.</returns>
@@ -27,7 +27,12 @@ public interface IPlaylistRepository
     /// <param name="rule">The rule.</param>
     void SetRule(long id, AutoPlaylistRule rule);
 
-    /// <summary>Puts the playlists in this sidebar order.</summary>
+    /// <summary>Changes the picture a playlist is shown with.</summary>
+    /// <param name="id">The playlist.</param>
+    /// <param name="path">The image file, or <see langword="null"/> for its songs' covers.</param>
+    void SetPicture(long id, string? path);
+
+    /// <summary>Puts the playlists in this order.</summary>
     /// <param name="ids">Every playlist's id, in the new order.</param>
     void SetOrder(IReadOnlyList<long> ids);
 

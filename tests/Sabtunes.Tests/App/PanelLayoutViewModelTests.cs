@@ -57,6 +57,50 @@ public sealed class PanelLayoutViewModelTests
         Assert.Equal(500, themes.Current.GetNumber(ThemeKeys.RightPanelWidth));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void MovePlaylistEdges_HardlyAnyRoom_NeverJumpOrGoTheOtherWay(int distance)
+    {
+        var widths = new PlaylistColumnWidths(Title: 31, Album: 47, Plays: 100, Length: 56);
+        var themes = CreateThemes();
+        var layout = new PanelLayoutViewModel(themes);
+
+        layout.MovePlaylistAlbumEdge(widths, distance);
+        var album = themes.Current.GetNumber(ThemeKeys.PlaylistAlbumShare) / 100 * (widths.Title + widths.Album);
+        Assert.InRange((widths.Album - album) * distance, -0.01, 1.01);
+
+        layout.MovePlaylistPlaysEdge(widths, distance);
+        var plays = themes.Current.GetNumber(ThemeKeys.PlaylistPlaysWidth);
+        Assert.InRange((widths.Plays - plays) * distance, 0, 1);
+    }
+
+    [Fact]
+    public void MovePlaylistEdges_NoRoomForTheTitle_KeepTheStoredShare()
+    {
+        var widths = new PlaylistColumnWidths(Title: 0, Album: 0, Plays: 180, Length: 60);
+        var themes = CreateThemes();
+        var layout = new PanelLayoutViewModel(themes);
+
+        layout.MovePlaylistAlbumEdge(widths, 20);
+        layout.MovePlaylistPlaysEdge(widths, 20);
+
+        Assert.True(themes.Current.HasSameValues(Theme.Default));
+    }
+
+    [Fact]
+    public void MovePlaylistLengthEdge_OnlyTradesWidthWithThePlays()
+    {
+        var themes = CreateThemes();
+        var layout = new PanelLayoutViewModel(themes);
+
+        layout.MovePlaylistLengthEdge(new PlaylistColumnWidths(Title: 300, Album: 200, Plays: 100, Length: 60), -20);
+
+        Assert.Equal(80, themes.Current.GetNumber(ThemeKeys.PlaylistPlaysWidth));
+        Assert.Equal(80, themes.Current.GetNumber(ThemeKeys.PlaylistLengthWidth));
+        Assert.Equal(Theme.Default.GetNumber(ThemeKeys.PlaylistAlbumShare), themes.Current.GetNumber(ThemeKeys.PlaylistAlbumShare));
+    }
+
     private static ThemeService CreateThemes()
     {
         var themes = new ThemeService(new InMemoryThemeStore(), TimeProvider.System, NullLogger<ThemeService>.Instance);

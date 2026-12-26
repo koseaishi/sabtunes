@@ -20,8 +20,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 {
     private const double MaxVolumePercent = 100;
 
+    // For unmuting when the volume was dragged to nothing: loud enough to hear, not enough to startle.
+    private const double QuietVolumePercent = 30;
+
     // Smooth enough for a seek bar and clock, cheap enough to ignore.
     private static readonly TimeSpan PositionRefreshInterval = TimeSpan.FromMilliseconds(200);
+
+    // Skipping ahead stops here, so the song ends by itself and the next one follows as usual.
+    private static readonly TimeSpan SeekEndMargin = TimeSpan.FromSeconds(1);
 
     private readonly PlaybackService _playback;
     private readonly ILibraryRepository _repository;
@@ -34,6 +40,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly Task _refreshLoop;
 
     private bool _isSeeking;
+    private double? _volumeBeforeMute;
     private QueueItem? _seekItem;
 
     [ObservableProperty]
@@ -106,10 +113,54 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     /// <returns>The changed settings.</returns>
     public UserSettings Capture(UserSettings settings) => settings with
     {
-        Volume = VolumePercent / MaxVolumePercent,
+        Volume = (_volumeBeforeMute ?? VolumePercent) / MaxVolumePercent,
         IsShuffled = IsShuffled,
         Repeat = Repeat,
     };
+
+    /// <summary>Turns the volume up (positive) or down. When muted, it continues from the volume before that.</summary>
+    /// <param name="percent">How much.</param>
+    public void ChangeVolume(double percent)
+    {
+        var volume = Math.Clamp((_volumeBeforeMute ?? VolumePercent) + percent, 0, MaxVolumePercent);
+        _volumeBeforeMute = null;
+        VolumePercent = volume;
+    }
+
+    /// <summary>Silences the music, or brings back the volume from before.</summary>
+    public void ToggleMute()
+    {
+        if (VolumePercent > 0)
+        {
+            var volume = VolumePercent;
+            VolumePercent = 0;
+            _volumeBeforeMute = volume;
+        }
+        else
+        {
+            VolumePercent = _volumeBeforeMute ?? QuietVolumePercent;
+        }
+    }
+
+    /// <summary>Jumps ahead (positive) or back within the song. Ignored while the seek bar is held.</summary>
+    /// <param name="offset">How far.</param>
+    public void SeekBy(TimeSpan offset)
+    {
+        var duration = _playback.Duration;
+        if (_isSeeking || duration <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var latest = Math.Max(0, (duration - SeekEndMargin).TotalSeconds);
+        if (offset > TimeSpan.Zero && _playback.Position.TotalSeconds >= latest)
+        {
+            return;
+        }
+
+        _playback.Seek(TimeSpan.FromSeconds(Math.Clamp((_playback.Position + offset).TotalSeconds, 0, latest)));
+        RefreshPosition();
+    }
 
     /// <summary>Called by the view when the user presses on the seek bar.</summary>
     public void BeginSeek()
@@ -246,7 +297,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     partial void OnPositionSecondsChanged(double value) => PositionText = TimeFormat.FormatSeconds(value);
 
-    partial void OnVolumePercentChanged(double value) => _playback.Volume = value / MaxVolumePercent;
+    partial void OnVolumePercentChanged(double value)
+    {
+        _volumeBeforeMute = null;
+        _playback.Volume = value / MaxVolumePercent;
+    }
 
     private void OnCurrentTrackChanged(object? sender, EventArgs e) => RefreshPosition();
 

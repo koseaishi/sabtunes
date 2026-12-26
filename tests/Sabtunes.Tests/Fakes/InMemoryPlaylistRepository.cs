@@ -24,6 +24,8 @@ internal sealed class InMemoryPlaylistRepository : IPlaylistRepository, IPlaySta
 
     public void SetRule(long id, AutoPlaylistRule rule) => Replace(id, playlist => playlist with { Rule = rule });
 
+    public void SetPicture(long id, string? path) => Replace(id, playlist => playlist with { PicturePath = path });
+
     public void SetOrder(IReadOnlyList<long> ids)
     {
         var byId = _playlists.ToDictionary(playlist => playlist.Id);

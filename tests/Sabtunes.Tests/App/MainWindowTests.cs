@@ -14,7 +14,7 @@ using Sabtunes.Core.Application.Appearance;
 namespace Sabtunes.Tests.App;
 
 /// <summary>
-/// Opens the real main window off screen on a small made-up library: its menus, group headers and rescans.
+/// Opens the real main window off screen on a small made-up library: its panels, group headers and rescans.
 /// </summary>
 [Collection(WpfApplicationTests.Name)]
 public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
@@ -27,18 +27,17 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
     public void Dispose() => _library.Dispose();
 
     [Fact]
-    public Task Menus_EveryEntryBindsToACommand() => _library.RunAsync((window, _) =>
+    public Task CancelScanButton_ShowsOnlyDuringAScan_WithoutMovingTheAlbums() => _library.RunAsync((window, viewModel) =>
     {
-        ListBox[] lists = [window.AlbumGrid, window.AlbumTrackList, window.PlaylistTrackList, window.QueueList];
-        foreach (var list in lists)
-        {
-            foreach (var item in BuildMenu(list).Items.OfType<MenuItem>())
-            {
-                var isHandledInCode = item.HasItems || item.ItemsSource is not null || item.Header is "New playlist from these";
-                Assert.True(isHandledInCode || item.Command is not null, $"{list.Name}: '{item.Header}' does nothing.");
-            }
-        }
+        var top = window.AlbumGrid.TranslatePoint(default, window).Y;
+        Assert.Equal(Visibility.Hidden, window.CancelScanButton.Visibility);
 
+        viewModel.IsScanning = true;
+        OffScreen.Flush(window);
+
+        Assert.Equal(Visibility.Visible, window.CancelScanButton.Visibility);
+        Assert.Equal(top, window.AlbumGrid.TranslatePoint(default, window).Y);
+        viewModel.IsScanning = false;
         return Task.CompletedTask;
     });
 
@@ -161,8 +160,10 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
             var header = firstHeader.ActualHeight;
             scroller.ScrollToVerticalOffset(((FrameworkElement)firstHeader.TemplatedParent).ActualHeight * groupsDown);
             OffScreen.Flush(window);
+
+            // At least half in view: where a tile is drawn is told by its center.
             var tiles = OffScreen.Descendants<ListViewItem>(grid)
-                .Where(tile => TopOf(tile, grid) > -tile.ActualHeight / 2 && TopOf(tile, grid) < scroller.ViewportHeight - 10)
+                .Where(tile => TopOf(tile, grid) + (tile.ActualHeight / 2) is var center && center > 0 && center < scroller.ViewportHeight)
                 .OrderBy(tile => TopOf(tile, grid))
                 .ToList();
             var clicked = tiles[(int)((tiles.Count - 1) * heightInView)];
@@ -374,18 +375,6 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
     private static void DragRightPanelEdge(MainWindow window, double change) =>
         window.RightPanelEdge.RaiseEvent(new DragDeltaEventArgs(change, 0));
 
-    // Laid out without opening it: an open menu would appear on the screen and take the mouse.
-    private static ContextMenu BuildMenu(ListBox list)
-    {
-        var menu = list.ContextMenu!;
-        menu.PlacementTarget = list;
-        menu.DataContext = list.DataContext;
-        menu.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        menu.Arrange(new Rect(menu.DesiredSize));
-        menu.UpdateLayout();
-        return menu;
-    }
-
     private static StickyHeader HeaderOf(ListBox grid, string group) =>
         OffScreen.Descendants<StickyHeader>(grid).Single(header => header.Content is CollectionViewGroup named && Equals(named.Name, group));
 
@@ -416,6 +405,24 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
             && (DrawnTiles.IsDrawn(item, grid) || DrawnTiles.IsBesideTheGrid(item, grid)));
         return tile is null ? null : TopOf(tile, grid);
     }
+
+    [Fact]
+    public Task SeekBar_LooksLikeTheVolume_ThickAndDarkUnlessSomethingPlays() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var played = OffScreen.Descendants<RepeatButton>(window.SeekBar).First();
+        var bar = OffScreen.Descendants<Border>(played).First();
+        var volume = OffScreen.Descendants<VolumeMeter>(window).Single();
+        Assert.Equal((volume.BarHeight * 2) + volume.BarGap, bar.ActualHeight);
+        Assert.Equal(VolumeMeter.ReachOpacity, played.Opacity);
+
+        // Fades, so it is neither at first.
+        viewModel.Player.PlayAlbumCommand.Execute(new[] { viewModel.Albums[0] });
+        await LibraryWindow.WaitUntilAsync(() => played.Opacity is > VolumeMeter.ReachOpacity and < 1);
+        await LibraryWindow.WaitUntilAsync(() => played.Opacity == 1);
+
+        viewModel.Player.PlayPauseCommand.Execute(null);
+        await LibraryWindow.WaitUntilAsync(() => played.Opacity == VolumeMeter.ReachOpacity);
+    });
 
     // Where the album was and how wide the grid was, at the start and in every frame drawn since, without repeats.
     private static async Task<List<(double Top, double Width)>> RecordFramesAsync(ListBox grid, AlbumTileViewModel album, Action change)

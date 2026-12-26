@@ -60,8 +60,11 @@ public sealed record ThemeParameter
     /// <summary>Gets the largest allowed number.</summary>
     public double Maximum { get; init; }
 
-    /// <summary>Gets the step numbers snap to.</summary>
+    /// <summary>Gets the step numbers change by, and snap to unless <see cref="Precision"/> is set.</summary>
     public double Step { get; init; } = 1;
+
+    /// <summary>Gets what values are rounded to when that is finer than <see cref="Step"/>.</summary>
+    public double? Precision { get; init; }
 
     /// <summary>Gets the unit shown after numbers, e.g. "px".</summary>
     public string Unit { get; init; } = "";
