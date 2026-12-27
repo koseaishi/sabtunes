@@ -27,6 +27,15 @@ internal static class FrequencyLabels
         ? string.Create(CultureInfo.InvariantCulture, $"{hertz / 1000:0.#} kHz")
         : string.Create(CultureInfo.InvariantCulture, $"{hertz:0} Hz");
 
+    /// <summary>Describes a place in a picture.</summary>
+    /// <param name="time">The moment there.</param>
+    /// <param name="kind">What the picture shows.</param>
+    /// <param name="sampleRate">The samples per second of the song.</param>
+    /// <param name="share">The height, from 0 at the bottom to 1 at the top.</param>
+    /// <returns>The text; without a frequency above or below the picture.</returns>
+    public static string Describe(string time, SoundPictureKind kind, int sampleRate, double share) =>
+        share is < 0 or > 1 ? time : $"{time}  ·  {Format(FrequencyAt(kind, sampleRate, share))}";
+
     /// <summary>Gets the frequency at a height in a picture.</summary>
     /// <param name="kind">What the picture shows.</param>
     /// <param name="sampleRate">The samples per second of the song.</param>

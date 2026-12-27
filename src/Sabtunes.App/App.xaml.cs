@@ -45,6 +45,7 @@ public partial class App : Application
         _host.Services.GetRequiredService<ThemeAutoSave>().Start();
         _host.Services.GetRequiredService<PlayStatsRecorder>();
         _host.Services.GetRequiredService<PlaylistCoverUpdater>();
+        _host.Services.GetRequiredService<UpcomingSoundService>();
 
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;

@@ -31,20 +31,34 @@ public sealed partial class SoundAnalysisService
     /// <param name="path">The audio file.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     /// <returns>The graph, or <see langword="null"/> when the file cannot be read.</returns>
-    public Task<SoundGraph?> GetGraphAsync(string path, CancellationToken cancellationToken) =>
+    public Task<FoundSoundGraph?> GetGraphAsync(string path, CancellationToken cancellationToken) =>
         Task.Run(() => GetGraph(path, cancellationToken), cancellationToken);
 
-    private SoundGraph? GetGraph(string path, CancellationToken cancellationToken)
+    /// <summary>Measures a song ahead of time, unless its graph is stored already.</summary>
+    /// <param name="path">The audio file.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>A task that completes once the graph is stored, or cannot be.</returns>
+    public Task PrepareAsync(string path, CancellationToken cancellationToken) => Task.Run(
+        () =>
+        {
+            if (_store.FindStamp(path) is { } stamp && !_store.Contains(path, stamp))
+            {
+                Measure(path, stamp, cancellationToken);
+            }
+        },
+        cancellationToken);
+
+    private FoundSoundGraph? GetGraph(string path, CancellationToken cancellationToken)
     {
         // Before the file is read: if it changes meanwhile, the graph is out of date from the start.
         var stamp = _store.FindStamp(path);
         if (stamp is { } known && _store.Load(path, known) is { } stored)
         {
-            return stored;
+            return new FoundSoundGraph(stored, IsNew: false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return Measure(path, stamp, cancellationToken);
+        return Measure(path, stamp, cancellationToken) is { } graph ? new FoundSoundGraph(graph, IsNew: true) : null;
     }
 
     private SoundGraph? Measure(string path, FileStamp? stamp, CancellationToken cancellationToken)

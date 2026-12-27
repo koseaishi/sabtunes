@@ -46,9 +46,7 @@ internal static class SoundGraphFile
     public static SoundGraph? Read(Stream stream, FileStamp stamp)
     {
         using var reader = new BinaryReader(stream);
-        if (reader.ReadInt32() != FormatVersion
-            || reader.ReadInt64() != stamp.SizeBytes
-            || reader.ReadInt64() != stamp.ModifiedUtc.Ticks)
+        if (!IsOf(reader, stamp))
         {
             return null;
         }
@@ -60,6 +58,21 @@ internal static class SoundGraphFile
         var technical = UnpackPicture(ReadBlock(reader), AudioSpectrum.TechnicalRowCount);
         return new SoundGraph(waveform, AudioSpectrum.Create(sampleRate, columnsPerSecond, musical, technical));
     }
+
+    /// <summary>Tells whether a graph is of a version of a file, without reading all of it.</summary>
+    /// <param name="stream">Where from.</param>
+    /// <param name="stamp">The version.</param>
+    /// <returns><see langword="true"/> if it is.</returns>
+    public static bool IsOf(Stream stream, FileStamp stamp)
+    {
+        using var reader = new BinaryReader(stream);
+        return IsOf(reader, stamp);
+    }
+
+    private static bool IsOf(BinaryReader reader, FileStamp stamp) =>
+        reader.ReadInt32() == FormatVersion
+        && reader.ReadInt64() == stamp.SizeBytes
+        && reader.ReadInt64() == stamp.ModifiedUtc.Ticks;
 
     private static void WriteBlock(BinaryWriter writer, byte[] block)
     {

@@ -17,6 +17,16 @@ public sealed class SoundPaletteTests
         Assert.True(brightness[^1] > brightness[0] + 200);
     }
 
+    [Theory]
+    [InlineData(SoundPictureColors.Heat)]
+    [InlineData(SoundPictureColors.Blue)]
+    public void Background_IsTheColourOfSilence(SoundPictureColors colors)
+    {
+        var background = Assert.IsType<System.Windows.Media.SolidColorBrush>(SoundPalette.GetBackground(colors));
+
+        Assert.Equal(SoundPalette.Get(colors)[0], PixelCanvas.ToPixel(background.Color));
+    }
+
     [Fact]
     public void Blue_PassesThroughTheBlueOfSabtunes() =>
         Assert.Contains(SoundPalette.Get(SoundPictureColors.Blue), pixel => (pixel & 0xFFFFFF) == 0x45A7DC);

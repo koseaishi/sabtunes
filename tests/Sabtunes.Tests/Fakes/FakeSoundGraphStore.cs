@@ -21,6 +21,8 @@ internal sealed class FakeSoundGraphStore : ISoundGraphStore
 
     public FileStamp? FindStamp(string path) => Stamp;
 
+    public bool Contains(string path, FileStamp stamp) => Load(path, stamp) is not null;
+
     public SoundGraph? Load(string path, FileStamp stamp) =>
         _graphs.TryGetValue(path, out var stored) && stored.Stamp == stamp ? stored.Graph : null;
 

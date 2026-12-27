@@ -12,6 +12,12 @@ public interface ISoundGraphStore
     /// <returns>Its stamp, or <see langword="null"/> when there is no such file.</returns>
     FileStamp? FindStamp(string path);
 
+    /// <summary>Tells whether the graph of a file is stored, which does not count as using it.</summary>
+    /// <param name="path">The audio file.</param>
+    /// <param name="stamp">The version of it.</param>
+    /// <returns><see langword="true"/> if it is stored of this version.</returns>
+    bool Contains(string path, FileStamp stamp);
+
     /// <summary>Gets the graph of a file, which counts as using it.</summary>
     /// <param name="path">The audio file.</param>
     /// <param name="stamp">The version of it.</param>

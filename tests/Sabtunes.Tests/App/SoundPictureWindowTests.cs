@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Sabtunes.App.Controls;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
@@ -225,13 +226,11 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
         await LibraryWindow.WaitUntilAsync(() => sound.Waveform is not null && sound.Spectrum is not null);
         var (waveform, spectrum) = (sound.Waveform, sound.Spectrum);
 
-        await PlayAsync(Second);
+        await PlayAnotherAsync(sound, Second);
         Assert.NotSame(waveform, sound.Waveform);
-        await LibraryWindow.WaitUntilAsync(() => sound.Waveform is not null && sound.Spectrum is not null);
         var opened = _library.Decoder.OpenCount;
 
-        await PlayAsync(First);
-        await LibraryWindow.WaitUntilAsync(() => sound.Waveform is not null && sound.Spectrum is not null);
+        await PlayAnotherAsync(sound, First);
         Assert.Same(waveform, sound.Waveform);
         Assert.Same(spectrum, sound.Spectrum);
         Assert.Equal(opened, _library.Decoder.OpenCount);
@@ -267,6 +266,92 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
         Assert.True(picture.IsFollowing);
         Assert.Equal(0, picture.SecondsAt(picture.MarkerPlace), 0.01);
         Assert.Equal(picture.Maximum, picture.SecondsAt(picture.ActualWidth), 0.01);
+    });
+
+    [Fact]
+    public Task KnownSong_TakesThePlaceOfTheLastOne_WithoutAGap() => RunAsync(async (window, sound) =>
+    {
+        await OpenPictureAsync(window, sound);
+        await PlayAnotherAsync(sound, Second);
+        var hadGap = false;
+        sound.PropertyChanged += (_, _) => hadGap |= sound.Spectrum is null || sound.Waveform is null || sound.PictureStatus.Length > 0;
+
+        await PlayAnotherAsync(sound, First);
+
+        Assert.False(hadGap);
+    });
+
+    [Fact]
+    public Task Picture_StaysAsItIs_WhileAnotherSongLoads() => RunAsync(async (window, sound) =>
+    {
+        var picture = await OpenPictureAsync(window, sound);
+        Assert.False(picture.IsWaiting);
+        picture.LookAt(moment: picture.Maximum, factor: 0.1);
+        await Task.Delay(100);
+        var before = picture.FirstShownPixel;
+
+        picture.SetCurrentValue(SoundPicture.IsWaitingProperty, true);
+        picture.SetCurrentValue(SoundPicture.MaximumProperty, picture.Maximum / 2);
+        await Task.Delay(100);
+        Assert.Equal(before, picture.FirstShownPixel);
+
+        picture.SetCurrentValue(SoundPicture.IsWaitingProperty, false);
+        await LibraryWindow.WaitUntilAsync(() => picture.FirstShownPixel != before);
+    });
+
+    [Fact]
+    public Task SongThatTakesLong_DoesNotLeaveTheLastOneThere() => RunAsync(async (window, sound) =>
+    {
+        using var gate = new ManualResetEventSlim();
+        _library.Decoder.Songs[Second] = new FakeSong(2, _ =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return (1, 1);
+        });
+        await OpenPictureAsync(window, sound);
+
+        await PlayAsync(Second);
+        await LibraryWindow.WaitUntilAsync(() => sound.Spectrum is null && sound.Waveform is null);
+        Assert.NotEmpty(sound.PictureStatus);
+
+        gate.Set();
+        await LibraryWindow.WaitUntilAsync(() => sound.Spectrum is not null);
+    });
+
+    [Fact]
+    public Task Background_IsThereBeforeTheSong() => RunAsync(async (window, sound) =>
+    {
+        sound.TogglePictureCommand.Execute(null);
+        await LibraryWindow.WaitUntilAsync(() => !window.PictureSlide.IsMoving);
+        OffScreen.Flush(window);
+        var picture = OffScreen.Descendants<SoundPicture>(window.SoundPicturePanel).Single();
+        Assert.Null(sound.Spectrum);
+
+        var bitmap = new RenderTargetBitmap((int)picture.ActualWidth, (int)picture.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var copy = new DrawingVisual();
+        using (var context = copy.RenderOpen())
+        {
+            context.DrawRectangle(new VisualBrush(picture) { Stretch = Stretch.None }, null, new Rect(picture.RenderSize));
+        }
+
+        bitmap.Render(copy);
+        var pixel = new int[1];
+        bitmap.CopyPixels(new Int32Rect(bitmap.PixelWidth - 20, 20, 1, 1), pixel, sizeof(int), 0);
+        Assert.Equal(SoundPalette.Get(picture.Colors)[0], pixel[0]);
+    });
+
+    [Fact]
+    public Task Sound_AppearsSlowly_OnlyTheFirstTime() => RunAsync(async (window, sound) =>
+    {
+        var picture = await OpenPictureAsync(window, sound);
+        var wave = OffScreen.Descendants<SeekWave>(window.SeekBar).Single();
+
+        await PlayAnotherAsync(sound, Second);
+        Assert.Equal((true, true), (picture.IsAppearing, wave.IsAppearing));
+
+        // Kept from before, and the last one is still on its way.
+        await PlayAnotherAsync(sound, First);
+        Assert.Equal((false, false), (picture.IsAppearing, wave.IsAppearing));
     });
 
     [Fact]
@@ -390,7 +475,7 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
         RaiseLeftButton(picture, UIElement.MouseLeftButtonDownEvent);
         Assert.True(picture.IsMouseCaptured);
 
-        await PlayAsync(Second);
+        await PlayAnotherAsync(sound, Second);
         var engine = (Fakes.FakeAudioEngine)_library.Get<IAudioEngine>();
         var before = engine.LastSeek;
         Assert.False(picture.IsMouseCaptured);
@@ -416,8 +501,7 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
         });
         Assert.Equal(picture.Maximum / 1.25, ShownSeconds(), 0.01);
 
-        await PlayAsync(Second);
-        await LibraryWindow.WaitUntilAsync(() => sound.Spectrum is not null);
+        await PlayAnotherAsync(sound, Second);
         Assert.Equal(picture.Maximum, ShownSeconds(), 0.01);
     });
 
@@ -479,6 +563,14 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
 
     private static void Pick(IReadOnlyList<PickableOption> options, string label) =>
         options.Single(option => option.Label == label).PickCommand.Execute(null);
+
+    // The last song stays until the next one is ready.
+    private async Task PlayAnotherAsync(SoundViewModel sound, string path)
+    {
+        var last = sound.Spectrum;
+        await PlayAsync(path);
+        await LibraryWindow.WaitUntilAsync(() => sound.Spectrum is not null && sound.Spectrum != last);
+    }
 
     private Task PlayAsync(string path) => _library.Get<PlaybackService>().PlayAsync([TestTracks.Create(path)], 0);
 

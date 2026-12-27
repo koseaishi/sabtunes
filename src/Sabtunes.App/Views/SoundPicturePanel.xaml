@@ -52,6 +52,8 @@
     <Grid Margin="12,0,12,8">
       <controls:SoundPicture x:Name="Picture"
                              AutomationProperties.Name="Audio picture"
+                             IsNew="{Binding Sound.IsNew}"
+                             IsWaiting="{Binding Sound.IsWaiting}"
                              Spectrum="{Binding Sound.Spectrum}"
                              Kind="{DynamicResource SoundPictureKind}"
                              Colors="{DynamicResource SoundPictureColors}"
@@ -65,7 +67,7 @@
                              LabelBrush="{DynamicResource SecondaryTextBrush}"
                              MarkerBrush="{DynamicResource SliderKnobBrush}" />
       <TextBlock Text="{Binding Sound.PictureStatus}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                 IsHitTestVisible="False" Foreground="{DynamicResource SecondaryTextBrush}" />
+                 IsHitTestVisible="False" Foreground="{StaticResource SoundPictureStatusBrush}" />
     </Grid>
   </DockPanel>
 </UserControl>

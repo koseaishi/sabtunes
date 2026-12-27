@@ -58,6 +58,22 @@ public sealed class SoundGraphStoreTests : IDisposable
         Assert.Null(_store.Load(Song, Stamp with { ModifiedUtc = Stamp.ModifiedUtc.AddSeconds(1) }));
     }
 
+    [Fact]
+    public void Contains_TellsVersionsApart_AndDoesNotCountAsUse()
+    {
+        Assert.False(_store.Contains(Song, Stamp));
+        _store.Save(Song, Stamp, CreateGraph());
+        var longAgo = DateTime.UtcNow.AddYears(-2);
+        File.SetLastWriteTimeUtc(_store.GetGraphPath(Song), longAgo);
+
+        Assert.True(_store.Contains(Song, Stamp));
+        Assert.False(_store.Contains(Song, Stamp with { SizeBytes = 1001 }));
+        Assert.Equal(longAgo, File.GetLastWriteTimeUtc(_store.GetGraphPath(Song)));
+
+        File.WriteAllBytes(_store.GetGraphPath(Song), []);
+        Assert.False(_store.Contains(Song, Stamp));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(20)]

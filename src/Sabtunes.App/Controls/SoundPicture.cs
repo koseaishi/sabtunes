@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -20,7 +19,10 @@ public sealed class SoundPicture : FrameworkElement
         typeof(AudioSpectrum),
         typeof(SoundPicture),
         new FrameworkPropertyMetadata(
-            null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((SoundPicture)d).OnSpectrumChanged()));
+            null, FrameworkPropertyMetadataOptions.AffectsRender, (d, e) => ((SoundPicture)d).OnSpectrumChanged((AudioSpectrum?)e.OldValue)));
+
+    public static readonly DependencyProperty IsNewProperty =
+        DependencyProperty.Register(nameof(IsNew), typeof(bool), typeof(SoundPicture));
 
     public static readonly DependencyProperty KindProperty = RegisterLook(nameof(Kind), typeof(SoundPictureKind), SoundPictureKind.Musical);
 
@@ -40,6 +42,8 @@ public sealed class SoundPicture : FrameworkElement
 
     public static readonly DependencyProperty IsActiveProperty = RegisterPlace(nameof(IsActive), typeof(bool), false);
 
+    public static readonly DependencyProperty IsWaitingProperty = RegisterPlace(nameof(IsWaiting), typeof(bool), false);
+
     public static readonly DependencyProperty PositionSourceProperty =
         DependencyProperty.Register(nameof(PositionSource), typeof(Func<TimeSpan>), typeof(SoundPicture));
 
@@ -49,6 +53,8 @@ public sealed class SoundPicture : FrameworkElement
     public static readonly DependencyProperty ReadoutProperty = ReadoutPropertyKey.DependencyProperty;
 
     private const double MarkerWidth = 2;
+
+    private const int UsualSampleRate = 44100;
 
     private const double ZoomPerNotch = 1.25;
 
@@ -61,30 +67,25 @@ public sealed class SoundPicture : FrameworkElement
     // In seconds. Dragging stops this far from the end, so the song ends by itself and the next one follows as usual.
     private const double EndMargin = 1;
 
-    // The position moves on in small steps of its own. Anything further from the time that has passed is a seek.
-    private const double PlayingTolerance = 0.1;
-
-    // A smaller step can come from the position being read in another way when the music pauses or goes on.
-    private const double SmallestSeek = 0.5;
-
-    // When a new song takes longer than this to appear, its line does not glide from where the last one was.
-    private static readonly TimeSpan LongestWait = TimeSpan.FromMilliseconds(150);
-
     private readonly TranslateTransform _marker = new();
     private readonly VisibleFrames _frames;
     private readonly TimeWindow _shown = new();
     private readonly SeekPace _pace = new();
+    private readonly PositionFollower _follower;
+    private readonly SweepFade _fade;
 
     private SoundPicturePainter? _painter;
+
+    // Of the last song until the next one is there, so the labels stay.
+    private int _sampleRate = UsualSampleRate;
 
     // While the pointer is held down: where it is, in seconds.
     private double? _dragged;
 
-    private long _lookedAt;
-    private long _clearedAt;
-
     public SoundPicture()
     {
+        _follower = new PositionFollower(_shown, _pace);
+        _fade = new SweepFade(this);
         _frames = new VisibleFrames(this, () => NeedsFrames, OnFrame);
         IsVisibleChanged += OnIsVisibleChanged;
         ClipToBounds = true;
@@ -107,6 +108,13 @@ public sealed class SoundPicture : FrameworkElement
     {
         get => (AudioSpectrum?)GetValue(SpectrumProperty);
         set => SetValue(SpectrumProperty, value);
+    }
+
+    /// <summary>Gets or sets a value indicating whether the next song was measured just now, so it appears slowly.</summary>
+    public bool IsNew
+    {
+        get => (bool)GetValue(IsNewProperty);
+        set => SetValue(IsNewProperty, value);
     }
 
     public SoundPictureKind Kind
@@ -154,6 +162,13 @@ public sealed class SoundPicture : FrameworkElement
         set => SetValue(IsActiveProperty, value);
     }
 
+    /// <summary>Gets or sets a value indicating whether another song plays already. The picture then stays as it is.</summary>
+    public bool IsWaiting
+    {
+        get => (bool)GetValue(IsWaitingProperty);
+        set => SetValue(IsWaitingProperty, value);
+    }
+
     /// <summary>Gets or sets how to read the position right now. Asked on every frame while music plays.</summary>
     public Func<TimeSpan>? PositionSource
     {
@@ -170,6 +185,9 @@ public sealed class SoundPicture : FrameworkElement
 
     /// <summary>Gets a value indicating whether the picture moves on every frame.</summary>
     internal bool IsFollowing => _frames.IsRunning;
+
+    /// <summary>Gets a value indicating whether the picture is still appearing.</summary>
+    internal bool IsAppearing => _fade.IsRunning;
 
     /// <summary>Gets which part of the song is drawn: the place of its left edge, in pixels from the start.</summary>
     internal double? FirstShownPixel => _painter?.FirstPixel;
@@ -229,14 +247,22 @@ public sealed class SoundPicture : FrameworkElement
 
         // Catches the mouse also where nothing is drawn.
         drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-        if (Spectrum is not { } spectrum || PictureWidth < 1 || ActualHeight < 1)
+        if (PictureWidth < 1 || ActualHeight < 1)
         {
             return;
         }
 
+        // There before the song is, so that only its sound seems to load.
+        var area = new Rect(FrequencyLabels.Width, 0, PictureWidth, ActualHeight);
+        drawingContext.DrawRectangle(SoundPalette.GetBackground(Colors), null, area);
         var pixelScale = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var look = new FrequencyLabels.LabelLook(TextElement.GetFontFamily(this), LabelBrush, pixelScale);
-        FrequencyLabels.Draw(drawingContext, Kind, spectrum.SampleRate, ActualHeight, look);
+        FrequencyLabels.Draw(drawingContext, Kind, _sampleRate, ActualHeight, look);
+        if (Spectrum is not { } spectrum)
+        {
+            return;
+        }
+
         var width = (int)Math.Round(PictureWidth * pixelScale);
         width = Math.Clamp(width, 1, WidestPicture);
         if (_painter?.Bitmap.PixelWidth != width)
@@ -245,7 +271,7 @@ public sealed class SoundPicture : FrameworkElement
         }
 
         ShowPosition();
-        drawingContext.DrawImage(_painter.Bitmap, new Rect(FrequencyLabels.Width, 0, PictureWidth, ActualHeight));
+        _fade.Draw(drawingContext, () => drawingContext.DrawImage(_painter.Bitmap, area));
         drawingContext.PushTransform(_marker);
         drawingContext.DrawRectangle(MarkerBrush, null, new Rect(-MarkerWidth / 2, 0, MarkerWidth, ActualHeight));
         drawingContext.Pop();
@@ -347,18 +373,23 @@ public sealed class SoundPicture : FrameworkElement
 
     private void OnLookChanged() => _painter = null;
 
-    private void OnSpectrumChanged()
+    private void OnSpectrumChanged(AudioSpectrum? last)
     {
         _painter = null;
+        _sampleRate = Spectrum?.SampleRate ?? _sampleRate;
+        _fade.Stop();
+        Readout = "";
 
         // Another song may play now: the drag was meant for the last one, and so was the zoom.
         ReleaseMouseCapture();
         _shown.ShowAll();
-        if (Spectrum is null)
+        if (Spectrum is not null && IsNew)
         {
-            _clearedAt = Stopwatch.GetTimestamp();
+            _fade.Start();
         }
-        else if (Stopwatch.GetElapsedTime(_clearedAt) > LongestWait)
+
+        // Coming out of nothing, the line does not glide from where that of an earlier song was.
+        if (Spectrum is not null && last is null)
         {
             FollowPosition();
             _shown.Settle();
@@ -440,57 +471,30 @@ public sealed class SoundPicture : FrameworkElement
         _marker.X = isShown
             ? FrequencyLabels.Width + ((_shown.Position - _shown.Start) / _shown.Seconds * PictureWidth)
             : -MarkerWidth;
-        if (IsVisible)
+        if (IsVisible && !IsWaiting)
         {
             _painter?.Paint(_shown.Start, _shown.Seconds);
         }
     }
 
-    // Playing on moves the line as it is; to anywhere else it glides like the knob of the seek bar.
     private void FollowPosition()
     {
-        var now = Stopwatch.GetTimestamp();
-        var elapsed = Stopwatch.GetElapsedTime(_lookedAt, now);
-        _lookedAt = now;
-
-        var position = _dragged ?? PlayedSeconds;
-        var step = position - _shown.PlayingPosition;
-        if (_dragged is null && IsActive && Math.Abs(step - elapsed.TotalSeconds) < PlayingTolerance)
+        if (_dragged is { } held)
         {
-            _shown.PlayTo(position);
-            return;
+            _follower.Hold(held);
         }
-
-        if (_dragged is null && _shown.Seconds > 0)
+        else if (IsActive)
         {
-            _pace.Seek(step / _shown.Seconds);
-        }
-
-        // The user may be looking at another part, and only a seek takes them away from there.
-        if (_dragged is null && Math.Abs(step) >= SmallestSeek)
-        {
-            _shown.SeekTo(position);
+            _follower.Play(PlayedSeconds);
         }
         else
         {
-            _shown.PutAt(position);
+            _follower.Rest(PlayedSeconds);
         }
     }
 
-    private string Describe(Point pointer)
-    {
-        if (Spectrum is not { } spectrum || pointer.X < FrequencyLabels.Width || Maximum <= 0)
-        {
-            return "";
-        }
-
-        var time = TimeFormat.FormatSeconds(SecondsAt(pointer.X));
-        var share = 1 - (pointer.Y / ActualHeight);
-        if (share is < 0 or > 1)
-        {
-            return time;
-        }
-
-        return $"{time}  ·  {FrequencyLabels.Format(FrequencyLabels.FrequencyAt(Kind, spectrum.SampleRate, share))}";
-    }
+    private string Describe(Point pointer) =>
+        Spectrum is null || pointer.X < FrequencyLabels.Width || Maximum <= 0
+            ? ""
+            : FrequencyLabels.Describe(TimeFormat.FormatSeconds(SecondsAt(pointer.X)), Kind, _sampleRate, 1 - (pointer.Y / ActualHeight));
 }

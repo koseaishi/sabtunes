@@ -91,6 +91,9 @@ public sealed partial class PlaybackService : IDisposable
     /// <summary>Gets the current track, or <see langword="null"/> when nothing has been played.</summary>
     public Track? CurrentTrack => _current?.Track;
 
+    /// <summary>Gets the track to skip to, or <see langword="null"/> when there is none.</summary>
+    public Track? NextTrack => _order.SkipTarget(Anchor)?.Track;
+
     /// <summary>Gets the play queue, including tracks already played.</summary>
     public IReadOnlyList<QueueItem> Queue => _queue;
 

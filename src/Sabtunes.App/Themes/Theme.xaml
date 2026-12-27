@@ -880,6 +880,9 @@
     </Setter>
   </Style>
 
+  <!-- Written on the dark background of the audio picture, which is the same in every theme -->
+  <SolidColorBrush x:Key="SoundPictureStatusBrush" Color="#A0A0A8" />
+
   <Style x:Key="AlbumTileContainerStyle" TargetType="ListViewItem">
     <Setter Property="Padding" Value="{DynamicResource TilePadding}" />
     <Setter Property="Margin" Value="0" />

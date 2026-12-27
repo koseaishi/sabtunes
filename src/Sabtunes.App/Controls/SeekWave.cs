@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Sound;
@@ -18,6 +17,9 @@ public sealed class SeekWave : FrameworkElement
         typeof(SeekWave),
         new FrameworkPropertyMetadata(
             null, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((SeekWave)d).OnWaveformChanged()));
+
+    public static readonly DependencyProperty IsNewProperty =
+        DependencyProperty.Register(nameof(IsNew), typeof(bool), typeof(SeekWave));
 
     public static readonly DependencyProperty WaveStyleProperty = RegisterLook(nameof(WaveStyle), typeof(SeekStyle), SeekStyle.Bars);
 
@@ -49,17 +51,18 @@ public sealed class SeekWave : FrameworkElement
 
     private const double RestLayerOpacity = 0.42;
 
-    private static readonly Duration AppearDuration = new(TimeSpan.FromMilliseconds(250));
-
     // Moved on every frame of a glide. Changing them spares drawing the wave again.
     private readonly RectangleGeometry _playedArea = new();
     private readonly RectangleGeometry _restArea = new();
+    private readonly SweepFade _fade;
 
     private BitmapSource? _played;
     private BitmapSource? _rest;
 
     public SeekWave()
     {
+        _fade = new SweepFade(this);
+
         // The pictures are made for the pixels they cover.
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
         IsHitTestVisible = false;
@@ -70,6 +73,13 @@ public sealed class SeekWave : FrameworkElement
     {
         get => (Waveform?)GetValue(WaveformProperty);
         set => SetValue(WaveformProperty, value);
+    }
+
+    /// <summary>Gets or sets a value indicating whether the next song was measured just now, so it appears slowly.</summary>
+    public bool IsNew
+    {
+        get => (bool)GetValue(IsNewProperty);
+        set => SetValue(IsNewProperty, value);
     }
 
     public SeekStyle WaveStyle
@@ -138,6 +148,9 @@ public sealed class SeekWave : FrameworkElement
     /// <summary>Gets where the played part ends.</summary>
     internal double PlayedWidth => _playedArea.Rect.Width;
 
+    /// <summary>Gets a value indicating whether the wave is still appearing.</summary>
+    internal bool IsAppearing => _fade.IsRunning;
+
     protected override void OnRender(DrawingContext drawingContext)
     {
         ArgumentNullException.ThrowIfNull(drawingContext);
@@ -157,6 +170,11 @@ public sealed class SeekWave : FrameworkElement
 
         PlaceAreas();
         var area = new Rect(0, 0, width / pixelScale, height / pixelScale);
+        _fade.Draw(drawingContext, () => DrawPictures(drawingContext, area));
+    }
+
+    private void DrawPictures(DrawingContext drawingContext, Rect area)
+    {
         drawingContext.PushClip(_restArea);
         drawingContext.DrawImage(_rest, area);
         drawingContext.Pop();
@@ -189,9 +207,10 @@ public sealed class SeekWave : FrameworkElement
     private void OnWaveformChanged()
     {
         ForgetPictures();
-        if (Waveform is not null && IsVisible && SystemParameters.ClientAreaAnimation)
+        _fade.Stop();
+        if (Waveform is not null && IsNew)
         {
-            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, AppearDuration) { FillBehavior = FillBehavior.Stop });
+            _fade.Start();
         }
     }
 

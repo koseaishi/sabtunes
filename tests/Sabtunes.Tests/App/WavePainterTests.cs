@@ -74,6 +74,6 @@ public sealed class WavePainterTests
             return (sample, sample);
         });
         var analysis = new SoundAnalysisService(decoder, new FakeSoundGraphStore(), NullLogger<SoundAnalysisService>.Instance);
-        return (await analysis.GetGraphAsync("song", CancellationToken.None))!.Waveform;
+        return (await analysis.GetGraphAsync("song", CancellationToken.None))!.Graph.Waveform;
     }
 }

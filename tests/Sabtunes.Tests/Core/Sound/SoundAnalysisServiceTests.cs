@@ -169,7 +169,23 @@ public sealed class SoundAnalysisServiceTests
         var first = await _analysis.GetGraphAsync(Song, CancellationToken.None);
         var second = await _analysis.GetGraphAsync(Song, CancellationToken.None);
 
-        Assert.Same(first, second);
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Same(first.Graph, second.Graph);
+        Assert.Equal((true, false), (first.IsNew, second.IsNew));
+        Assert.Equal(1, _decoder.OpenCount);
+    }
+
+    [Fact]
+    public async Task PreparedFile_IsNotReadAgain()
+    {
+        _decoder.Songs[Song] = FakeSong.Tone(1, 440);
+        await _analysis.PrepareAsync(Song, CancellationToken.None);
+        await _analysis.PrepareAsync(Song, CancellationToken.None);
+
+        var found = await _analysis.GetGraphAsync(Song, CancellationToken.None);
+
+        Assert.False(found?.IsNew);
         Assert.Equal(1, _decoder.OpenCount);
     }
 
@@ -221,8 +237,8 @@ public sealed class SoundAnalysisServiceTests
     {
         var path = $"{_decoder.Songs.Count}.flac";
         _decoder.Songs[path] = song;
-        var graph = await _analysis.GetGraphAsync(path, CancellationToken.None);
-        Assert.NotNull(graph);
-        return graph;
+        var found = await _analysis.GetGraphAsync(path, CancellationToken.None);
+        Assert.NotNull(found);
+        return found.Graph;
     }
 }

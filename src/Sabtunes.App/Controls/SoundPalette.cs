@@ -28,6 +28,15 @@ internal static class SoundPalette
         Color.FromRgb(69, 167, 220),
         Color.FromRgb(196, 238, 252));
 
+    private static readonly Brush HeatBackground = CreateBackground(Heat);
+    private static readonly Brush BlueBackground = CreateBackground(Blue);
+
+    /// <summary>Gets the colour of silence.</summary>
+    /// <param name="colors">Which colours.</param>
+    /// <returns>A brush of the darkest one.</returns>
+    public static Brush GetBackground(SoundPictureColors colors) =>
+        colors == SoundPictureColors.Blue ? BlueBackground : HeatBackground;
+
     /// <summary>Gets the colours as pixels.</summary>
     /// <param name="colors">Which colours.</param>
     /// <returns><see cref="Size"/> pixels, weakest first.</returns>
@@ -49,6 +58,14 @@ internal static class SoundPalette
         }
 
         return pixels;
+    }
+
+    private static SolidColorBrush CreateBackground(int[] palette)
+    {
+        var bytes = BitConverter.GetBytes(palette[0]);
+        var brush = new SolidColorBrush(Color.FromRgb(bytes[2], bytes[1], bytes[0]));
+        brush.Freeze();
+        return brush;
     }
 
     private static int[] Blend(params Color[] stops)

@@ -83,6 +83,7 @@
               <controls:SeekWave x:Name="Wave"
                                  Visibility="{DynamicResource SeekWaveVisibility}"
                                  PlayedOpacity="{x:Static controls:SeekWave.PausedOpacity}"
+                                 IsNew="{Binding Sound.IsNew}"
                                  Waveform="{Binding Sound.Waveform}"
                                  WaveStyle="{DynamicResource SeekStyle}"
                                  Maximum="{TemplateBinding Maximum}"

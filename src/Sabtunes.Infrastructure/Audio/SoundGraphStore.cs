@@ -39,6 +39,26 @@ internal sealed partial class SoundGraphStore : ISoundGraphStore
         }
     }
 
+    public bool Contains(string path, FileStamp stamp)
+    {
+        var graphPath = GetGraphPath(path);
+        try
+        {
+            if (!File.Exists(graphPath))
+            {
+                return false;
+            }
+
+            using var file = File.OpenRead(graphPath);
+            return SoundGraphFile.IsOf(file, stamp);
+        }
+        catch (Exception ex) when (IsFileProblem(ex))
+        {
+            LogNotReadable(graphPath, ex.Message);
+            return false;
+        }
+    }
+
     public SoundGraph? Load(string path, FileStamp stamp)
     {
         var graphPath = GetGraphPath(path);

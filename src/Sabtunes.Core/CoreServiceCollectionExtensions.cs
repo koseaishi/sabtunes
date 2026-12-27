@@ -31,6 +31,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<PlaybackSessionService>();
         services.AddSingleton<SoundAnalysisService>();
         services.AddSingleton<SoundGraphExpiry>();
+        services.AddSingleton<UpcomingSoundService>();
         services.AddSingleton<PlaylistService>();
         services.AddSingleton<PlaylistCoverService>();
         services.AddSingleton<PlayStatsRecorder>();
