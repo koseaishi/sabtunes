@@ -5,11 +5,11 @@ namespace Sabtunes.Tests.Core;
 
 public sealed class AlbumQueryTests
 {
-    private static readonly AlbumSummary Abbey = Album(1, "The Beatles", "Abbey Road", 1969, added: 3);
-    private static readonly AlbumSummary Kid = Album(2, "Radiohead", "Kid A", 2000, added: 5);
-    private static readonly AlbumSummary Bjork = Album(3, "Björk", "Homogenic", 1997, added: 1);
-    private static readonly AlbumSummary Utada = Album(4, "宇多田ヒカル", "ファントーム", 2016, added: 4);
-    private static readonly AlbumSummary NoYear = Album(5, "Aphex Twin", "Demos", 0, added: 2);
+    private static readonly AlbumSummary Abbey = Album(1, "The Beatles", "Abbey Road", 1969);
+    private static readonly AlbumSummary Kid = Album(2, "Radiohead", "Kid A", 2000);
+    private static readonly AlbumSummary Bjork = Album(3, "Björk", "Homogenic", 1997);
+    private static readonly AlbumSummary Utada = Album(4, "宇多田ヒカル", "ファントーム", 2016);
+    private static readonly AlbumSummary NoYear = Album(5, "Aphex Twin", "Demos", 0);
 
     private static readonly AlbumSummary[] All = [Abbey, Kid, Bjork, Utada, NoYear];
 
@@ -49,12 +49,8 @@ public sealed class AlbumQueryTests
         Assert.Equal([Abbey, Bjork, Kid, Utada, NoYear], Apply("", AlbumSortOrder.YearOldest));
 
     [Fact]
-    public void SortRecentlyAdded_NewestFirst() =>
-        Assert.Equal([Kid, Utada, Abbey, NoYear, Bjork], Apply("", AlbumSortOrder.RecentlyAdded));
-
-    [Fact]
-    public void SortByTitle() =>
-        Assert.Equal([Abbey, NoYear, Bjork, Kid, Utada], Apply("", AlbumSortOrder.Title));
+    public void SortByArtistDescending_ReversesTheArtists() =>
+        Assert.Equal([Utada, Kid, Bjork, Abbey, NoYear], Apply("", AlbumSortOrder.ArtistDescending));
 
     [Fact]
     public void Search_WithIndex_FindsAlbumsBySongTitleAndTrackArtist()
@@ -102,6 +98,6 @@ public sealed class AlbumQueryTests
         AlbumSearchIndex? index = null) =>
         AlbumQuery.Apply(All, album => album, search, order, index);
 
-    private static AlbumSummary Album(long id, string artist, string title, int year, long added) =>
-        new(id, $"{artist}|{title}", artist, title, year, 10, added);
+    private static AlbumSummary Album(long id, string artist, string title, int year) =>
+        new(id, $"{artist}|{title}", artist, title, year, 10, DateAddedTicks: 0);
 }

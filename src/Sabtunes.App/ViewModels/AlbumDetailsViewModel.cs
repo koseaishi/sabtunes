@@ -93,6 +93,17 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     /// <summary>Gets the album shown (or loading), or <see langword="null"/> when the panel is closed.</summary>
     public AlbumTileViewModel? ShownAlbum { get; private set; }
 
+    /// <summary>Shows the open album again after a scan, with its new songs and tags. One that no longer exists (its
+    /// tags now name another album) closes the panel.</summary>
+    /// <param name="albums">Every album there is now.</param>
+    public void Refresh(IReadOnlyList<AlbumTileViewModel> albums)
+    {
+        if (ShownAlbum is { } shown)
+        {
+            ShowCommand.Execute(albums.FirstOrDefault(album => album.AlbumId == shown.AlbumId));
+        }
+    }
+
     // Concurrent on purpose: every new selection must start loading; stale results are dropped by version.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ShowAsync(AlbumTileViewModel? album)

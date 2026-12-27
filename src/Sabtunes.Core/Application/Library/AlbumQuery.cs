@@ -12,17 +12,14 @@ public enum AlbumSortOrder
     /// <summary>By album artist (ignoring a leading "The"), then year, then title.</summary>
     Artist,
 
-    /// <summary>By album title.</summary>
-    Title,
+    /// <summary>The same from the last artist to the first; each artist's albums stay in order.</summary>
+    ArtistDescending,
 
     /// <summary>Newest release first; albums without a year last.</summary>
     YearNewest,
 
     /// <summary>Oldest release first; albums without a year last.</summary>
     YearOldest,
-
-    /// <summary>Most recently added to the library first.</summary>
-    RecentlyAdded,
 }
 
 /// <summary>
@@ -109,32 +106,33 @@ public static class AlbumQuery
         var text = StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreKanaType);
         return order switch
         {
-            AlbumSortOrder.Title => items
-                .OrderBy(item => album(item).Title, text)
-                .ThenBy(item => ArtistSortKey(album(item).AlbumArtist), text),
+            AlbumSortOrder.ArtistDescending => items
+                .OrderByDescending(item => ArtistSortKey(album(item)), text)
+                .ThenBy(item => album(item).AlbumArtist, text)
+                .ThenBy(item => album(item).Year)
+                .ThenBy(item => album(item).Title, text),
             AlbumSortOrder.YearNewest => items
                 .OrderBy(item => album(item).Year == 0)
                 .ThenByDescending(item => album(item).Year)
-                .ThenBy(item => ArtistSortKey(album(item).AlbumArtist), text)
+                .ThenBy(item => ArtistSortKey(album(item)), text)
                 .ThenBy(item => album(item).Title, text),
             AlbumSortOrder.YearOldest => items
                 .OrderBy(item => album(item).Year == 0)
                 .ThenBy(item => album(item).Year)
-                .ThenBy(item => ArtistSortKey(album(item).AlbumArtist), text)
-                .ThenBy(item => album(item).Title, text),
-            AlbumSortOrder.RecentlyAdded => items
-                .OrderByDescending(item => album(item).DateAddedTicks)
-                .ThenBy(item => ArtistSortKey(album(item).AlbumArtist), text)
+                .ThenBy(item => ArtistSortKey(album(item)), text)
                 .ThenBy(item => album(item).Title, text),
             _ => items
-                .OrderBy(item => ArtistSortKey(album(item).AlbumArtist), text)
+                .OrderBy(item => ArtistSortKey(album(item)), text)
+                .ThenBy(item => album(item).AlbumArtist, text)
                 .ThenBy(item => album(item).Year)
                 .ThenBy(item => album(item).Title, text),
         };
     }
 
-    // "The Beatles" sorts under B, as in most players.
-    internal static string ArtistSortKey(string artist) =>
+    // Kanji names sort by their reading, and "The Beatles" under B, as in most players.
+    internal static string ArtistSortKey(AlbumSummary album) => album.ArtistReading ?? WithoutArticle(album.AlbumArtist);
+
+    private static string WithoutArticle(string artist) =>
         artist.StartsWith(ArticlePrefix, StringComparison.OrdinalIgnoreCase) && artist.Length > ArticlePrefix.Length
             ? artist[ArticlePrefix.Length..]
             : artist;

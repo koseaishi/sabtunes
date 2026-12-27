@@ -167,10 +167,10 @@ public static class ThemeKeys
     /// <summary>Toolbar padding.</summary>
     public const string ToolbarPadding = "layout.toolbarPadding";
 
-    /// <summary>Whether the library panel is shown. Named after the sidebar it was, as saved themes know it.</summary>
+    /// <summary>Whether the playlists panel is shown. Named after the sidebar it was, as saved themes know it.</summary>
     public const string ShowLibraryPanel = "layout.showSidebar";
 
-    /// <summary>The library panel's width.</summary>
+    /// <summary>The playlists panel's width.</summary>
     public const string LibraryPanelWidth = "layout.sidebarWidth";
 
     /// <summary>Whether playlists are shown as large covers instead of a list.</summary>

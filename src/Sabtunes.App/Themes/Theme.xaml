@@ -880,6 +880,29 @@
     </Setter>
   </Style>
 
+  <!-- The group headers of the album and artist grids -->
+  <GroupStyle x:Key="TileGroupStyle" ContainerStyle="{StaticResource AlbumGroupContainerStyle}">
+    <GroupStyle.HeaderTemplate>
+      <DataTemplate>
+        <!-- Opaque: tiles pass behind it while it sticks to the top. The background reaches a pixel higher,
+             or a line of the tiles shows above it when scrolling stops between two pixels. -->
+        <Grid Visibility="{DynamicResource GroupHeaderVisibility}">
+          <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="0,-1,0,0" />
+          <TextBlock Text="{Binding Name}"
+                     FontSize="{DynamicResource GroupHeaderFontSize}"
+                     FontWeight="{DynamicResource TitleFontWeight}"
+                     Foreground="{DynamicResource PrimaryTextBrush}"
+                     Margin="{DynamicResource GroupHeaderMargin}" />
+        </Grid>
+      </DataTemplate>
+    </GroupStyle.HeaderTemplate>
+    <GroupStyle.Panel>
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </GroupStyle.Panel>
+  </GroupStyle>
+
   <!-- Written on the dark background of the audio picture, which is the same in every theme -->
   <SolidColorBrush x:Key="SoundPictureStatusBrush" Color="#A0A0A8" />
 

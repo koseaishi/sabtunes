@@ -65,8 +65,9 @@ internal sealed partial class LibraryRepository
         """;
 
     private const string SelectAlbumsSql = """
-        SELECT id, key, album_artist, title, year, track_count, date_added_ticks
+        SELECT id, key, album_artist, title, year, track_count, date_added_ticks, reading
         FROM albums
+        LEFT JOIN artist_readings ON artist = album_artist
         ORDER BY album_artist COLLATE NOCASE, year, title COLLATE NOCASE;
         """;
 

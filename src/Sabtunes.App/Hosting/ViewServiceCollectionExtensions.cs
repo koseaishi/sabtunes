@@ -10,6 +10,7 @@ using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.ViewModels.Studio;
 using Sabtunes.App.ViewModels.Tags;
 using Sabtunes.App.Views;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Plugins;
 
 namespace Sabtunes.App.Hosting;
@@ -25,6 +26,7 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<IFolderPicker, WpfFolderPicker>();
         services.AddSingleton<ICoverFilePicker, WpfCoverFilePicker>();
         services.AddSingleton<IShell, WindowsShell>();
+        services.AddSingleton<INameReader, WindowsNameReader>();
         services.AddSingleton<ThumbnailImageLoader>();
         services.AddSingleton<SoundViewModel>();
         services.AddSingleton<PlayerViewModel>();
@@ -57,6 +59,9 @@ internal static class ViewServiceCollectionExtensions
             provider.GetRequiredService<SettingsViewModel>,
             provider.GetRequiredService<ThemeStudioLauncher>()));
         services.AddSingleton<AlbumCatalog>();
+        services.AddSingleton<LibraryPagesViewModel>();
+        services.AddSingleton<PinsViewModel>();
+        services.AddSingleton<SessionSaver>();
         services.AddSingleton<LibraryToolsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

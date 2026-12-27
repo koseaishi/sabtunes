@@ -8,53 +8,14 @@
              xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:PlaylistsViewModel}">
-  <!-- The library, then playlists. Drag playlists to reorder; drop songs onto one to add them. -->
+  <!-- Drag playlists to reorder; drop songs onto one to add them. -->
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-
-    <!-- The library, above the playlists -->
-    <Style x:Key="LibraryEntryStyle" TargetType="Button">
-      <Setter Property="OverridesDefaultStyle" Value="True" />
-      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource RowCornerRadius}" Padding="{DynamicResource RowPadding}">
-              <ContentPresenter VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
   </UserControl.Resources>
 
   <Border Background="{DynamicResource PanelBackgroundBrush}">
     <DockPanel Margin="8,10,8,8">
-      <Button DockPanel.Dock="Top" Command="{Binding ShowLibraryCommand}">
-        <Button.Style>
-          <Style TargetType="Button" BasedOn="{StaticResource LibraryEntryStyle}">
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding IsLibraryShown}" Value="True">
-                <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
-              </DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </Button.Style>
-        <StackPanel Orientation="Horizontal">
-          <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,10,0" />
-          <TextBlock Text="Library" FontWeight="{DynamicResource TitleFontWeight}" VerticalAlignment="Center" />
-        </StackPanel>
-      </Button>
-
-      <DockPanel DockPanel.Dock="Top" Margin="6,16,0,4">
+      <DockPanel DockPanel.Dock="Top" Margin="6,0,0,4">
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="26" Height="26" FontSize="11"
                 Content="&#xE712;" ToolTip="More" Click="OnMoreClick"
                 Tag="{Binding DataContext.Layout, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -99,6 +60,7 @@
       </TextBlock>
 
       <ListBox x:Name="PlaylistList"
+               Tag="{Binding DataContext.Pins, RelativeSource={RelativeSource AncestorType=Window}}"
                ItemsSource="{Binding Items}"
                SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
                SelectionChanged="OnSelectionChanged"
@@ -137,6 +99,10 @@
             <MenuItem Header="Choose picture…" Command="{Binding ChoosePictureCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <MenuItem Header="Use song covers" Command="{Binding UseSongCoversCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Visibility="{Binding Tag.HasOwnPicture, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Pin to top bar" Command="{Binding PlacementTarget.Tag.PinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
+            <MenuItem Header="Unpin from top bar" Command="{Binding PlacementTarget.Tag.UnpinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
             <MenuItem Header="Export…" Command="{Binding ExportCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <Separator />
             <MenuItem Header="Delete" InputGestureText="Delete" Command="{Binding AskDeleteCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />

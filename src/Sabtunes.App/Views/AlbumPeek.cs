@@ -74,7 +74,7 @@ internal sealed class AlbumPeek
     /// <summary>Puts the panel back as it was before.</summary>
     internal void End()
     {
-        // Something else, such as "Show album" in the queue, may have opened another album meanwhile.
+        // Something else, such as "Go to album" in the queue, may have opened another album meanwhile.
         if (IsPeeking && IsSame(_panel.ShownAlbum, _shown) && !IsSame(_before, _shown))
         {
             _panel.ShowCommand.Execute(FindCurrent(_before));

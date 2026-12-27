@@ -113,7 +113,10 @@ internal sealed partial class LibraryRepository : ILibraryRepository
                 Title: reader.GetString(3),
                 Year: reader.GetInt32(4),
                 TrackCount: reader.GetInt32(5),
-                DateAddedTicks: reader.GetInt64(6)));
+                DateAddedTicks: reader.GetInt64(6))
+            {
+                ArtistReading = reader.IsDBNull(7) ? null : reader.GetString(7),
+            });
         }
 
         return albums;

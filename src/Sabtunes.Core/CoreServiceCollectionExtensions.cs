@@ -25,6 +25,7 @@ public static class CoreServiceCollectionExtensions
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<LibraryScanService>();
+        services.AddSingleton<ArtistReadingService>();
         services.AddSingleton<ArtworkService>();
         services.AddSingleton<TagEditService>();
         services.AddOptions<PlaybackOptions>();

@@ -20,7 +20,7 @@ public static class DropTarget
 
     /// <summary>
     /// Identifies the DropsIntoRows attached property: items from elsewhere go into the row under the pointer
-    /// (playlists in the library panel) instead of between rows. Items from the list itself still move between rows.
+    /// (playlists in the playlists panel) instead of between rows. Items from the list itself still move between rows.
     /// </summary>
     public static readonly DependencyProperty DropsIntoRowsProperty = DependencyProperty.RegisterAttached(
         "DropsIntoRows", typeof(bool), typeof(DropTarget), new PropertyMetadata(false));

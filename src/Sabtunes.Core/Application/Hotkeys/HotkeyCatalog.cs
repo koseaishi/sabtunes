@@ -50,7 +50,7 @@ public static class HotkeyCatalog
         Define(HotkeyAction.GoToPlaylists, GoTo, "Playlists", "Ctrl+D2", null),
         Define(HotkeyAction.GoToQueue, GoTo, "Queue", "Ctrl+D3", null),
         Define(HotkeyAction.ShowOrHideWindow, App, "Show or minimize the window", null, "Ctrl+Alt+Home"),
-        Define(HotkeyAction.ToggleLibraryPanel, App, "Open or close the library panel", "S", null),
+        Define(HotkeyAction.ToggleLibraryPanel, App, "Open or close the playlists panel", "S", null),
         Define(HotkeyAction.TogglePlaylistGrid, App, "Playlists as grid or list", "Ctrl+G", null),
         Define(HotkeyAction.ToggleRightPanel, App, "Open or close now playing", "D", null),
         Define(HotkeyAction.ToggleSoundPicture, App, "Open or close the audio picture", "X", null),

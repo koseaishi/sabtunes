@@ -35,6 +35,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(paths);
         services.AddSingleton<SqliteConnectionFactory>();
         services.AddSingleton<ILibraryRepository, LibraryRepository>();
+        services.AddSingleton<IArtistReadingRepository, ArtistReadingRepository>();
         services.AddSingleton<PlaylistRepository>();
         services.AddSingleton<IPlaylistRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
         services.AddSingleton<IPlayStatsRepository>(provider => provider.GetRequiredService<PlaylistRepository>());

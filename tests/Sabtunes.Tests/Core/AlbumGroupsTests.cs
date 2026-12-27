@@ -5,8 +5,6 @@ namespace Sabtunes.Tests.Core;
 
 public sealed class AlbumGroupsTests
 {
-    private static readonly DateTime Now = new(2026, 12, 23, 15, 0, 0, DateTimeKind.Local);
-
     [Theory]
     [InlineData("Radiohead", "R")]
     [InlineData("radiohead", "R")]
@@ -30,31 +28,15 @@ public sealed class AlbumGroupsTests
 
     [Fact]
     public void ArtistOrder_IgnoresLeadingThe() =>
-        Assert.Equal("B", AlbumGroups.Of(Album(artist: "The Beatles"), AlbumSortOrder.Artist, Now));
-
-    [Fact]
-    public void TitleOrder_UsesTheTitle() =>
-        Assert.Equal("K", AlbumGroups.Of(Album(title: "Kid A"), AlbumSortOrder.Title, Now));
+        Assert.Equal("B", AlbumGroups.Of(Album(artist: "The Beatles"), AlbumSortOrder.Artist));
 
     [Fact]
     public void YearOrders_GroupByYear()
     {
-        Assert.Equal("2000", AlbumGroups.Of(Album(year: 2000), AlbumSortOrder.YearNewest, Now));
-        Assert.Equal(AlbumGroups.UnknownYear, AlbumGroups.Of(Album(year: 0), AlbumSortOrder.YearOldest, Now));
+        Assert.Equal("2000", AlbumGroups.Of(Album(year: 2000), AlbumSortOrder.YearNewest));
+        Assert.Equal(AlbumGroups.UnknownYear, AlbumGroups.Of(Album(year: 0), AlbumSortOrder.YearOldest));
     }
 
-    [Theory]
-    [InlineData(0, "Today")]
-    [InlineData(3, "This week")]
-    [InlineData(20, "This month")]
-    [InlineData(70, "October 2026")]
-    public void RecentlyAdded_GroupsByAge(int daysAgo, string expected)
-    {
-        var added = Now.AddDays(-daysAgo).ToUniversalTime().Ticks;
-
-        Assert.Equal(expected, AlbumGroups.Of(Album(addedTicks: added), AlbumSortOrder.RecentlyAdded, Now));
-    }
-
-    private static AlbumSummary Album(string artist = "Artist", string title = "Title", int year = 2020, long addedTicks = 0) =>
-        new(1, $"{artist}|{title}", artist, title, year, 10, addedTicks);
+    private static AlbumSummary Album(string artist = "Artist", int year = 2020) =>
+        new(1, $"{artist}|Title", artist, "Title", year, 10, DateAddedTicks: 0);
 }

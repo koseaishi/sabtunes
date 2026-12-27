@@ -114,6 +114,7 @@ public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
 
     private static void SelectWithBox(ListBox list, Point end, Point start = default)
     {
+        TestKeyboard.WaitForRelease();
         BoxSelection.Begin(list, start, captureMouse: false);
         BoxSelection.Update(list, end);
         BoxSelection.End(list);
@@ -132,6 +133,7 @@ public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
     // The general events: WPF raises those of the left button from them, on every element on the way.
     private static void Click(UIElement target)
     {
+        TestKeyboard.WaitForRelease();
         foreach (var routedEvent in new[] { Mouse.PreviewMouseDownEvent, Mouse.PreviewMouseUpEvent })
         {
             target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routedEvent });

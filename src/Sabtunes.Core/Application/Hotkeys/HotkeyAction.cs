@@ -47,7 +47,7 @@ public enum HotkeyAction
     /// <summary>Moves the keyboard to the queue.</summary>
     GoToQueue,
 
-    /// <summary>Opens or closes the library panel.</summary>
+    /// <summary>Opens or closes the playlists panel.</summary>
     ToggleLibraryPanel,
 
     /// <summary>Shows playlists as a grid or as a list.</summary>

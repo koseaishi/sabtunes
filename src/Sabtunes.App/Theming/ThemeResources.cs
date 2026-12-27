@@ -15,7 +15,7 @@ internal static class ThemeResources
     // Rows and chips keep fixed side padding; the theme sets the vertical part.
     private const double RowSidePadding = 8;
 
-    // Beside the lists in the library panel, as in LibraryPanel.xaml.
+    // Beside the lists in the playlists panel, as in LibraryPanel.xaml.
     private const double LibraryPanelSidePadding = 8;
 
     // Of the album covers.
@@ -100,7 +100,8 @@ internal static class ThemeResources
 
         // Album grid
         ("TileArtSize", theme => theme.GetNumber(ThemeKeys.GridArtSize)),
-        ("AlbumTileSize", TileSize),
+        ("AlbumTileSize", AlbumTileSize),
+        ("ArtistTileSize", ArtistTileSize),
         ("TilePadding", theme => new Thickness(theme.GetNumber(ThemeKeys.GridTilePadding))),
         ("AlbumGridPadding", theme => new Thickness(theme.GetNumber(ThemeKeys.GridPadding))),
         ("AlbumGridSpacingMode", theme => Enum.Parse<SpacingMode>(theme.GetValue(ThemeKeys.GridSpacing))),
@@ -205,7 +206,7 @@ internal static class ThemeResources
     public static bool IsPlaylistGrid(Theme theme) =>
         theme.GetToggle(ThemeKeys.PlaylistGrid) && theme.GetNumber(ThemeKeys.LibraryPanelWidth) >= PlaylistGridWidth(theme);
 
-    /// <summary>Gets how wide the library panel has to be for two playlist covers next to each other.</summary>
+    /// <summary>Gets how wide the playlists panel has to be for two playlist covers next to each other.</summary>
     /// <param name="theme">The theme.</param>
     /// <returns>The width in pixels, with room for the scrollbar.</returns>
     public static double PlaylistGridWidth(Theme theme) =>
@@ -230,7 +231,7 @@ internal static class ThemeResources
         return Math.Min(Math.Round(theme.GetNumber(ThemeKeys.GridArtSize) * PlaylistCoverScale), Math.Floor(widestPair / 2));
     }
 
-    // The width of the library panel that two covers next to each other do not get.
+    // The width of the playlists panel that two covers next to each other do not get.
     private static double BesidePlaylistCovers(Theme theme) =>
         (4 * RowSidePadding) + (2 * LibraryPanelSidePadding) + theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset;
 
@@ -288,31 +289,32 @@ internal static class ThemeResources
             : width;
     }
 
-    // Tile = padding + cover + gap + the text lines shown, measured with the theme's font.
-    private static object TileSize(Theme theme)
+    private static object AlbumTileSize(Theme theme)
     {
-        var padding = theme.GetNumber(ThemeKeys.GridTilePadding);
-        var art = theme.GetNumber(ThemeKeys.GridArtSize);
+        var lines = new List<double>();
+        if (theme.GetToggle(ThemeKeys.GridShowTitle))
+        {
+            lines.Add(theme.GetNumber(ThemeKeys.TileTitleSize));
+        }
+
+        if (theme.GetToggle(ThemeKeys.GridShowSubtitle))
+        {
+            lines.Add(theme.GetNumber(ThemeKeys.TileSubtitleSize));
+        }
+
+        return TileSize(theme, lines);
+    }
+
+    // Artists always have both lines: a cover alone does not say whose it is.
+    private static object ArtistTileSize(Theme theme) =>
+        TileSize(theme, [theme.GetNumber(ThemeKeys.TileTitleSize), theme.GetNumber(ThemeKeys.TileSubtitleSize)]);
+
+    // Tile = padding + cover + gap + the text lines shown, measured with the theme's font.
+    private static Size TileSize(Theme theme, List<double> fontSizes)
+    {
+        var width = theme.GetNumber(ThemeKeys.GridArtSize) + (2 * theme.GetNumber(ThemeKeys.GridTilePadding));
         var lineSpacing = new FontFamily(theme.GetValue(ThemeKeys.UiFont)).LineSpacing;
-        var showTitle = theme.GetToggle(ThemeKeys.GridShowTitle);
-        var showSubtitle = theme.GetToggle(ThemeKeys.GridShowSubtitle);
-
-        var text = 0.0;
-        if (showTitle)
-        {
-            text += theme.GetNumber(ThemeKeys.TileTitleSize) * lineSpacing;
-        }
-
-        if (showSubtitle)
-        {
-            text += theme.GetNumber(ThemeKeys.TileSubtitleSize) * lineSpacing;
-        }
-
-        if (showTitle || showSubtitle)
-        {
-            text += theme.GetNumber(ThemeKeys.GridTextGap);
-        }
-
-        return new Size(art + (2 * padding), Math.Ceiling(art + (2 * padding) + text) + 1);
+        var gap = fontSizes.Count > 0 ? theme.GetNumber(ThemeKeys.GridTextGap) : 0;
+        return new Size(width, Math.Ceiling(width + (fontSizes.Sum() * lineSpacing) + gap) + 1);
     }
 }

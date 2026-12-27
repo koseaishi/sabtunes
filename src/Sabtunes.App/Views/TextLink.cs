@@ -6,8 +6,8 @@ using System.Windows.Input;
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// Makes a text, or a part of one, a link: underlined under the pointer, and running a command on a click. It is no
-/// link while the command cannot run.
+/// Makes a text, a part of one, or anything else a link: text is underlined under the pointer, and a
+/// click runs a command. It is no link while the command cannot run.
 /// </summary>
 /// <remarks>
 /// A click on a link does not select or play the row it is in. With Ctrl or Shift held it belongs to the row, and a drag

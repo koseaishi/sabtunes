@@ -224,15 +224,25 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task CycleRepeatAsync()
+    private Task CycleRepeatAsync() => ChangeRepeatAsync(Repeat switch
     {
-        Repeat = Repeat switch
-        {
-            RepeatMode.Off => RepeatMode.All,
-            RepeatMode.All => RepeatMode.One,
-            _ => RepeatMode.Off,
-        };
-        return _playback.SetRepeatAsync(Repeat);
+        RepeatMode.Off => RepeatMode.All,
+        RepeatMode.All => RepeatMode.One,
+        _ => RepeatMode.Off,
+    });
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task CycleRepeatBackAsync() => ChangeRepeatAsync(Repeat switch
+    {
+        RepeatMode.Off => RepeatMode.One,
+        RepeatMode.One => RepeatMode.All,
+        _ => RepeatMode.Off,
+    });
+
+    private Task ChangeRepeatAsync(RepeatMode mode)
+    {
+        Repeat = mode;
+        return _playback.SetRepeatAsync(mode);
     }
 
     [RelayCommand]

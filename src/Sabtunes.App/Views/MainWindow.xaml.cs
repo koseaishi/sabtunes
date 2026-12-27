@@ -34,7 +34,7 @@ public partial class MainWindow : ChromeWindow
     // The next albums are another artist's, or everyone's again.
     private bool _startsAtTheTop;
 
-    // The album the library panel last kept at its height, and that height.
+    // The album the playlists panel last kept at its height, and that height.
     private (object Album, double Top)? _keptInPlace;
 
     public MainWindow(
@@ -72,6 +72,7 @@ public partial class MainWindow : ChromeWindow
         PreviewMouseLeftButtonDown += OnPressed;
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.Pages.PropertyChanged += (_, e) => _startsAtTheTop |= e.PropertyName == nameof(LibraryPagesViewModel.ShownArtist);
         _viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
         _viewModel.AlbumShown += OnAlbumShown;
         _viewModel.Playlists.AttentionNeeded += (_, _) =>
@@ -109,11 +110,12 @@ public partial class MainWindow : ChromeWindow
     }
 
     // A click anywhere else unselects the albums. The grid sees to its own empty space, where a drag draws a box, and
-    // the album panel belongs to the album.
+    // the album panel belongs to the album. A pinned album is picked by its button.
     private void OnPressed(object sender, MouseButtonEventArgs e)
     {
         if (AlbumGrid.SelectedItem is not null && e.OriginalSource is DependencyObject source
-            && !VisualTreeSearch.IsInside(source, AlbumGrid) && !VisualTreeSearch.IsInside(source, AlbumPanel))
+            && !VisualTreeSearch.IsInside(source, AlbumGrid) && !VisualTreeSearch.IsInside(source, AlbumPanel)
+            && !(VisualTreeSearch.IsInside(source, PinBar) && source is FrameworkElement { DataContext: AlbumTileViewModel }))
         {
             DragItems.ClearSelection(AlbumGrid);
         }
@@ -134,7 +136,7 @@ public partial class MainWindow : ChromeWindow
         _mediaSession.Dispose();
     }
 
-    /// <summary>Opens the library panel if it is closed.</summary>
+    /// <summary>Opens the playlists panel if it is closed.</summary>
     internal void ShowLibraryPanel()
     {
         if (LibraryPanel.Visibility != Visibility.Visible)
@@ -143,7 +145,7 @@ public partial class MainWindow : ChromeWindow
         }
     }
 
-    /// <summary>Opens or closes the library panel. The album looked at stays at its height, though its row changes.</summary>
+    /// <summary>Opens or closes the playlists panel. The album looked at stays at its height, though its row changes.</summary>
     internal void ToggleLibraryPanel()
     {
         // Out of a panel that is about to disappear, or the hotkeys would have nowhere to arrive.
@@ -210,16 +212,25 @@ public partial class MainWindow : ChromeWindow
 
     private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange);
 
+    // The selected albums are always the same list, so the menu does not notice that others are in it.
+    private void OnAlbumMenuOpening(object sender, ContextMenuEventArgs e) => _viewModel.Pins.RefreshCommands();
+
     private void OnFoldRightPanel(object sender, RoutedEventArgs e) => FoldRightPanel();
 
     private void FoldRightPanel() =>
         _panelFold.SlideAway(_viewModel.Layout.FoldRightPanel, (double)FindResource("BarSongWidth"));
 
-    private void OnPanelDragStarted(object sender, DragStartedEventArgs e) => AlbumGrid.IsFollowingDrag = true;
+    private void OnPanelDragStarted(object sender, DragStartedEventArgs e) => SetFollowingDrag(true);
+
+    private void SetFollowingDrag(bool isFollowing)
+    {
+        AlbumGrid.IsFollowingDrag = isFollowing;
+        ArtistGrid.Tiles.IsFollowingDrag = isFollowing;
+    }
 
     private void OnRightPanelDragStarted(object sender, DragStartedEventArgs e)
     {
-        AlbumGrid.IsFollowingDrag = true;
+        SetFollowingDrag(true);
         _viewModel.Layout.BeginRightPanelResize();
     }
 
@@ -273,7 +284,7 @@ public partial class MainWindow : ChromeWindow
     {
         // The last movement still belongs to the drag, also when it is not laid out yet.
         UpdateLayout();
-        AlbumGrid.IsFollowingDrag = false;
+        SetFollowingDrag(false);
         _viewModel.Layout.FinishResize();
     }
 
@@ -330,7 +341,6 @@ public partial class MainWindow : ChromeWindow
             Dispatcher.BeginInvoke(() => AlbumGrid.ScrollIntoView(album));
         }
 
-        _startsAtTheTop |= e.PropertyName == nameof(MainViewModel.ShownArtist);
         if (_startsAtTheTop && e.PropertyName == nameof(MainViewModel.Albums))
         {
             _startsAtTheTop = false;
@@ -339,7 +349,7 @@ public partial class MainWindow : ChromeWindow
         }
     }
 
-    // An album's name was clicked, or the queue's "Show album". ScrollIntoView cannot reach albums far away in a
+    // "Go to album" was picked, or a pin or an album's name was clicked. ScrollIntoView cannot reach albums far away in a
     // grouped list.
     // While the panel is closed, its opening scrolls the grid; doing it here too would move the grid twice.
     private void OnAlbumShown(object? sender, AlbumTileViewModel album)
@@ -351,10 +361,10 @@ public partial class MainWindow : ChromeWindow
     }
 
     // The album panel opening or closing changes the grid's width, which moves every tile to another row. The
-    // panel's album keeps its height on screen, so the eye does not lose it.
+    // panel's album keeps its height on screen, so the eye does not lose it. Behind another page the grid stays put.
     private void OnAlbumDetailsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(AlbumDetailsViewModel.HasAlbum))
+        if (e.PropertyName != nameof(AlbumDetailsViewModel.HasAlbum) || !AlbumGrid.IsVisible)
         {
             return;
         }

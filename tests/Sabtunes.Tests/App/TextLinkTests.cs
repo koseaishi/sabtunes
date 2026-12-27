@@ -48,7 +48,7 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task AlbumInTheQueue_Clicked_OpensIt_AlsoFromAnotherArtist() => RunAsync(async (window, viewModel) =>
+    public Task AlbumInTheQueue_Clicked_OpensItAndLeavesThePage() => RunAsync(async (window, viewModel) =>
     {
         viewModel.ShowArtistCommand.Execute("Alpha");
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 30);
@@ -59,8 +59,57 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
 
         await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
         Assert.Equal(track.AlbumKey, viewModel.AlbumDetails.ShownAlbum!.Album.Key);
-        Assert.Equal("", viewModel.ShownArtist);
-        Assert.Equal(90, viewModel.Albums.Count);
+        Assert.Equal("Alpha", viewModel.Pages.ShownArtist);
+        Assert.Equal(30, viewModel.Albums.Count);
+    });
+
+    [Fact]
+    public Task AlbumInAPlaylist_Clicked_StaysThere_UntilGoingToTheAlbum() => RunAsync(async (window, viewModel) =>
+    {
+        var album = viewModel.Albums[0];
+        await viewModel.Playlists.AddToPlaylistCommand.ExecuteAsync(new PlaylistAddition(null, [album]));
+        var playlist = viewModel.Playlists.Items[0];
+        await viewModel.Playlists.CommitRenameCommand.ExecuteAsync(playlist);
+        viewModel.Playlists.SelectedItem = playlist;
+        await LibraryWindow.WaitUntilAsync(() => window.PlaylistTrackList.Items.Count > 0);
+        OffScreen.Flush(window);
+
+        // The link is the whole text here, which only acts under the real pointer.
+        var link = VisualTreeSearch.FindDescendants<TextBlock>(window.PlaylistTrackList)
+            .First(block => block.Text == album.Title && TextLink.GetCommand(block) is not null);
+        TextLink.GetCommand(link)!.Execute(TextLink.GetParameter(link));
+        await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
+        Assert.Same(album, viewModel.AlbumDetails.ShownAlbum);
+        Assert.Same(playlist, viewModel.Playlists.SelectedItem);
+
+        window.PlaylistTrackList.SelectedIndex = 0;
+        var menu = window.PlaylistTrackList.ContextMenu!;
+        menu.PlacementTarget = window.PlaylistTrackList;
+        OffScreen.Flush(window);
+        var entry = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Go to album"));
+        entry.Command.Execute(entry.CommandParameter);
+        Assert.True(viewModel.Pages.IsAlbumsShown);
+        Assert.Same(album, viewModel.SelectedAlbum);
+    });
+
+    [Fact]
+    public Task AlbumPreviewed_WhileAPlaylistIsOpen_LeavesTheGridWhereItWas() => RunAsync(async (window, viewModel) =>
+    {
+        var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(window.AlbumGrid)!;
+        scroller.ScrollToVerticalOffset(700);
+        OffScreen.Flush(window);
+        await viewModel.Playlists.NewPlaylistCommand.ExecuteAsync(null);
+        OffScreen.Flush(window);
+
+        viewModel.PreviewAlbumCommand.Execute(viewModel.Albums[^1].Album.Key);
+        await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
+        await Task.Delay(200);
+        viewModel.CloseAlbumCommand.Execute(null);
+        viewModel.Playlists.ShowLibraryCommand.Execute(null);
+        await Task.Delay(200);
+        OffScreen.Flush(window);
+
+        Assert.Equal(700, scroller.VerticalOffset, 1);
     });
 
     [Fact]
@@ -69,7 +118,7 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
         Click(FindLink(window.AlbumGrid, "Alpha"));
 
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 30);
-        Assert.Equal("Alpha", viewModel.ShownArtist);
+        Assert.Equal("Alpha", viewModel.Pages.ShownArtist);
         Assert.False(viewModel.AlbumDetails.HasAlbum);
         Assert.Empty(window.AlbumGrid.SelectedItems);
     });
@@ -114,7 +163,7 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
         await viewModel.RescanCommand.ExecuteAsync(null);
 
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 90);
-        Assert.Equal("", viewModel.ShownArtist);
+        Assert.Equal("", viewModel.Pages.ShownArtist);
     });
 
     [Fact]
@@ -135,7 +184,7 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
         viewModel.SearchText = "Gamma";
 
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 30 && viewModel.Albums[0].Artist == "Gamma");
-        Assert.Equal("", viewModel.ShownArtist);
+        Assert.Equal("", viewModel.Pages.ShownArtist);
     });
 
     [Fact]
@@ -195,6 +244,7 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
     // The general events: WPF raises those of the left button from them, on every element on the way.
     private static void Click(Run target)
     {
+        TestKeyboard.WaitForRelease();
         foreach (var routedEvent in new[] { Mouse.PreviewMouseDownEvent, Mouse.MouseDownEvent, Mouse.PreviewMouseUpEvent, Mouse.MouseUpEvent })
         {
             target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routedEvent });

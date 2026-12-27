@@ -4,7 +4,7 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// One playlist in the library panel, with its inline rename and delete confirmation.
+/// One playlist in the playlists panel, with its inline rename and delete confirmation.
 /// </summary>
 public sealed partial class PlaylistItemViewModel : ObservableObject
 {
@@ -27,6 +27,10 @@ public sealed partial class PlaylistItemViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isConfirmingDelete;
+
+    // Whether it is the one in the middle of the window.
+    [ObservableProperty]
+    private bool _isOpen;
 
     public PlaylistItemViewModel(Playlist playlist)
     {

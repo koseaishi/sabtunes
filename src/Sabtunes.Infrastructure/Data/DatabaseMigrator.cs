@@ -102,6 +102,14 @@ internal static class DatabaseMigrator
 
         // 5 -> 6: a picture the user chose for a playlist.
         "ALTER TABLE playlists ADD COLUMN picture_path TEXT;",
+
+        // 6 -> 7: how artists' names in kanji are read, to sort them by sound.
+        """
+        CREATE TABLE artist_readings (
+            artist  TEXT NOT NULL PRIMARY KEY,
+            reading TEXT NOT NULL
+        );
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

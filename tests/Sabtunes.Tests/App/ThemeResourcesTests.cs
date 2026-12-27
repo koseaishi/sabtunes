@@ -105,6 +105,22 @@ public sealed partial class ThemeResourcesTests
         Assert.Empty(missing);
     }
 
+    // The artists' texts stay when the albums' are turned off.
+    [Fact]
+    public void ArtistTiles_AlbumTextsOff_KeepRoomForTheirOwn()
+    {
+        var theme = Theme.Default;
+        var bare = theme
+            .With(ThemeKeys.GridShowTitle, ThemeCatalog.FormatToggle(false))
+            .With(ThemeKeys.GridShowSubtitle, ThemeCatalog.FormatToggle(false));
+
+        Assert.Equal(TileSize("ArtistTileSize", theme), TileSize("ArtistTileSize", bare));
+        Assert.True(TileSize("AlbumTileSize", bare).Height < TileSize("ArtistTileSize", bare).Height);
+    }
+
+    private static Size TileSize(string key, Theme theme) =>
+        (Size)ThemeResources.All.Single(resource => resource.Key == key).Create(theme);
+
     // The Theme Studio overrides theme keys with fixed values; every key its styles use must be overridden there.
     [Fact]
     public void StudioTheme_OverridesEveryKeyTheSharedStylesUse()
@@ -114,7 +130,11 @@ public sealed partial class ThemeResourcesTests
         var studioKeys = ResourceKeyDefinition().Matches(studio).Select(match => match.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
 
         // Keys only the main window's own styles use (tiles, panels) need not exist in the studio.
-        string[] mainWindowOnly = ["TilePadding", "TileCornerRadius", "AlbumGridPadding", "PlayIconFontSize", "PlayButtonSize"];
+        string[] mainWindowOnly =
+        [
+            "TilePadding", "TileCornerRadius", "AlbumGridPadding", "PlayIconFontSize", "PlayButtonSize",
+            "GroupHeaderVisibility", "GroupHeaderFontSize", "GroupHeaderMargin",
+        ];
         var missing = DynamicResourceKey().Matches(shared)
             .Select(match => match.Groups[1].Value)
             .Where(key => !LocalKeys.Contains(key) && !mainWindowOnly.Contains(key) && !studioKeys.Contains(key))

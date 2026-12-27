@@ -38,6 +38,8 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
 
     public FakeAudioDecoder Decoder { get; } = new();
 
+    public FakeNameReader Names { get; } = new();
+
     public FakeSoundGraphStore SoundGraphs { get; } = new();
 
     public FakeHotkeyRegistrar Hotkeys { get; } = new();
@@ -136,6 +138,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSingleton<ITagReader>(Tags);
         services.AddSingleton<IArtworkReader>(Artwork);
         services.AddSingleton<IPluginWindows>(PluginWindows);
+        services.AddSingleton<INameReader>(Names);
         services.AddSingleton<IShell>(new RecordingShell());
         services.AddSingleton<IHotkeyRegistrar>(Hotkeys);
         services.AddSingleton(wpf.Themes);

@@ -35,11 +35,11 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
 
     public void Dispose() => _themeService.ThemeChanged -= OnThemeChanged;
 
-    /// <summary>Widens (positive) or narrows the library panel.</summary>
+    /// <summary>Widens (positive) or narrows the playlists panel.</summary>
     /// <param name="delta">The change in pixels.</param>
     public void ResizeLibraryPanel(double delta) => Nudge(ThemeKeys.LibraryPanelWidth, delta);
 
-    /// <summary>Opens or closes the library panel.</summary>
+    /// <summary>Opens or closes the playlists panel.</summary>
     public void ToggleLibraryPanel() => Toggle(ThemeKeys.ShowLibraryPanel);
 
     /// <summary>Widens (positive) or narrows the album panel.</summary>

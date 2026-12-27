@@ -7,7 +7,7 @@ using Sabtunes.App.ViewModels;
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// The panel on the left with the library and the playlists.
+/// The panel on the left with the playlists.
 /// </summary>
 public partial class LibraryPanel : UserControl
 {

@@ -87,16 +87,17 @@ public sealed class HotkeysTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task InApp_LetterInAnOpenDropDown_PicksAnEntry() => _library.RunAsync((window, _) =>
+    public Task InApp_LetterInAnOpenDropDown_PicksAnEntry() => _library.RunAsync(async (window, viewModel) =>
     {
-        var sort = VisualTreeSearch.FindDescendant<ComboBox>(window)!;
-        Assert.True(Press(sort, Key.F, Key.LeftCtrl));
-
-        sort.IsDropDownOpen = true;
+        await viewModel.Playlists.NewAutoPlaylistCommand.ExecuteAsync(null);
         OffScreen.Flush(window);
-        Assert.False(Press(sort, Key.A));
-        sort.IsDropDownOpen = false;
-        return Task.CompletedTask;
+        var field = VisualTreeSearch.FindDescendants<ComboBox>(window).First(box => box.IsVisible);
+        Assert.True(Press(field, Key.F, Key.LeftCtrl));
+
+        field.IsDropDownOpen = true;
+        OffScreen.Flush(window);
+        Assert.False(Press(field, Key.A));
+        field.IsDropDownOpen = false;
     });
 
     [Fact]

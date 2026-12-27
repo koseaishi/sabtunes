@@ -10,4 +10,8 @@ namespace Sabtunes.Core.Domain;
 /// <param name="Year">The release year, or 0 when unknown.</param>
 /// <param name="TrackCount">The number of tracks in the library for this album.</param>
 /// <param name="DateAddedTicks">When the album first appeared in the library, in UTC ticks.</param>
-public sealed record AlbumSummary(long Id, string Key, string AlbumArtist, string Title, int Year, int TrackCount, long DateAddedTicks = 0);
+public sealed record AlbumSummary(long Id, string Key, string AlbumArtist, string Title, int Year, int TrackCount, long DateAddedTicks = 0)
+{
+    /// <summary>Gets how the artist's name is read, in kana, when it starts with a kanji and that is known.</summary>
+    public string? ArtistReading { get; init; }
+}

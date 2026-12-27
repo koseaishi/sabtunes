@@ -31,7 +31,7 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
     public Task CancelScanButton_ShowsOnlyDuringAScan_WithoutMovingTheAlbums() => _library.RunAsync((window, viewModel) =>
     {
         var top = window.AlbumGrid.TranslatePoint(default, window).Y;
-        Assert.Equal(Visibility.Hidden, window.CancelScanButton.Visibility);
+        Assert.Equal(Visibility.Collapsed, window.CancelScanButton.Visibility);
 
         viewModel.IsScanning = true;
         OffScreen.Flush(window);

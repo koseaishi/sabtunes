@@ -76,7 +76,6 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     public Task NewPlaylist_PanelClosed_OpensItToNameThePlaylist() => RunAsync(async (window, viewModel) =>
     {
         window.ToggleLibraryPanel();
-        Assert.Equal("Library", window.OpenName.Text);
 
         await viewModel.Playlists.NewPlaylistCommand.ExecuteAsync(null);
         OffScreen.Flush(window);
@@ -87,7 +86,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
         item.EditName = "Evening";
         await viewModel.Playlists.CommitRenameCommand.ExecuteAsync(item);
         OffScreen.Flush(window);
-        Assert.Equal("Evening", window.OpenName.Text);
+        Assert.Equal("Evening", item.Name);
     });
 
     [Fact]

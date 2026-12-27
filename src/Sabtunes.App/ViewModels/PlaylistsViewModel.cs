@@ -10,7 +10,7 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The library panel: the list, making, renaming, deleting, ordering, importing and exporting playlists,
+/// The playlists panel: the list, making, renaming, deleting, ordering, importing and exporting playlists,
 /// and which playlist (if any) is open in the middle of the window.
 /// </summary>
 public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
@@ -68,10 +68,10 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     /// <summary>Gets the open playlist's view.</summary>
     public PlaylistViewModel View { get; }
 
-    /// <summary>Gets whether the album grid is shown (no playlist open).</summary>
+    /// <summary>Gets whether the library is shown, its albums or its artists (no playlist open).</summary>
     public bool IsLibraryShown => SelectedItem is null;
 
-    /// <summary>Gets whether a playlist is open instead of the album grid.</summary>
+    /// <summary>Gets whether a playlist is open instead of the library.</summary>
     public bool IsPlaylistShown => SelectedItem is not null;
 
     public bool HasManualItems => ManualItems.Count > 0;
@@ -343,15 +343,21 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         AttentionNeeded?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnSelectedItemChanged(PlaylistItemViewModel? value)
+    partial void OnSelectedItemChanged(PlaylistItemViewModel? oldValue, PlaylistItemViewModel? newValue)
     {
-        if (value is null)
+        if (oldValue is not null)
+        {
+            oldValue.IsOpen = false;
+        }
+
+        if (newValue is null)
         {
             View.Close();
         }
         else
         {
-            OpenInView(value.Playlist);
+            newValue.IsOpen = true;
+            OpenInView(newValue.Playlist);
         }
     }
 
