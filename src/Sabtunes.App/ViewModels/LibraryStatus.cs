@@ -23,9 +23,15 @@ internal static class LibraryStatus
         }
 
         return shown == total
-            ? string.Create(CultureInfo.CurrentCulture, $"{total:N0} albums")
+            ? CountAlbums(total)
             : string.Create(CultureInfo.CurrentCulture, $"{shown:N0} of {total:N0} albums");
     }
+
+    /// <summary>Counts albums.</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The number with the word for them.</returns>
+    public static string CountAlbums(int count) =>
+        string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? "album" : "albums")}");
 
     /// <summary>Describes how far something is.</summary>
     /// <param name="activity">What is being done.</param>

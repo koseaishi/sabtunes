@@ -7,7 +7,6 @@
         xmlns:controls="clr-namespace:Sabtunes.App.Controls"
         xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
         xmlns:views="clr-namespace:Sabtunes.App.Views"
-        xmlns:vwp="clr-namespace:WpfToolkit.Controls;assembly=VirtualizingWrapPanel"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Sabtunes"
@@ -186,7 +185,8 @@
     </CollectionViewSource>
   </Window.Resources>
 
-  <DockPanel>
+  <!-- Clipped, or panels sliding into the player bar would come out below it, over the window's outline -->
+  <DockPanel ClipToBounds="True">
 
     <!-- Title bar: drag area, search, sort, settings and our own caption buttons -->
     <Border DockPanel.Dock="Top" Height="{DynamicResource TitleBarHeight}" Background="{DynamicResource TitleBarBrush}">
@@ -418,8 +418,12 @@
 
         <!-- Timeline -->
         <DockPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center" UseLayoutRounding="True">
-          <TextBlock DockPanel.Dock="Left" Text="{Binding PositionText}" MinWidth="44" TextAlignment="Right"
-                     VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+          <!-- As wide as the song's length: hardly a gap before the time, and the seek bar stays put while a song plays -->
+          <Grid DockPanel.Dock="Left" VerticalAlignment="Center">
+            <TextBlock Text="{Binding DurationText}" Visibility="Hidden" />
+            <TextBlock x:Name="PositionTime" Text="{Binding PositionText}" HorizontalAlignment="Right"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+          </Grid>
           <TextBlock DockPanel.Dock="Right" Text="{Binding DurationText}" MinWidth="44"
                      VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
           <!-- Seek handlers are attached in code-behind: the slider marks track clicks handled itself. -->
@@ -449,7 +453,11 @@
         <Border x:Name="BarSongSlot" Grid.Column="4" Width="{DynamicResource BarSongSlotWidth}">
           <Grid x:Name="BarSong" HorizontalAlignment="Left" Width="{DynamicResource BarSongWidth}" Visibility="{DynamicResource BarSongVisibility}"
                 DataContext="{Binding Data.NowPlaying, Source={StaticResource Root}}">
-            <DockPanel Margin="12,0,0,0" Visibility="{Binding HasTrack, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel x:Name="BarSongArea" Margin="12,0,0,0" Background="Transparent" Cursor="Hand"
+                       Visibility="{Binding HasTrack, Converter={StaticResource BoolToVisibility}}">
+              <DockPanel.InputBindings>
+                <MouseBinding Gesture="LeftClick" Command="{Binding Data.Layout.UnfoldRightPanelCommand, Source={StaticResource Root}}" />
+              </DockPanel.InputBindings>
               <!-- As high as the play button, so the bar keeps its height -->
               <Border DockPanel.Dock="Left" Width="{DynamicResource PlayButtonSize}" Height="{DynamicResource PlayButtonSize}"
                       Background="{DynamicResource TilePlaceholderBrush}"
@@ -460,6 +468,7 @@
                 <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource TitleFontWeight}"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                 <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource SecondaryTextBrush}"
+                           views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist}"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Artist}" />
               </StackPanel>
             </DockPanel>
@@ -496,6 +505,7 @@
 
       <!-- Library panel: opened with its button in the toolbar -->
       <views:LibraryPanel x:Name="LibraryPanel" Grid.Column="0" DataContext="{Binding Playlists}"
+                          IsGrid="{Binding Data.Layout.IsPlaylistGrid, Source={StaticResource Root}}"
                           Width="{DynamicResource LibraryPanelWidth}"
                           Visibility="{DynamicResource LibraryPanelVisibility}" />
 
@@ -525,7 +535,8 @@
             <StackPanel>
               <TextBlock Text="{Binding Title}" FontSize="{DynamicResource AlbumTitleFontSize}"
                          FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" TextWrapping="Wrap"
+                         views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist}" />
               <TextBlock Text="{Binding Summary}" Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
             <Button Style="{StaticResource IconButtonStyle}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0"
@@ -621,7 +632,8 @@
                         </Style>
                       </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding Artist, Mode=OneTime}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis">
+                    <TextBlock Text="{Binding Artist, Mode=OneTime}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"
+                               views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist, Mode=OneTime}">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">
                           <Setter Property="Visibility" Value="{DynamicResource TrackArtistVisibility}" />
@@ -651,114 +663,136 @@
              ToolTip="Drag to resize" />
 
       <!-- Album grid: virtualized and recycled, so only on-screen tiles exist -->
-      <controls:GlidingTileListView x:Name="AlbumGrid"
-                Grid.Column="4"
-                Visibility="{Binding Playlists.IsLibraryShown, Converter={StaticResource BoolToVisibility}}"
-                views:DragItems.IsEnabled="True"
-                ItemsSource="{Binding Source={StaticResource AlbumGroups}}"
-                IsSynchronizedWithCurrentItem="False"
-                VirtualizingPanel.IsVirtualizingWhenGrouping="True"
-                SelectedItem="{Binding SelectedAlbum, Mode=TwoWay}"
-                SelectionMode="Extended"
-                views:DragItems.ClearsOnEmptyClick="False"
-                views:DragItems.IsBoxSelecting="{Binding IsBoxSelecting, Mode=OneWayToSource}"
-                views:DragItems.ClickCommand="{Binding AlbumDetails.OpenCommand}"
-                Style="{StaticResource AlbumGridStyle}"
-                ItemContainerStyle="{StaticResource AlbumTileContainerStyle}"
-                VirtualizingPanel.IsVirtualizing="True"
-                VirtualizingPanel.VirtualizationMode="Recycling"
-                VirtualizingPanel.ScrollUnit="Pixel"
-                VirtualizingPanel.CacheLengthUnit="Page"
-                VirtualizingPanel.CacheLength="1"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-        <ListView.ContextMenu>
-          <ContextMenu>
-            <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Add to playlist"
-                      ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
-                      IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
-                      DisplayMemberPath="Name"
-                      ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-            <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
-            <Separator />
-            <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Rescan album" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <Separator />
-            <MenuItem Header="Choose cover image..." Command="{Binding Player.ChooseCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Use automatic cover" Command="{Binding Player.UseAutomaticCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-          </ContextMenu>
-        </ListView.ContextMenu>
-        <ListView.InputBindings>
-          <KeyBinding Key="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
-          <KeyBinding Key="Enter" Modifiers="Ctrl" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
-          <KeyBinding Key="Enter" Modifiers="Shift" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
-        </ListView.InputBindings>
-        <!-- When grouped, ItemsPanel lays out the tiles inside each group and GroupStyle.Panel stacks the groups.
-             Both virtualize, so only on-screen tiles exist. -->
-        <ListView.ItemsPanel>
-          <ItemsPanelTemplate>
-            <vwp:VirtualizingWrapPanel ItemSize="{DynamicResource AlbumTileSize}" SpacingMode="{DynamicResource AlbumGridSpacingMode}" />
-          </ItemsPanelTemplate>
-        </ListView.ItemsPanel>
-        <ListView.GroupStyle>
-          <GroupStyle ContainerStyle="{StaticResource AlbumGroupContainerStyle}">
-            <GroupStyle.HeaderTemplate>
-              <DataTemplate>
-                <!-- Opaque: tiles pass behind it while it sticks to the top. The background reaches a pixel higher,
-                     or a line of the tiles shows above it when scrolling stops between two pixels. -->
-                <Grid Visibility="{DynamicResource GroupHeaderVisibility}">
-                  <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="0,-1,0,0" />
-                  <TextBlock Text="{Binding Name}"
-                             FontSize="{DynamicResource GroupHeaderFontSize}"
-                             FontWeight="{DynamicResource TitleFontWeight}"
-                             Foreground="{DynamicResource PrimaryTextBrush}"
-                             Margin="{DynamicResource GroupHeaderMargin}" />
-                </Grid>
-              </DataTemplate>
-            </GroupStyle.HeaderTemplate>
-            <GroupStyle.Panel>
-              <ItemsPanelTemplate>
-                <VirtualizingStackPanel />
-              </ItemsPanelTemplate>
-            </GroupStyle.Panel>
-          </GroupStyle>
-        </ListView.GroupStyle>
-        <ListView.ItemTemplate>
-          <DataTemplate DataType="{x:Type vm:AlbumTileViewModel}">
-            <StackPanel Width="{DynamicResource TileArtSize}" Background="Transparent">
-              <StackPanel.InputBindings>
-                <MouseBinding Gesture="LeftDoubleClick"
-                              Command="{Binding DataContext.Player.PlayAlbumCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                              CommandParameter="{Binding}" />
-              </StackPanel.InputBindings>
-              <Border Width="{DynamicResource TileArtSize}"
-                      Height="{DynamicResource TileArtSize}"
-                      views:DragItems.Grip="True"
-                      Background="{DynamicResource TilePlaceholderBrush}"
-                      views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
-                <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />
-              </Border>
-              <StackPanel Margin="{DynamicResource TileTextMargin}">
-                <TextBlock Text="{Binding Title, Mode=OneTime}"
-                           FontSize="{DynamicResource TileTitleFontSize}"
-                           FontWeight="{DynamicResource TileTitleFontWeight}"
-                           Visibility="{DynamicResource TileTitleVisibility}"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip="{Binding Title, Mode=OneTime}" />
-                <TextBlock Text="{Binding Subtitle, Mode=OneTime}"
-                           FontSize="{DynamicResource TileSubtitleFontSize}"
-                           Visibility="{DynamicResource TileSubtitleVisibility}"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           TextTrimming="CharacterEllipsis" />
+      <DockPanel Grid.Column="4" Visibility="{Binding Playlists.IsLibraryShown, Converter={StaticResource BoolToVisibility}}">
+        <!-- Whose albums these are, after a click on an artist's name -->
+        <DockPanel x:Name="ArtistHeader" DockPanel.Dock="Top" Margin="20,16,12,4">
+          <DockPanel.Style>
+            <Style TargetType="DockPanel">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ShownArtist}" Value="">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DockPanel.Style>
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="28" Height="28" FontSize="11" VerticalAlignment="Top"
+                  Content="&#xE711;" ToolTip="Show all albums" Command="{Binding Playlists.ShowLibraryCommand}" />
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock Text="{Binding ShownArtist}" FontSize="{DynamicResource AlbumTitleFontSize}"
+                       FontWeight="{DynamicResource TitleFontWeight}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ShownArtist}" />
+            <TextBlock Text="{Binding AlbumCount}" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+          </StackPanel>
+        </DockPanel>
+
+        <controls:GlidingTileListView x:Name="AlbumGrid"
+                  views:DragItems.IsEnabled="True"
+                  ItemsSource="{Binding Source={StaticResource AlbumGroups}}"
+                  IsSynchronizedWithCurrentItem="False"
+                  VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                  SelectedItem="{Binding SelectedAlbum, Mode=TwoWay}"
+                  SelectionMode="Extended"
+                  views:DragItems.ClearsOnEmptyClick="False"
+                  views:DragItems.IsBoxSelecting="{Binding IsBoxSelecting, Mode=OneWayToSource}"
+                  views:DragItems.ClickCommand="{Binding AlbumDetails.OpenCommand}"
+                  Style="{StaticResource AlbumGridStyle}"
+                  ItemContainerStyle="{StaticResource AlbumTileContainerStyle}"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Pixel"
+                  VirtualizingPanel.CacheLengthUnit="Page"
+                  VirtualizingPanel.CacheLength="1"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListView.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Add to playlist"
+                        ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
+                        IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
+                        DisplayMemberPath="Name"
+                        ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
+              <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
+              <Separator />
+              <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Rescan album" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <Separator />
+              <MenuItem Header="Choose cover image..." Command="{Binding Player.ChooseCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="Use automatic cover" Command="{Binding Player.UseAutomaticCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            </ContextMenu>
+          </ListView.ContextMenu>
+          <ListView.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
+            <KeyBinding Key="Enter" Modifiers="Ctrl" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
+            <KeyBinding Key="Enter" Modifiers="Shift" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding SelectedItems, ElementName=AlbumGrid}" />
+          </ListView.InputBindings>
+          <!-- When grouped, ItemsPanel lays out the tiles inside each group and GroupStyle.Panel stacks the groups.
+               Both virtualize, so only on-screen tiles exist. -->
+          <ListView.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:TilePanel ItemSize="{DynamicResource AlbumTileSize}" Spacing="{DynamicResource AlbumGridSpacingMode}" />
+            </ItemsPanelTemplate>
+          </ListView.ItemsPanel>
+          <ListView.GroupStyle>
+            <GroupStyle ContainerStyle="{StaticResource AlbumGroupContainerStyle}">
+              <GroupStyle.HeaderTemplate>
+                <DataTemplate>
+                  <!-- Opaque: tiles pass behind it while it sticks to the top. The background reaches a pixel higher,
+                       or a line of the tiles shows above it when scrolling stops between two pixels. -->
+                  <Grid Visibility="{DynamicResource GroupHeaderVisibility}">
+                    <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="0,-1,0,0" />
+                    <TextBlock Text="{Binding Name}"
+                               FontSize="{DynamicResource GroupHeaderFontSize}"
+                               FontWeight="{DynamicResource TitleFontWeight}"
+                               Foreground="{DynamicResource PrimaryTextBrush}"
+                               Margin="{DynamicResource GroupHeaderMargin}" />
+                  </Grid>
+                </DataTemplate>
+              </GroupStyle.HeaderTemplate>
+              <GroupStyle.Panel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </GroupStyle.Panel>
+            </GroupStyle>
+          </ListView.GroupStyle>
+          <ListView.ItemTemplate>
+            <DataTemplate DataType="{x:Type vm:AlbumTileViewModel}">
+              <StackPanel Width="{DynamicResource TileArtSize}" Background="Transparent">
+                <StackPanel.InputBindings>
+                  <MouseBinding Gesture="LeftDoubleClick"
+                                Command="{Binding DataContext.Player.PlayAlbumCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                CommandParameter="{Binding}" />
+                </StackPanel.InputBindings>
+                <Border Width="{DynamicResource TileArtSize}"
+                        Height="{DynamicResource TileArtSize}"
+                        views:DragItems.Grip="True"
+                        Background="{DynamicResource TilePlaceholderBrush}"
+                        views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
+                  <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneWay}" />
+                </Border>
+                <StackPanel Margin="{DynamicResource TileTextMargin}">
+                  <TextBlock Text="{Binding Title, Mode=OneTime}"
+                             FontSize="{DynamicResource TileTitleFontSize}"
+                             FontWeight="{DynamicResource TileTitleFontWeight}"
+                             Visibility="{DynamicResource TileTitleVisibility}"
+                             TextTrimming="CharacterEllipsis"
+                             ToolTip="{Binding Title, Mode=OneTime}" />
+                  <!-- Between the runs there must be no line break: it would show as a space -->
+                  <TextBlock FontSize="{DynamicResource TileSubtitleFontSize}"
+                             Visibility="{DynamicResource TileSubtitleVisibility}"
+                             Foreground="{DynamicResource SecondaryTextBrush}"
+                             TextTrimming="CharacterEllipsis"><Run
+                      Text="{Binding Artist, Mode=OneTime}" views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist, Mode=OneTime}" /><Run
+                      Text="{Binding YearSuffix, Mode=OneTime}" /></TextBlock>
+                </StackPanel>
               </StackPanel>
-            </StackPanel>
-          </DataTemplate>
-        </ListView.ItemTemplate>
-      </controls:GlidingTileListView>
+            </DataTemplate>
+          </ListView.ItemTemplate>
+        </controls:GlidingTileListView>
+      </DockPanel>
 
       <!-- The open playlist, shown instead of the album grid -->
       <Border Grid.Column="4"
@@ -960,11 +994,13 @@
                         </Style>
                       </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding Artist, Mode=OneTime}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Artist, Mode=OneTime}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"
+                               views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist, Mode=OneTime}" />
                   </StackPanel>
 
                   <TextBlock Grid.Column="3" Text="{Binding Album, Mode=OneTime}" Margin="0,0,12,0" VerticalAlignment="Center"
-                             Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Album, Mode=OneTime}" />
+                             Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Album, Mode=OneTime}"
+                             views:TextLink.Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding AlbumKey, Mode=OneTime}" />
 
                   <TextBlock Grid.Column="4" Text="{Binding Plays, Mode=OneTime}" ToolTip="{Binding PlaysTip, Mode=OneTime}"
                              TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" VerticalAlignment="Center"
@@ -1071,8 +1107,10 @@
                              FontWeight="{DynamicResource TitleFontWeight}" MaxHeight="{DynamicResource NowPlayingTitleMaxHeight}"
                              TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                   <TextBlock Text="{Binding Artist}" Margin="0,2,0,0" FontSize="{DynamicResource NowPlayingArtistFontSize}"
+                             views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist}"
                              TextTrimming="CharacterEllipsis" ToolTip="{Binding Artist}" />
                   <TextBlock Text="{Binding Album}" Foreground="{DynamicResource SecondaryTextBrush}"
+                             views:TextLink.Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding AlbumKey}"
                              TextTrimming="CharacterEllipsis" ToolTip="{Binding Album}" />
                 </StackPanel>
               </controls:NowPlayingHeroPanel>
@@ -1214,8 +1252,11 @@
                         </Style>
                       </TextBlock.Style>
                     </TextBlock>
-                    <TextBlock Text="{Binding Subtitle, Mode=OneWay}" Foreground="{DynamicResource SecondaryTextBrush}"
-                               TextTrimming="CharacterEllipsis" />
+                    <!-- Between the runs there must be no line break: it would show as a space -->
+                    <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"><Run
+                        Text="{Binding Artist, Mode=OneWay}" views:TextLink.Command="{Binding Data.ShowArtistCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Artist}" /><Run
+                        Text="{Binding Separator, Mode=OneWay}" /><Run
+                        Text="{Binding Album, Mode=OneWay}" views:TextLink.Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding AlbumKey}" /></TextBlock>
                   </StackPanel>
 
                   <TextBlock Grid.Column="3" Text="{Binding Duration, Mode=OneTime}" Margin="12,0,0,0"

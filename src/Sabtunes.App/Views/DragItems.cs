@@ -128,7 +128,10 @@ public static class DragItems
         var item = container is null ? null : ItemsControl.ItemsControlFromItemContainer(container)?.ItemContainerGenerator.ItemFromContainer(container);
         var point = e.GetPosition(list);
 
-        if (container is null || item is null || !IsOnContent(source, container, e))
+        // A link in the text takes the click; a drag from there still takes the item along.
+        var isOnLink = container is not null && TextLink.IsPressOnLink(source, container, e);
+
+        if (container is null || item is null || !(isOnLink || IsOnContent(source, container, e)))
         {
             // Empty space: the list still handles the click itself (selecting the row), a drag draws a box.
             var canBox = list.SelectionMode != SelectionMode.Single;
@@ -139,14 +142,14 @@ public static class DragItems
         // A plain press on one of several selected rows would collapse the selection before a drag could start.
         // Hold that back: a drag takes all of them, a click without dragging selects just that row on release.
         var keepsSelection = container.IsSelected && Keyboard.Modifiers == ModifierKeys.None
-            && e.ClickCount == 1 && list.SelectedItems.Count > 1;
+            && e.ClickCount == 1 && list.SelectedItems.Count > 1 && !isOnLink;
         if (keepsSelection)
         {
             e.Handled = true;
             container.Focus();
         }
 
-        list.SetValue(PressProperty, new PressState(point, item, keepsSelection, BoxPress.None));
+        list.SetValue(PressProperty, new PressState(point, item, keepsSelection, BoxPress.None, isOnLink));
     }
 
     private static void OnPreviewMouseMove(object sender, MouseEventArgs e)
@@ -242,7 +245,7 @@ public static class DragItems
                 }
             }
 
-            if (press.Item is { } clicked && Keyboard.Modifiers == ModifierKeys.None)
+            if (press.Item is { } clicked && !press.IsOnLink && Keyboard.Modifiers == ModifierKeys.None)
             {
                 // It may have been picked with a box before, and clicking it did not change the selection.
                 list.ClearValue(IsBoxedProperty);
@@ -315,5 +318,5 @@ public static class DragItems
         Pending,
     }
 
-    private sealed record PressState(Point Point, object? Item, bool KeepsSelection, BoxPress Box);
+    private sealed record PressState(Point Point, object? Item, bool KeepsSelection, BoxPress Box, bool IsOnLink = false);
 }

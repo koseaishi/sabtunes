@@ -47,6 +47,7 @@ internal static class ViewServiceCollectionExtensions
             provider.GetRequiredService<TagEditorViewModel>,
             provider.GetRequiredService<SettingsViewModel>,
             provider.GetRequiredService<ThemeStudioLauncher>()));
+        services.AddSingleton<AlbumCatalog>();
         services.AddSingleton<LibraryToolsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

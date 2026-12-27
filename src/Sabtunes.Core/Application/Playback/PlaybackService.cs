@@ -82,6 +82,9 @@ public sealed partial class PlaybackService : IDisposable
     /// <summary>Raised when entries are added to or removed from the queue.</summary>
     public event EventHandler? QueueChanged;
 
+    /// <summary>Raised when the repeat mode is set.</summary>
+    public event EventHandler? RepeatChanged;
+
     /// <summary>Raised when a track counts as played (for play counts).</summary>
     public event EventHandler<TrackFinishedEventArgs>? TrackFinished;
 
@@ -205,6 +208,7 @@ public sealed partial class PlaybackService : IDisposable
     public Task SetRepeatAsync(RepeatMode mode)
     {
         _order.Repeat = mode;
+        RepeatChanged?.Invoke(this, EventArgs.Empty);
         return RefreshFollowingAsync();
     }
 

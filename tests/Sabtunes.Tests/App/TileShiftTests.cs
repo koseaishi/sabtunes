@@ -42,6 +42,27 @@ public sealed class TileShiftTests
         Assert.Equal(choppy.Offset.X, smooth.Offset.X, precision: 6);
     }
 
+    [Fact]
+    public void ChangeSpacing_WhileTheMouseMovesOn_EndsUpRightBehindIt()
+    {
+        const double MousePerFrame = 10;
+        var shift = new TileShift { Offset = new Vector(50, 0) };
+        shift.ChangeSpacing();
+
+        for (var time = TimeSpan.Zero; time < TimeSpan.FromMilliseconds(400); time += Frame)
+        {
+            var before = shift.Offset.X;
+            shift.Offset += new Vector(MousePerFrame, 0);
+            shift.Advance(Frame);
+
+            // Never a leap, neither at first nor when it catches up.
+            Assert.InRange(before + MousePerFrame - shift.Offset.X, 0, 2.5 * MousePerFrame);
+        }
+
+        Assert.False(shift.IsChangingSpacing);
+        Assert.InRange(shift.Offset.X, 0, 2 * MousePerFrame);
+    }
+
     [Theory]
     [InlineData(100, 1, 1)]
     [InlineData(900, 0, 0.2)]

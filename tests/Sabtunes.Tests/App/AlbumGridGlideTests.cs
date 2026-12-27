@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Sabtunes.App.Controls;
 using Sabtunes.App.Views;
+using WpfToolkit.Controls;
 
 namespace Sabtunes.Tests.App;
 
@@ -97,6 +100,32 @@ public sealed class AlbumGridGlideTests(WpfApplicationFixture wpf) : IDisposable
         window.AlbumGrid.IsFollowingDrag = true;
 
         await AssertTilesGlideAsync(window, () => viewModel.SelectedAlbum = viewModel.Albums[2]);
+    });
+
+    [Fact]
+    public Task WidthDragged_TilesMovingTogetherTakeTheirTime() => _library.RunAsync(async (window, _) =>
+    {
+        window.AlbumGrid.IsFollowingDrag = true;
+        for (var width = 1500; width >= 1000; width -= 10)
+        {
+            var spacing = FindSpacing();
+            window.Width = width;
+            window.UpdateLayout();
+            if (FindSpacing() != spacing && DrawnTiles.LargestShift(window.AlbumGrid) is > 10 and < 100)
+            {
+                // Right behind the mouse they would be there after two or three frames.
+                var clock = Stopwatch.StartNew();
+                await LibraryWindow.WaitUntilAsync(() => DrawnTiles.LargestShift(window.AlbumGrid) == 0);
+                Assert.True(clock.ElapsedMilliseconds >= 100, $"It took {clock.ElapsedMilliseconds} ms.");
+                return;
+            }
+
+            await LibraryWindow.WaitUntilAsync(() => DrawnTiles.LargestShift(window.AlbumGrid) == 0);
+        }
+
+        Assert.Fail("The spacing never changed.");
+
+        SpacingMode FindSpacing() => VisualTreeSearch.FindDescendant<TilePanel>(window.AlbumGrid)!.SpacingMode;
     });
 
     [Fact]

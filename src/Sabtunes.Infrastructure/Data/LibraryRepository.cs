@@ -151,6 +151,23 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         return text;
     }
 
+    public IReadOnlyList<long> GetAlbumIdsWithSongsBy(string artist)
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectAlbumIdsByTrackArtistSql;
+        command.Parameters.AddWithValue("$artist", artist);
+        using var reader = command.ExecuteReader();
+
+        var ids = new List<long>();
+        while (reader.Read())
+        {
+            ids.Add(reader.GetInt64(0));
+        }
+
+        return ids;
+    }
+
     public IReadOnlyList<Track> GetAlbumTracks(long albumId)
     {
         using var connection = _connectionFactory.Open();

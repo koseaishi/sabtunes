@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Playback;
@@ -34,9 +33,14 @@ public sealed partial class QueueRowViewModel : ObservableObject
 
     public string Title => Item.Track.Title;
 
-    public string Subtitle => Item.Track.Album.Length > 0
-        ? string.Create(CultureInfo.InvariantCulture, $"{Item.Track.Artist} · {Item.Track.Album}")
-        : Item.Track.Artist;
+    public string Artist => Item.Track.Artist;
+
+    public string Album => Item.Track.Album;
+
+    public string AlbumKey => Item.Track.AlbumKey;
+
+    /// <summary>Gets what stands between the artist and the album.</summary>
+    public string Separator => Album.Length > 0 ? " · " : "";
 
     public string Duration { get; }
 
@@ -47,7 +51,10 @@ public sealed partial class QueueRowViewModel : ObservableObject
     public void RefreshTags()
     {
         OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(Artist));
+        OnPropertyChanged(nameof(Separator));
+        OnPropertyChanged(nameof(Album));
+        OnPropertyChanged(nameof(AlbumKey));
         RefreshCover();
     }
 

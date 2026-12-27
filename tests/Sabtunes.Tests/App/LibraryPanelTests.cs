@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Sabtunes.App.Controls;
+using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Appearance;
@@ -217,7 +218,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
             await _library.Playlists.CreateAsync();
         }
 
-        viewModel.Layout.ResizeLibraryPanel(300 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(360 - window.LibraryPanel.ActualWidth);
         OffScreen.Flush(window);
         var places = Places();
         Assert.Equal(places[0].Y, places[1].Y);
@@ -230,20 +231,111 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
             await _library.Playlists.CreateAsync();
         }
 
-        for (var width = 400; width >= 120; width -= 20)
+        var coverSize = Math.Round(wpf.Themes.Current.GetNumber(ThemeKeys.GridArtSize) * 0.75);
+        for (var width = 500; width >= 120; width -= 20)
         {
             viewModel.Layout.ResizeLibraryPanel(width - window.LibraryPanel.ActualWidth);
             OffScreen.Flush(window);
             Assert.Equal(width, window.LibraryPanel.ActualWidth);
+
+            // Large covers of one size while two fit next to each other, and a list below that.
+            var isGrid = width >= ThemeResources.PlaylistGridWidth(wpf.Themes.Current);
+            Assert.Equal(isGrid, viewModel.Layout.IsPlaylistGrid);
+            Assert.Equal(isGrid, Places().Select(place => place.X).Distinct().Count() > 1);
+            Assert.All(
+                VisualTreeSearch.FindDescendants<SquareBox>(window.LibraryPanel.PlaylistList),
+                cover => Assert.Equal(isGrid ? coverSize : 32, cover.ActualWidth));
         }
+
+        // Asking for a grid makes room for it.
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+        Assert.True(viewModel.Layout.IsPlaylistGrid);
+        Assert.Equal(2, Places().Select(place => place.X).Distinct().Count());
 
         viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
         OffScreen.Flush(window);
         Assert.Single(Places().Select(place => place.X).Distinct());
 
         List<Point> Places() => VisualTreeSearch.FindDescendants<ListBoxItem>(window.LibraryPanel.PlaylistList)
-            .Select(row => row.TranslatePoint(default, window.LibraryPanel)).ToList();
+            .Select(row => (Point)VisualTreeHelper.GetOffset(row)).ToList();
     });
+
+    [Fact]
+    public Task PlaylistGrid_LargestCovers_StillFitTwice() => RunAsync((window, viewModel) =>
+    {
+        wpf.Themes.Set(ThemeKeys.GridArtSize, "400");
+        wpf.Themes.Set(ThemeKeys.PlaylistGrid, bool.FalseString);
+
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+
+        Assert.True(viewModel.Layout.IsPlaylistGrid);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task GridAndList_TurnIntoEachOther_FromWhereTheCoversWere() => RunAsync(async (window, viewModel) =>
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await _library.Playlists.CreateAsync($"Playlist {i}");
+        }
+
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        OffScreen.Flush(window);
+        await SwitchAsync();
+        Assert.False(viewModel.Layout.IsPlaylistGrid);
+        await SwitchAsync();
+        Assert.True(viewModel.Layout.IsPlaylistGrid);
+
+        async Task SwitchAsync()
+        {
+            var before = Covers();
+            viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+            window.UpdateLayout();
+            Assert.All(Covers().Zip(before), pair => AssertClose(pair.Second, pair.First));
+            Assert.NotEqual(before[2].Width, FindCovers()[2].ActualWidth);
+
+            await LibraryWindow.WaitUntilAsync(() => Covers().Zip(FindCovers()).All(pair => Math.Abs(pair.First.Width - pair.Second.ActualWidth) < 0.01));
+        }
+
+        List<SquareBox> FindCovers() => VisualTreeSearch.FindDescendants<SquareBox>(window.LibraryPanel.PlaylistList).ToList();
+
+        // Where they are drawn.
+        List<Rect> Covers() => FindCovers()
+            .Select(cover => cover.TransformToAncestor(window.LibraryPanel).TransformBounds(new Rect(cover.RenderSize))).ToList();
+    });
+
+    [Fact]
+    public Task PlaylistGrid_CoversMoveTogether_TheyGlide() => RunAsync(async (window, viewModel) =>
+    {
+        await _library.Playlists.CreateAsync("One");
+        await _library.Playlists.CreateAsync("Two");
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        OffScreen.Flush(window);
+        await WaitForRestAsync();
+        var before = DrawnAt();
+
+        // Too much room for two: they stay on the left.
+        viewModel.Layout.ResizeLibraryPanel(350 - window.LibraryPanel.ActualWidth);
+        window.UpdateLayout();
+        Assert.Equal(before.X, DrawnAt().X, 1);
+        Assert.True(LaidOutAt().X < before.X - 5);
+
+        await WaitForRestAsync();
+
+        Task WaitForRestAsync() => LibraryWindow.WaitUntilAsync(() => Math.Abs(DrawnAt().X - LaidOutAt().X) < 0.01);
+        ListBoxItem Second() => VisualTreeSearch.FindDescendants<ListBoxItem>(window.LibraryPanel.PlaylistList).ElementAt(1);
+        Point DrawnAt() => Second().TranslatePoint(default, (UIElement)VisualTreeHelper.GetParent(Second()));
+        Point LaidOutAt() => (Point)VisualTreeHelper.GetOffset(Second());
+    });
+
+    private static void AssertClose(Rect expected, Rect actual)
+    {
+        Assert.Equal(expected.X, actual.X, tolerance: 1);
+        Assert.Equal(expected.Y, actual.Y, tolerance: 1);
+        Assert.Equal(expected.Width, actual.Width, tolerance: 1);
+    }
 
     // The theme, and with it the panel, is shared with the other tests.
     private Task RunAsync(Func<MainWindow, MainViewModel, Task> test) => _library.RunAsync(async (window, viewModel) =>
@@ -256,6 +348,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
         {
             window.ShowLibraryPanel();
             wpf.Themes.Reset(ThemeKeys.PlaylistGrid);
+            wpf.Themes.Reset(ThemeKeys.GridArtSize);
             wpf.Themes.Reset(ThemeKeys.LibraryPanelWidth);
         }
     });

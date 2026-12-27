@@ -47,6 +47,8 @@ public sealed partial class PlaylistRowViewModel : ObservableObject
 
     public string Album => Track.Album;
 
+    public string AlbumKey => Track.AlbumKey;
+
     public string Duration { get; }
 
     /// <summary>Gets the album's cover. A new reference each time, so a refreshed row loads its image again.</summary>

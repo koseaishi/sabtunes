@@ -41,6 +41,11 @@ public interface ILibraryRepository
     /// <returns>Album id to the track titles and artists, one per line.</returns>
     IReadOnlyDictionary<long, string> GetAlbumTrackText();
 
+    /// <summary>Gets the albums an artist has songs on.</summary>
+    /// <param name="artist">The artist, as the songs are tagged.</param>
+    /// <returns>The album ids, in no particular order.</returns>
+    IReadOnlyList<long> GetAlbumIdsWithSongsBy(string artist);
+
     /// <summary>Gets an album's tracks in play order (disc, then track number).</summary>
     /// <param name="albumId">The album's database id.</param>
     /// <returns>The tracks; empty when the album does not exist.</returns>

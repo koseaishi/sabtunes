@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Sabtunes.App.Views;
+using WpfToolkit.Controls;
 
 namespace Sabtunes.App.Controls;
 
@@ -37,6 +38,10 @@ public sealed class GlidingTileListView : ListView
     // out and scrolled several times before that.
     private Dictionary<object, Point>? _startingPlaces;
 
+    // How the tiles were spaced then, and whether that is different now.
+    private SpacingMode? _startingSpacing;
+    private bool _hasSpacingChanged;
+
     // Whether the last change of width was a drag; the drag may be over by the time the tiles move.
     private bool _isFollowing;
 
@@ -58,7 +63,7 @@ public sealed class GlidingTileListView : ListView
 
     /// <summary>
     /// Gets or sets whether the width is being dragged with the mouse. The tiles then stay close behind it, all at once;
-    /// only those that change rows take their time.
+    /// only those that change rows or their spacing take their time.
     /// </summary>
     public bool IsFollowingDrag { get; set; }
 
@@ -93,6 +98,7 @@ public sealed class GlidingTileListView : ListView
         }
 
         _startingPlaces = [];
+        _startingSpacing = FindSpacing();
         foreach (var tile in FindTiles())
         {
             _startingPlaces[tile.Content] = PlaceOf(tile, window) + (_shifts.GetValueOrDefault(tile.Content)?.Offset ?? default);
@@ -150,6 +156,7 @@ public sealed class GlidingTileListView : ListView
         if (_startingPlaces is not null)
         {
             _startingPlaces = null;
+            _hasSpacingChanged = FindSpacing() != _startingSpacing;
             SetTilesOff();
         }
 
@@ -224,7 +231,7 @@ public sealed class GlidingTileListView : ListView
                 shift.Travel = !endsInView ? TileTravel.OutOfView
                     : isComingIntoView ? TileTravel.IntoView
                     : TileTravel.WithinView;
-                shift.SpringRate = FindSpringRate(shift.Offset);
+                SetPace(shift);
                 _shifts[tile.Content] = shift;
                 kept.Add((shift, place));
             }
@@ -233,15 +240,28 @@ public sealed class GlidingTileListView : ListView
         return kept;
     }
 
-    private double FindSpringRate(Vector offset)
+    private void SetPace(TileShift shift)
     {
         if (!_isFollowing)
         {
-            return TileShift.GlideRate;
+            shift.SpringRate = TileShift.GlideRate;
         }
-
-        return Math.Abs(offset.Y) > SameRowTolerance ? TileShift.RowChangeRate : TileShift.FollowRate;
+        else if (Math.Abs(shift.Offset.Y) > SameRowTolerance)
+        {
+            shift.SpringRate = TileShift.RowChangeRate;
+        }
+        else if (_hasSpacingChanged)
+        {
+            shift.ChangeSpacing();
+        }
+        else if (!shift.IsChangingSpacing)
+        {
+            // The drag goes on while tiles move to their new spacing, and must not make them leap there.
+            shift.SpringRate = TileShift.FollowRate;
+        }
     }
+
+    private SpacingMode? FindSpacing() => VisualTreeSearch.FindDescendant<TilePanel>(this)?.SpacingMode;
 
     private bool IsInView(double top, double height) => top + height > 0 && top < ActualHeight;
 

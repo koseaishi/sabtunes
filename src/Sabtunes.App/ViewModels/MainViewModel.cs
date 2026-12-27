@@ -29,18 +29,13 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly LibraryScanService _scanService;
     private readonly ArtworkService _artworkService;
     private readonly ILibraryRepository _repository;
-    private readonly IThumbnailStore _thumbnailStore;
+    private readonly AlbumCatalog _catalog;
     private readonly UserSettingsService _settings;
     private readonly PlaybackSessionService _session;
     private readonly ScrobbleService _scrobbling;
     private readonly IFolderPicker _folderPicker;
     private readonly IMessenger _messenger;
     private readonly ILogger<MainViewModel> _logger;
-
-    // Every album in the library; Albums is this list filtered by the search and sorted.
-    private IReadOnlyList<AlbumTileViewModel> _allAlbums = [];
-    private AlbumSearchIndex _searchIndex = AlbumSearchIndex.Empty;
-    private int _filterVersion;
 
     // Group headers come and go with the theme; without them every album is in one group, so rows stay full.
     private readonly ThemeService _themes;
@@ -49,7 +44,9 @@ public sealed partial class MainViewModel : ObservableObject
     // While the grid's list is replaced, the ListView clears its selection; that must not close the album panel.
     private bool _isReplacingAlbums;
 
+    // The part of the catalog that is shown.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AlbumCount))]
     private IReadOnlyList<AlbumTileViewModel> _albums = [];
 
     [ObservableProperty]
@@ -63,6 +60,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _searchText = "";
+
+    // Whose albums the grid shows, or empty for everyone's.
+    [ObservableProperty]
+    private string _shownArtist = "";
 
     [ObservableProperty]
     private AlbumSortOption _selectedSort = AlbumSortOption.All[0];
@@ -83,7 +84,7 @@ public sealed partial class MainViewModel : ObservableObject
         LibraryScanService scanService,
         ArtworkService artworkService,
         ILibraryRepository repository,
-        IThumbnailStore thumbnailStore,
+        AlbumCatalog catalog,
         UserSettingsService settings,
         PlaybackSessionService session,
         ScrobbleService scrobbling,
@@ -114,7 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
         _scanService = scanService;
         _artworkService = artworkService;
         _repository = repository;
-        _thumbnailStore = thumbnailStore;
+        _catalog = catalog;
         _settings = settings;
         _session = session;
         _scrobbling = scrobbling;
@@ -122,7 +123,8 @@ public sealed partial class MainViewModel : ObservableObject
         _messenger = messenger;
         _logger = logger;
 
-        _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbum(message.AlbumKey));
+        _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbumCommand.Execute(message.AlbumKey));
+        Playlists.LibraryRequested += (_, _) => ShownArtist = "";
         _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.StartRescanAsync());
         _messenger.Register<MainViewModel, TagsChangedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
     }
@@ -143,6 +145,9 @@ public sealed partial class MainViewModel : ObservableObject
     public PlaylistsViewModel Playlists { get; }
 
     public LibraryToolsViewModel Tools { get; }
+
+    /// <summary>Gets how many albums the grid shows, in words.</summary>
+    public string AlbumCount => LibraryStatus.CountAlbums(Albums.Count);
 
     /// <summary>Stops any running scan; called when the window closes.</summary>
     public void CancelBackgroundWork() => RescanCommand.Cancel();
@@ -189,7 +194,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
     {
-        // Search looks through the library, so typing leaves an open playlist.
+        // Search looks through the library, so typing leaves an open playlist or artist.
         if (value.Length > 0)
         {
             Playlists.ShowLibraryCommand.Execute(null);
@@ -210,6 +215,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     partial void OnSelectedSortChanged(AlbumSortOption value) => RefilterAlbums();
+
+    partial void OnShownArtistChanged(string value) => RefilterAlbums();
 
     // async void: called from property-change handlers. Errors are logged so typing never takes the app down.
     private async void RefilterAlbums()
@@ -232,33 +239,34 @@ public sealed partial class MainViewModel : ObservableObject
         AlbumDetails.ShowCommand.Execute(null);
     }
 
-    // From the queue's "Show album". async void: called from a message handler, so errors are logged here.
-    private async void ShowAlbum(string albumKey)
+    // From an artist's name anywhere in the window. Among the artist's own albums it leads nowhere.
+    [RelayCommand(CanExecute = nameof(CanShowArtist))]
+    private void ShowArtist(string? artist)
     {
-        try
-        {
-            await ShowAlbumAsync(albumKey);
-        }
-        catch (Exception ex)
-        {
-            LogShowAlbumFailed(ex);
-        }
+        Playlists.SelectedItem = null;
+        SearchText = "";
+        ShownArtist = artist ?? "";
     }
 
-    // A search that hides the album is cleared first.
-    private async Task ShowAlbumAsync(string albumKey)
+    private bool CanShowArtist(string? artist) =>
+        !string.IsNullOrEmpty(artist)
+        && (Playlists.IsPlaylistShown || !string.Equals(artist, ShownArtist, StringComparison.OrdinalIgnoreCase));
+
+    // From an album's name, and the queue's "Show album". What hides the album from the grid is cleared first.
+    [RelayCommand]
+    private async Task ShowAlbumAsync(string? albumKey)
     {
-        var tile = _allAlbums.FirstOrDefault(album => string.Equals(album.Album.Key, albumKey, StringComparison.Ordinal));
+        var tile = _catalog.All.FirstOrDefault(album => string.Equals(album.Album.Key, albumKey, StringComparison.Ordinal));
         if (tile is null)
         {
             return;
         }
 
-        Playlists.ShowLibraryCommand.Execute(null);
-
+        Playlists.SelectedItem = null;
         if (!Albums.Contains(tile))
         {
             SearchText = "";
+            ShownArtist = "";
             await ApplyFilterAsync();
         }
 
@@ -416,16 +424,16 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ReloadAlbumsAsync()
     {
         var stopwatch = Stopwatch.StartNew();
-        (_allAlbums, _searchIndex) = await Task.Run(() =>
-        {
-            var albums = _repository.GetAlbums();
-            var tiles = albums.Select(album => new AlbumTileViewModel(album, _thumbnailStore.GetThumbnailPath(album.Key))).ToList();
-            return ((IReadOnlyList<AlbumTileViewModel>)tiles, AlbumSearchIndex.Build(albums, _repository.GetAlbumTrackText()));
-        });
+        await _catalog.LoadAsync();
 
-        await ApplyFilterAsync();
+        // The artist may be gone, or have another name now.
+        if (await ApplyFilterAsync() && Albums.Count == 0)
+        {
+            ShownArtist = "";
+        }
+
         RefreshAlbumPanel();
-        LogAlbumsLoaded(_allAlbums.Count, stopwatch.ElapsedMilliseconds);
+        LogAlbumsLoaded(_catalog.All.Count, stopwatch.ElapsedMilliseconds);
     }
 
     // The open album keeps its old songs and tags until it is shown again. One that no longer exists (its tags now
@@ -434,35 +442,17 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (AlbumDetails.ShownAlbum is { } shown)
         {
-            AlbumDetails.ShowCommand.Execute(_allAlbums.FirstOrDefault(album => album.AlbumId == shown.AlbumId));
+            AlbumDetails.ShowCommand.Execute(_catalog.All.FirstOrDefault(album => album.AlbumId == shown.AlbumId));
         }
     }
 
-    private async Task ApplyFilterAsync()
+    // Returns whether the albums were replaced.
+    private async Task<bool> ApplyFilterAsync()
     {
-        var version = ++_filterVersion;
-        var all = _allAlbums;
-        var index = _searchIndex;
-        var search = SearchText;
-        var order = SelectedSort.Order;
-        var showGroups = _showGroups;
-        var now = DateTime.Now;
-        var (tiles, groups) = await Task.Run(() =>
+        if (await _catalog.FindAsync(new AlbumFilter(SearchText, ShownArtist, SelectedSort.Order, _showGroups)) is not { } tiles)
         {
-            var sorted = AlbumQuery.Apply(all, tile => tile.Album, search, order, index);
-            var names = sorted.Select(tile => showGroups ? AlbumGroups.Of(tile.Album, order, now) : "").ToArray();
-            return (sorted, names);
-        });
-        if (version != _filterVersion)
-        {
-            // Typing moved on while this ran; the newer filter replaces it.
-            return;
-        }
-
-        // Tiles are shared between lists, so group names are only written for the list actually shown.
-        for (var i = 0; i < tiles.Count; i++)
-        {
-            tiles[i].GroupName = groups[i];
+            // Another search, artist or order was picked while this ran, and replaces it.
+            return false;
         }
 
         // A new list replaces every tile; keep the selection on the same album if it is still shown.
@@ -482,18 +472,17 @@ public sealed partial class MainViewModel : ObservableObject
         {
             StatusText = DescribeLibrary();
         }
+
+        return true;
     }
 
-    private string DescribeLibrary() => LibraryStatus.DescribeAlbums(Albums.Count, _allAlbums.Count, hasFolders: MusicFolders.Count > 0);
+    private string DescribeLibrary() => LibraryStatus.DescribeAlbums(Albums.Count, _catalog.All.Count, hasFolders: MusicFolders.Count > 0);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {AlbumCount} albums in {ElapsedMs} ms")]
     private partial void LogAlbumsLoaded(int albumCount, long elapsedMs);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Filtering the album grid failed")]
     private partial void LogFilterFailed(Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Showing an album in the grid failed")]
-    private partial void LogShowAlbumFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the session: {Reason}")]
     private partial void LogSessionNotSaved(string reason);

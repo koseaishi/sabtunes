@@ -78,6 +78,13 @@ internal sealed partial class LibraryRepository
         GROUP BY a.id;
         """;
 
+    private const string SelectAlbumIdsByTrackArtistSql = """
+        SELECT DISTINCT a.id
+        FROM tracks t
+        JOIN albums a ON a.key = t.album_key
+        WHERE t.artist = $artist COLLATE NOCASE;
+        """;
+
     private const string SelectAlbumTracksSql = """
         SELECT t.path, t.size, t.modified_ticks, t.title, t.artist, t.album_artist, t.album,
                t.disc_number, t.track_number, t.year, t.genre, t.duration_ms,

@@ -31,6 +31,9 @@ public partial class MainWindow : ChromeWindow
     private readonly GridAnchor _gridAnchor;
     private readonly PanelFold _panelFold;
 
+    // The next albums are another artist's, or everyone's again.
+    private bool _startsAtTheTop;
+
     // The album the library panel last kept at its height, and that height.
     private (object Album, double Top)? _keptInPlace;
 
@@ -313,9 +316,18 @@ public partial class MainWindow : ChromeWindow
             _gridAnchor.Release();
             Dispatcher.BeginInvoke(() => AlbumGrid.ScrollIntoView(album));
         }
+
+        _startsAtTheTop |= e.PropertyName == nameof(MainViewModel.ShownArtist);
+        if (_startsAtTheTop && e.PropertyName == nameof(MainViewModel.Albums))
+        {
+            _startsAtTheTop = false;
+            _gridAnchor.Release();
+            VisualTreeSearch.FindDescendant<ScrollViewer>(AlbumGrid)?.ScrollToTop();
+        }
     }
 
-    // The queue's "Show album". ScrollIntoView cannot reach albums far away in a grouped list.
+    // An album's name was clicked, or the queue's "Show album". ScrollIntoView cannot reach albums far away in a
+    // grouped list.
     // While the panel is closed, its opening scrolls the grid; doing it here too would move the grid twice.
     private void OnAlbumShown(object? sender, AlbumTileViewModel album)
     {

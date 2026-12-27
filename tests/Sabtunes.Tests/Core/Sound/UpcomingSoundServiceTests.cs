@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Sabtunes.Core.Application.Playback;
@@ -52,6 +53,30 @@ public sealed class UpcomingSoundServiceTests : IDisposable
         await _playback.NextAsync();
 
         await WaitForAsync("c");
+        Assert.False(_store.Contains("b"));
+    }
+
+    [Fact]
+    public async Task SongsAddedAtTheEnd_DoNotDelayTheNextOne()
+    {
+        await _playback.PlayAsync(TestTracks.Many("a", "b"), 0);
+        var started = Stopwatch.StartNew();
+        while (!_store.Contains("b") && started.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await _playback.EnqueueAsync(TestTracks.Many("c"));
+            await Task.Delay(100);
+        }
+
+        Assert.True(_store.Contains("b"));
+    }
+
+    [Fact]
+    public async Task RepeatTurnedOnAtTheLastSong_TheFirstOneIsMeasured()
+    {
+        await _playback.PlayAsync(TestTracks.Many("a", "b"), 1);
+        await _playback.SetRepeatAsync(RepeatMode.All);
+
+        await WaitForAsync("a");
         Assert.False(_store.Contains("b"));
     }
 

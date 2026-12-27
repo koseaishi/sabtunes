@@ -16,8 +16,11 @@ public sealed partial class UpcomingSoundService : IDisposable
     private readonly SoundAnalysisService _analysis;
     private readonly ILogger<UpcomingSoundService> _logger;
 
-    // Cancelled when another song may be next.
+    // Cancelled when another song is next.
     private CancellationTokenSource _change = new();
+
+    // The song that is or was measured ahead.
+    private string? _next;
 
     /// <summary>Initializes a new instance of the <see cref="UpcomingSoundService"/> class and starts watching the queue.</summary>
     /// <param name="playback">Knows what plays next.</param>
@@ -30,6 +33,7 @@ public sealed partial class UpcomingSoundService : IDisposable
         _logger = logger;
         _playback.CurrentTrackChanged += OnQueueMoved;
         _playback.QueueChanged += OnQueueMoved;
+        _playback.RepeatChanged += OnQueueMoved;
     }
 
     /// <inheritdoc/>
@@ -37,6 +41,7 @@ public sealed partial class UpcomingSoundService : IDisposable
     {
         _playback.CurrentTrackChanged -= OnQueueMoved;
         _playback.QueueChanged -= OnQueueMoved;
+        _playback.RepeatChanged -= OnQueueMoved;
         _change.Cancel();
         _change.Dispose();
     }
@@ -44,19 +49,28 @@ public sealed partial class UpcomingSoundService : IDisposable
     // async void: event handler. This is only a head start: without it the song is measured when it plays.
     private async void OnQueueMoved(object? sender, EventArgs e)
     {
+        // Songs added further down leave the next one as it is.
+        var next = _playback.NextTrack?.Path;
+        if (next == _next)
+        {
+            return;
+        }
+
+        _next = next;
         try
         {
             _change.Cancel();
             _change.Dispose();
             _change = new CancellationTokenSource();
-            var cancellationToken = _change.Token;
-
-            // Back on the UI thread, where the queue can be read.
-            await Task.Delay(Delay, cancellationToken).ConfigureAwait(true);
-            if (_playback.NextTrack is { } next)
+            // The song playing is measured anyway.
+            if (next is null || next == _playback.CurrentTrack?.Path)
             {
-                await _analysis.PrepareAsync(next.Path, cancellationToken).ConfigureAwait(false);
+                return;
             }
+
+            var cancellationToken = _change.Token;
+            await Task.Delay(Delay, cancellationToken).ConfigureAwait(false);
+            await _analysis.PrepareAsync(next, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

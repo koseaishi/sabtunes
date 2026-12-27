@@ -70,8 +70,14 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         }
     }
 
-    public Task RunAsync(Func<MainWindow, MainViewModel, Task> body) => wpf.RunAsync(async () =>
+    public Task RunAsync(Func<MainWindow, MainViewModel, Task> body) => RunAsync(body, _ => { });
+
+    /// <summary>Opens the window and runs a test on it.</summary>
+    /// <param name="body">The test.</param>
+    /// <param name="addFiles">Adds more songs to the library first.</param>
+    public Task RunAsync(Func<MainWindow, MainViewModel, Task> body, Action<LibraryWindow> addFiles) => wpf.RunAsync(async () =>
     {
+        addFiles(this);
         using var bindingErrors = BindingErrorListener.Attach();
         await using var services = BuildServices();
         _services = services;

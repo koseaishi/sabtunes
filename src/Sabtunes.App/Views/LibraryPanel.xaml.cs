@@ -11,10 +11,27 @@ namespace Sabtunes.App.Views;
 /// </summary>
 public partial class LibraryPanel : UserControl
 {
+    /// <summary>Identifies the <see cref="IsGrid"/> property.</summary>
+    public static readonly DependencyProperty IsGridProperty = DependencyProperty.Register(
+        nameof(IsGrid), typeof(bool), typeof(LibraryPanel), new PropertyMetadata(false, OnIsGridChanged));
+
+    private readonly PlaylistMorph _morph;
+
     public LibraryPanel()
     {
         InitializeComponent();
+        _morph = new PlaylistMorph(PlaylistList, "NameView");
     }
+
+    /// <summary>Gets or sets whether the playlists are shown as large covers instead of a list.</summary>
+    public bool IsGrid
+    {
+        get => (bool)GetValue(IsGridProperty);
+        set => SetValue(IsGridProperty, value);
+    }
+
+    // Comes before the triggers that are bound to the property, so the old rows are still there.
+    private static void OnIsGridChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((LibraryPanel)d)._morph?.Begin();
 
     /// <summary>Scrolls to the playlist that waits for its name. Its text box only exists while it is near the view.</summary>
     internal void ShowRenaming()

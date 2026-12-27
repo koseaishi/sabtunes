@@ -111,12 +111,12 @@
         <ListBox.Style>
           <Style TargetType="ListBox" BasedOn="{StaticResource TrackListStyle}">
             <Style.Triggers>
-              <DataTrigger Binding="{Binding DataContext.Layout.IsPlaylistGrid, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+              <DataTrigger Binding="{Binding IsGrid, RelativeSource={RelativeSource AncestorType=views:LibraryPanel}}" Value="True">
                 <Setter Property="controls:SmoothScrollViewer.WheelUnit" Value="FixedDistance" />
                 <Setter Property="ItemsPanel">
                   <Setter.Value>
                     <ItemsPanelTemplate>
-                      <controls:CardPanel MinColumnWidth="112" />
+                      <controls:CardPanel />
                     </ItemsPanelTemplate>
                   </Setter.Value>
                 </Setter>
@@ -149,9 +149,10 @@
         </ListBox.InputBindings>
         <ListBox.ItemTemplate>
           <DataTemplate DataType="{x:Type vm:PlaylistItemViewModel}">
-            <DockPanel Background="Transparent">
+            <!-- As high as the cover, also while that gives way to the name being typed -->
+            <DockPanel x:Name="Card" MinHeight="32" Background="Transparent">
               <!-- The user's own picture, or the covers of its songs -->
-              <controls:SquareBox x:Name="Cover" DockPanel.Dock="Left" Width="24" Margin="0,0,8,0" views:DragItems.Grip="True">
+              <controls:SquareBox x:Name="Cover" DockPanel.Dock="Left" Width="32" Margin="0,0,10,0" views:DragItems.Grip="True">
                 <controls:SquareBox.InputBindings>
                   <MouseBinding Gesture="LeftDoubleClick"
                                 Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
@@ -159,7 +160,7 @@
                 </controls:SquareBox.InputBindings>
                 <Grid>
                   <Border x:Name="NoCover" Background="{DynamicResource ControlBackgroundBrush}" CornerRadius="2">
-                    <TextBlock x:Name="Glyph" Text="&#xE8FD;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                    <TextBlock x:Name="Glyph" Text="&#xE8FD;" FontFamily="{StaticResource IconFont}" FontSize="14"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
                   </Border>
                   <Image views:AlbumArt.Source="{Binding Cover}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -183,7 +184,7 @@
                           Command="{Binding DataContext.CancelDeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
                   <Button DockPanel.Dock="Right" Content="Delete" Padding="5,1"
                           Command="{Binding DataContext.ConfirmDeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
-                  <TextBlock Text="Delete?" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="DeleteQuestion" Text="Delete?" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Grid>
             </DockPanel>
@@ -202,12 +203,15 @@
                 <Setter TargetName="ConfirmDelete" Property="Visibility" Value="Visible" />
               </DataTrigger>
               <!-- Last, so the cover above the name stays while renaming -->
-              <DataTrigger Binding="{Binding DataContext.Layout.IsPlaylistGrid, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+              <DataTrigger Binding="{Binding IsGrid, RelativeSource={RelativeSource AncestorType=views:LibraryPanel}}" Value="True">
+                <Setter TargetName="Card" Property="Width" Value="{DynamicResource PlaylistCoverSize}" />
                 <Setter TargetName="Cover" Property="Visibility" Value="Visible" />
                 <Setter TargetName="Cover" Property="DockPanel.Dock" Value="Top" />
                 <Setter TargetName="Cover" Property="Width" Value="Auto" />
                 <Setter TargetName="Cover" Property="Margin" Value="0,2,0,6" />
                 <Setter TargetName="Glyph" Property="FontSize" Value="22" />
+                <!-- Under a cover there is only room for the buttons -->
+                <Setter TargetName="DeleteQuestion" Property="Visibility" Value="Collapsed" />
               </DataTrigger>
             </DataTemplate.Triggers>
           </DataTemplate>

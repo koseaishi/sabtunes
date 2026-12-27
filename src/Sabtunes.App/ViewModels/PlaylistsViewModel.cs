@@ -60,6 +60,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the list has something to show: a playlist that waits for its name, or a problem.</summary>
     public event EventHandler? AttentionNeeded;
 
+    /// <summary>Raised when the user asks for the whole library.</summary>
+    public event EventHandler? LibraryRequested;
+
     public ObservableCollection<PlaylistItemViewModel> Items { get; } = [];
 
     /// <summary>Gets the open playlist's view.</summary>
@@ -80,7 +83,11 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     public void Dispose() => _playlists.PlaylistsChanged -= OnPlaylistsChanged;
 
     [RelayCommand]
-    private void ShowLibrary() => SelectedItem = null;
+    private void ShowLibrary()
+    {
+        SelectedItem = null;
+        LibraryRequested?.Invoke(this, EventArgs.Empty);
+    }
 
     [RelayCommand]
     private async Task PlayAsync(PlaylistItemViewModel? item)

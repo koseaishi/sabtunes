@@ -1,50 +1,57 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Sabtunes.App.Controls;
 
 /// <summary>
-/// Lays out cards in columns of equal width that fill the panel: as many as fit at <see cref="MinColumnWidth"/>.
+/// Lays out cards of a fixed size in rows, as many next to each other as fit. Spare width is shared out between them
+/// unless there is too much of it. The cards glide when that or the number in a row changes.
 /// </summary>
 public sealed class CardPanel : Panel
 {
-    /// <summary>Identifies the <see cref="MinColumnWidth"/> property.</summary>
-    public static readonly DependencyProperty MinColumnWidthProperty = DependencyProperty.Register(
-        nameof(MinColumnWidth),
-        typeof(double),
-        typeof(CardPanel),
-        new FrameworkPropertyMetadata(100.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+    private static readonly Duration GlideDuration = new(TimeSpan.FromMilliseconds(200));
 
-    /// <summary>Gets or sets how narrow a column may get before there is one less.</summary>
-    public double MinColumnWidth
-    {
-        get => (double)GetValue(MinColumnWidthProperty);
-        set => SetValue(MinColumnWidthProperty, value);
-    }
+    // Where the last layout put the cards, and how.
+    private readonly Dictionary<UIElement, Point> _places = [];
+    private (int Columns, bool IsSpread)? _arrangement;
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsInfinity(availableSize.Width) ? MinColumnWidth : availableSize.Width;
-        var columns = CountColumns(width);
         foreach (UIElement child in InternalChildren)
         {
-            child.Measure(new Size(width / columns, double.PositiveInfinity));
+            child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         }
 
-        return new Size(width, Rows(columns).Sum(RowHeight));
+        var width = double.IsInfinity(availableSize.Width) ? CardWidth : availableSize.Width;
+        return new Size(width, Rows(CountColumns(width)).Sum(RowHeight));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
     {
         var columns = CountColumns(finalSize.Width);
-        var columnWidth = finalSize.Width / columns;
+        var cardWidth = CardWidth;
+        var gap = TileGaps.Find(finalSize.Width, cardWidth);
+        var glides = _arrangement is { } last && last != (columns, gap > 0) && IsVisible && SystemParameters.ClientAreaAnimation;
+        _arrangement = (columns, gap > 0);
+
+        var before = new Dictionary<UIElement, Point>(_places);
+        _places.Clear();
         var top = 0.0;
         foreach (var row in Rows(columns))
         {
             var height = RowHeight(row);
             for (var i = 0; i < row.Length; i++)
             {
-                row[i].Arrange(new Rect(i * columnWidth, top, columnWidth, height));
+                // On whole pixels, or the covers would look blurred.
+                var place = new Point(Math.Floor(gap + (i * (cardWidth + gap))), top);
+                row[i].Arrange(new Rect(place, new Size(cardWidth, height)));
+                _places[row[i]] = place;
+                if (glides && before.TryGetValue(row[i], out var start))
+                {
+                    Glide(row[i], start - place);
+                }
             }
 
             top += height;
@@ -53,9 +60,34 @@ public sealed class CardPanel : Panel
         return finalSize;
     }
 
-    private int CountColumns(double width) => Math.Max(1, (int)(width / MinColumnWidth));
+    private double CardWidth => InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Width).DefaultIfEmpty().Max();
+
+    private int CountColumns(double width) => CardWidth > 0 ? Math.Max(1, (int)(width / CardWidth)) : 1;
 
     private IEnumerable<UIElement[]> Rows(int columns) => InternalChildren.Cast<UIElement>().Chunk(columns);
 
     private static double RowHeight(UIElement[] row) => row.Max(child => child.DesiredSize.Height);
+
+    // A card still on its way goes on from where it is drawn.
+    private static void Glide(UIElement card, Vector offset)
+    {
+        if (card.RenderTransform is not TranslateTransform { IsFrozen: false } shift)
+        {
+            shift = new TranslateTransform();
+            card.RenderTransform = shift;
+        }
+
+        Animate(shift, TranslateTransform.XProperty, shift.X + offset.X);
+        Animate(shift, TranslateTransform.YProperty, shift.Y + offset.Y);
+    }
+
+    private static void Animate(TranslateTransform shift, DependencyProperty property, double start)
+    {
+        // The animation only begins with the next frame; until then the card would be at its new place.
+        shift.BeginAnimation(property, null);
+        shift.SetValue(property, start);
+        shift.BeginAnimation(
+            property,
+            new DoubleAnimation(start, 0, GlideDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
 }

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using Sabtunes.App.Controls;
@@ -42,6 +43,20 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
+    public Task PlayerBarButtons_HaveTheSameSpaceOnBothSides() => _library.RunAsync((window, _) =>
+    {
+        var buttons = (FrameworkElement)window.SoundPictureButton.Parent;
+        var volume = VisualTreeSearch.FindDescendants<VolumeMeter>(window).Single();
+
+        var left = buttons.TranslatePoint(default, window).X - volume.TranslatePoint(new Point(volume.ActualWidth, 0), window).X;
+        var right = window.PositionTime.TranslatePoint(default, window).X
+            - buttons.TranslatePoint(new Point(buttons.ActualWidth, 0), window).X;
+
+        Assert.Equal(left, right, tolerance: 1);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Panels_StartOnAWholePixel() => _library.RunAsync((window, _) =>
     {
         var top = window.RightPanel.TranslatePoint(default, window).Y * VisualTreeHelper.GetDpi(window).DpiScaleY;
@@ -49,6 +64,43 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
         Assert.Equal(Math.Round(top), top, precision: 6);
         return Task.CompletedTask;
     });
+
+    [Fact]
+    public Task PanelsSlidingIntoTheBar_StayInsideTheWindowOutline() => _library.RunAsync((window, _) =>
+    {
+        window.SoundPicturePanel.Visibility = Visibility.Visible;
+        OffScreen.Flush(window);
+        Assert.Equal(1, window.BorderThickness.Bottom);
+        var before = DrawBottomRow(window);
+
+        foreach (var panel in new FrameworkElement[] { window.RightPanel, window.SoundPicturePanel })
+        {
+            // Far enough to come out below the bar, whose height is less than half of either panel's.
+            var slide = panel.RenderTransform;
+            panel.RenderTransform = new TranslateTransform(0, panel.ActualHeight / 2);
+            OffScreen.Flush(window);
+
+            Assert.Equal(before, DrawBottomRow(window));
+            panel.RenderTransform = slide;
+        }
+
+        return Task.CompletedTask;
+    });
+
+    // The window's lowest row of pixels, which is its outline.
+    private static byte[] DrawBottomRow(Window window)
+    {
+        const double Dpi = 96;
+        const int BytesPerPixel = 4;
+        var frame = (FrameworkElement)VisualTreeHelper.GetChild(window, 0);
+        var picture = new RenderTargetBitmap(
+            (int)frame.ActualWidth, (int)frame.ActualHeight, Dpi, Dpi, PixelFormats.Pbgra32);
+        picture.Render(frame);
+
+        var row = new byte[picture.PixelWidth * BytesPerPixel];
+        picture.CopyPixels(new Int32Rect(0, picture.PixelHeight - 1, picture.PixelWidth, 1), row, row.Length, 0);
+        return row;
+    }
 
     [Fact]
     public Task RightPanelEdge_MovesAlongWithThePanel() => _library.RunAsync((window, _) =>

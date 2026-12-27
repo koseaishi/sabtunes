@@ -14,6 +14,13 @@ internal static class ThemeResources
 {
     // Rows and chips keep fixed side padding; the theme sets the vertical part.
     private const double RowSidePadding = 8;
+
+    // Beside the lists in the library panel, as in LibraryPanel.xaml.
+    private const double LibraryPanelSidePadding = 8;
+
+    // Of the album covers.
+    private const double PlaylistCoverScale = 0.75;
+
     private const double BarSidePadding = 12;
     private const double BarFoldButtonWidth = 36;
 
@@ -113,6 +120,7 @@ internal static class ThemeResources
         ("FoldersVisibility", theme => Visible(theme, ThemeKeys.ShowFolders)),
         ("LibraryPanelVisibility", theme => Visible(theme, ThemeKeys.ShowLibraryPanel)),
         ("LibraryPanelWidth", theme => theme.GetNumber(ThemeKeys.LibraryPanelWidth)),
+        ("PlaylistCoverSize", theme => PlaylistCoverSize(theme)),
         ("AlbumPanelWidth", theme => theme.GetNumber(ThemeKeys.AlbumPanelWidth)),
         ("AlbumButtonsMargin", AlbumButtonsMargin),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
@@ -191,9 +199,21 @@ internal static class ThemeResources
 
     private static SolidColorBrush Brush(Theme theme, string key) => ToBrush(theme.GetColor(key));
 
+    /// <summary>Tells whether the playlists show as a grid: when wanted, and two covers fit next to each other.</summary>
+    /// <param name="theme">The theme.</param>
+    /// <returns><see langword="true"/> for a grid, <see langword="false"/> for a list.</returns>
+    public static bool IsPlaylistGrid(Theme theme) =>
+        theme.GetToggle(ThemeKeys.PlaylistGrid) && theme.GetNumber(ThemeKeys.LibraryPanelWidth) >= PlaylistGridWidth(theme);
+
+    /// <summary>Gets how wide the library panel has to be for two playlist covers next to each other.</summary>
+    /// <param name="theme">The theme.</param>
+    /// <returns>The width in pixels, with room for the scrollbar.</returns>
+    public static double PlaylistGridWidth(Theme theme) =>
+        (2 * PlaylistCoverSize(theme)) + BesidePlaylistCovers(theme);
+
     /// <summary>
     /// Gets how wide the song in the player bar is. With the arrow it takes exactly the place of the folded panel, so
-    /// the timeline ends where the panel began and does not change length from song to song.
+    /// the timeline ends where the panel began and does not depend on the song's name.
     /// </summary>
     /// <param name="theme">The theme.</param>
     /// <returns>The width.</returns>
@@ -202,6 +222,17 @@ internal static class ThemeResources
         var widest = WidestBarSongPart - AboveDefault(theme, ThemeKeys.VolumeWidth) - AboveDefault(theme, ThemeKeys.PlayButtonSize);
         return Math.Min(theme.GetNumber(ThemeKeys.RightPanelWidth), widest) - BarFoldButtonWidth - BarSidePadding;
     }
+
+    // Never so large that two would not fit next to each other in the widest panel.
+    private static double PlaylistCoverSize(Theme theme)
+    {
+        var widestPair = ThemeCatalog.Get(ThemeKeys.LibraryPanelWidth).Maximum - BesidePlaylistCovers(theme);
+        return Math.Min(Math.Round(theme.GetNumber(ThemeKeys.GridArtSize) * PlaylistCoverScale), Math.Floor(widestPair / 2));
+    }
+
+    // The width of the library panel that two covers next to each other do not get.
+    private static double BesidePlaylistCovers(Theme theme) =>
+        (4 * RowSidePadding) + (2 * LibraryPanelSidePadding) + theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset;
 
     private static double AboveDefault(Theme theme, string key) =>
         Math.Max(theme.GetNumber(key) - Theme.Default.GetNumber(key), 0);

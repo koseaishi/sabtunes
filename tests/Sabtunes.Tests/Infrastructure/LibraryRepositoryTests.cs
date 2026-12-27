@@ -81,6 +81,22 @@ public sealed class LibraryRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void GetAlbumIdsWithSongsBy_FindsTheAlbumsOnce_WhateverTheCase()
+    {
+        _repository.UpsertTracks(
+        [
+            CreateTrack(@"C:\M\01.flac") with { Artist = "Guest" },
+            CreateTrack(@"C:\M\02.flac") with { Artist = "Guest" },
+            CreateTrack(@"C:\M\03.flac"),
+        ]);
+        _repository.RebuildAlbums(Now);
+        var album = Assert.Single(_repository.GetAlbums());
+
+        Assert.Equal([album.Id], _repository.GetAlbumIdsWithSongsBy("guest"));
+        Assert.Empty(_repository.GetAlbumIdsWithSongsBy("Gues"));
+    }
+
+    [Fact]
     public void GetTracksByPath_Empty_ReturnsEmpty() => Assert.Empty(_repository.GetTracksByPath([]));
 
     [Fact]

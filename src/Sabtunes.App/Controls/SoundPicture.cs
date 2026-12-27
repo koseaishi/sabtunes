@@ -263,11 +263,11 @@ public sealed class SoundPicture : FrameworkElement
             return;
         }
 
-        var width = (int)Math.Round(PictureWidth * pixelScale);
-        width = Math.Clamp(width, 1, WidestPicture);
+        var width = Math.Clamp((int)Math.Round(PictureWidth * pixelScale), 1, WidestPicture);
         if (_painter?.Bitmap.PixelWidth != width)
         {
             _painter = new SoundPicturePainter(spectrum, Kind, Colors, width);
+            _painter.Paint(_shown.Start, _shown.Seconds);
         }
 
         ShowPosition();

@@ -49,6 +49,8 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 
     public IReadOnlyDictionary<long, string> GetAlbumTrackText() => new Dictionary<long, string>();
 
+    public IReadOnlyList<long> GetAlbumIdsWithSongsBy(string artist) => [];
+
     public IReadOnlyList<Track> GetAlbumTracks(long albumId) => AlbumTracks.GetValueOrDefault(albumId, []);
 
     public IReadOnlyList<Track> GetTracksByPath(IReadOnlyList<string> paths) =>

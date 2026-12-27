@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.App.Theming;
 using Sabtunes.Core.Application.Appearance;
 
 namespace Sabtunes.App.ViewModels;
@@ -29,8 +30,8 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
         _themeService.ThemeChanged += OnThemeChanged;
     }
 
-    /// <summary>Gets whether playlists are shown as large covers instead of a list.</summary>
-    public bool IsPlaylistGrid => _themeService.Current.GetToggle(ThemeKeys.PlaylistGrid);
+    /// <summary>Gets whether playlists are shown as large covers. In a narrow panel they are a list either way.</summary>
+    public bool IsPlaylistGrid => ThemeResources.IsPlaylistGrid(_themeService.Current);
 
     public void Dispose() => _themeService.ThemeChanged -= OnThemeChanged;
 
@@ -171,7 +172,23 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void TogglePlaylistGrid() => Toggle(ThemeKeys.PlaylistGrid);
+    private void TogglePlaylistGrid()
+    {
+        var theme = _themeService.Current;
+        if (IsPlaylistGrid)
+        {
+            _themeService.Set(ThemeKeys.PlaylistGrid, bool.FalseString);
+        }
+        else
+        {
+            // A panel too narrow for a grid is widened, or asking for one would change nothing.
+            var width = Math.Max(theme.GetNumber(ThemeKeys.LibraryPanelWidth), ThemeResources.PlaylistGridWidth(theme));
+            _themeService.SetTogether(
+                (ThemeKeys.PlaylistGrid, bool.TrueString), (ThemeKeys.LibraryPanelWidth, ThemeCatalog.FormatNumber(width)));
+        }
+
+        _themeService.SaveActive();
+    }
 
     private void Toggle(string key)
     {

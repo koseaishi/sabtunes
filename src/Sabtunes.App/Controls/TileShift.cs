@@ -18,6 +18,12 @@ internal sealed class TileShift
     public const double RowChangeRate = 40;
 
     /// <summary>
+    /// The <see cref="SpringRate"/> for moving together or apart in the same row while the width is dragged: 95 % of the
+    /// way takes about 0.16 seconds. The way is short, and quicker it would look like a jump.
+    /// </summary>
+    public const double SpacingChangeRate = 30;
+
+    /// <summary>
     /// The <see cref="SpringRate"/> for places that keep moving with the mouse: the tile is one or two frames behind.
     /// </summary>
     public const double FollowRate = 150;
@@ -33,8 +39,17 @@ internal sealed class TileShift
     private const double NearJourney = 1;
     private const double FarJourney = 3;
 
+    // How long a change of spacing keeps its own rate, and how long the rate then takes to rise to that of following
+    // the mouse. Without the rise the tile would leap; without an end it would trail behind for the whole drag.
+    private static readonly TimeSpan SpacingChangeTime = TimeSpan.FromMilliseconds(160);
+    private static readonly TimeSpan CatchUpTime = TimeSpan.FromMilliseconds(100);
+
     private Vector _velocity;
     private TimeSpan _delay;
+    private double _springRate = GlideRate;
+
+    // Set while the tile moves to its new spacing and catches up with the mouse.
+    private TimeSpan? _sinceSpacingChange;
 
     // How far away the tile was at most since it last rested.
     private double _journey;
@@ -42,7 +57,18 @@ internal sealed class TileShift
     public Vector Offset { get; set; }
 
     /// <summary>Gets or sets how quick the tile is, per second. Higher is quicker.</summary>
-    public double SpringRate { get; set; } = GlideRate;
+    public double SpringRate
+    {
+        get => _springRate;
+        set
+        {
+            _springRate = value;
+            _sinceSpacingChange = null;
+        }
+    }
+
+    /// <summary>Gets whether the tile is moving to its new spacing, or catching up with the mouse after that.</summary>
+    public bool IsChangingSpacing => _sinceSpacingChange is not null;
 
     public TileTravel Travel { get; set; }
 
@@ -57,6 +83,13 @@ internal sealed class TileShift
     {
         HasSetOff = true;
         _delay = delay;
+    }
+
+    /// <summary>Moves the tile to its new spacing at an easy pace, then closer and closer behind the mouse.</summary>
+    public void ChangeSpacing()
+    {
+        SpringRate = SpacingChangeRate;
+        _sinceSpacingChange = TimeSpan.Zero;
     }
 
     /// <summary>
@@ -91,7 +124,7 @@ internal sealed class TileShift
         return 1 - (strength * (1 - FaintestOpacity) * (1 - solidity));
     }
 
-    /// <summary>Moves on by one frame; the path is the same at any frame rate.</summary>
+    /// <summary>Moves on by one frame; at a steady rate the path is the same at any frame rate.</summary>
     /// <param name="elapsed">The time since the last frame.</param>
     public void Advance(TimeSpan elapsed)
     {
@@ -109,6 +142,7 @@ internal sealed class TileShift
         var pull = _velocity + (Offset * SpringRate);
         Offset = (Offset + (pull * seconds)) * decay;
         _velocity = (_velocity - (pull * (SpringRate * seconds))) * decay;
+        CatchUp(elapsed);
 
         if (Offset.Length < FinishDistance && _velocity.Length < FinishSpeed)
         {
@@ -117,5 +151,18 @@ internal sealed class TileShift
             HasSetOff = false;
             _journey = 0;
         }
+    }
+
+    private void CatchUp(TimeSpan elapsed)
+    {
+        if (_sinceSpacingChange is not { } before)
+        {
+            return;
+        }
+
+        var since = before + elapsed;
+        var progress = Math.Clamp((since - SpacingChangeTime) / CatchUpTime, 0, 1);
+        _springRate = SpacingChangeRate + (progress * (FollowRate - SpacingChangeRate));
+        _sinceSpacingChange = progress < 1 ? since : null;
     }
 }
