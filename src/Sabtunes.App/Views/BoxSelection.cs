@@ -44,7 +44,7 @@ internal static class BoxSelection
             new Point(start.X + scroller.HorizontalOffset, start.Y + scroller.VerticalOffset),
             adds ? list.SelectedItems.Cast<object>().ToHashSet() : []);
         // Set first: clearing the selection below must already count as box selection.
-        DragItems.SetIsBoxSelecting(list, true);
+        DragItems.SetIsSelectingOnly(list, true);
         if (!adds)
         {
             list.UnselectAll();
@@ -89,7 +89,7 @@ internal static class BoxSelection
         }
 
         list.ClearValue(StateProperty);
-        DragItems.SetIsBoxSelecting(list, false);
+        DragItems.SetIsSelectingOnly(list, false);
         list.LostMouseCapture -= OnLostMouseCapture;
         state.Timer?.Stop();
         if (state.Adorner is not null)

@@ -5,6 +5,7 @@ using Sabtunes.Core.Application.Hotkeys;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Plugins;
 using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Core.Application.Settings;
 using Sabtunes.Core.Application.Sound;
@@ -39,6 +40,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ThemeService>();
         services.AddSingleton<UserSettingsService>();
         services.AddSingleton<HotkeyService>();
+        services.AddSingleton<PluginService>();
         return services;
     }
 }

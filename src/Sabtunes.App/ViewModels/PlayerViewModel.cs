@@ -1,10 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
-using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
-using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Settings;
@@ -32,9 +29,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private readonly PlaybackService _playback;
     private readonly ILibraryRepository _repository;
     private readonly IShell _shell;
-    private readonly CoverChoiceService _covers;
-    private readonly ICoverFilePicker _coverPicker;
-    private readonly IMessenger _messenger;
     private readonly ILogger<PlayerViewModel> _logger;
     private readonly PeriodicTimer _refreshTimer = new(PositionRefreshInterval);
     private readonly Task _refreshLoop;
@@ -74,15 +68,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         PlaybackService playback,
         ILibraryRepository repository,
         IShell shell,
-        CoverChoiceService covers,
-        ICoverFilePicker coverPicker,
         SoundViewModel sound,
-        IMessenger messenger,
         ILogger<PlayerViewModel> logger)
     {
-        _covers = covers;
-        _coverPicker = coverPicker;
-        _messenger = messenger;
         _playback = playback;
         _repository = repository;
         _shell = shell;
@@ -276,36 +264,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         if ((await LoadAlbumTracksAsync(albums)) is [var first, ..])
         {
             _shell.ShowInFolder(first.Path);
-        }
-    }
-
-    // For when no cover was found: the picker opens in the album's folder.
-    [RelayCommand]
-    private async Task ChooseCoverAsync(object? albums)
-    {
-        var ids = Selection.AlbumIds(albums);
-        if (ids.Count == 0)
-        {
-            return;
-        }
-
-        var tracks = await Task.Run(() => _repository.GetAlbumTracks(ids[0]));
-        var startFolder = tracks.Count > 0 ? Path.GetDirectoryName(tracks[0].Path) : null;
-        if (_coverPicker.PickImage(startFolder) is { } image)
-        {
-            await _covers.ChooseAsync(ids, image);
-            _messenger.Send(new CoverChosenMessage());
-        }
-    }
-
-    [RelayCommand]
-    private async Task UseAutomaticCoverAsync(object? albums)
-    {
-        var ids = Selection.AlbumIds(albums);
-        if (ids.Count > 0)
-        {
-            await _covers.UseAutomaticAsync(ids);
-            _messenger.Send(new CoverChosenMessage());
         }
     }
 

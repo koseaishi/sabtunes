@@ -10,6 +10,7 @@
     <SelfContained>false</SelfContained>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <SamplePluginFramework>net8.0</SamplePluginFramework>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
@@ -26,7 +27,17 @@
     <ProjectReference Include="..\..\src\Sabtunes.Core\Sabtunes.Core.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.Infrastructure\Sabtunes.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.App\Sabtunes.App.csproj" />
+    <ProjectReference Include="..\..\src\Sabtunes.Plugins.CoverSearch\Sabtunes.Plugins.CoverSearch.csproj" />
+    <!-- Only built and copied: the tests load it from its folder, as the app does. -->
+    <ProjectReference Include="..\Sabtunes.SamplePlugin\Sabtunes.SamplePlugin.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PlatformTarget" />
   </ItemGroup>
+
+  <Target Name="CopySamplePlugin" AfterTargets="Build">
+    <ItemGroup>
+      <SamplePluginFile Include="..\Sabtunes.SamplePlugin\bin\$(Configuration)\$(SamplePluginFramework)\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SamplePluginFile)" DestinationFolder="$(OutDir)sample-plugins\sample" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <Using Include="System.IO" />

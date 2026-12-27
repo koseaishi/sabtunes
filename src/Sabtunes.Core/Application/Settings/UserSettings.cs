@@ -33,6 +33,9 @@ public sealed record UserSettings
 
     /// <summary>Gets the hotkeys the user changed; see <see cref="Hotkeys.HotkeyService"/>.</summary>
     public IReadOnlyDictionary<string, string> Hotkeys { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Gets the ids of the plugins that are turned on; see <see cref="Plugins.PluginService"/>.</summary>
+    public IReadOnlyList<string> EnabledPlugins { get; init; } = [];
 }
 
 /// <summary>

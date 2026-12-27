@@ -80,6 +80,19 @@ public sealed class AlbumPeekTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
+    public Task RightClick_WhilePeeking_DoesNotKeepItOpen() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var album = viewModel.Albums[2];
+        await PeekAsync(window, viewModel, album);
+        var tile = VisualTreeSearch.FindDescendants<ListBoxItem>(window.AlbumGrid).First(item => item.DataContext == album);
+
+        tile.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+        ReleaseShift(window);
+
+        Assert.False(viewModel.AlbumDetails.HasAlbum);
+    });
+
+    [Fact]
     public Task ShiftReleased_AfterAScanReplacedTheAlbums_StillClosesThePanel() => _library.RunAsync(async (window, viewModel) =>
     {
         var album = viewModel.Albums[2];

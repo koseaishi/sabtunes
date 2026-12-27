@@ -43,7 +43,9 @@ internal sealed class InMemoryLibraryRepository : ILibraryRepository
 
     public void RebuildAlbums(DateTime nowUtc) => RebuildCount++;
 
-    public IReadOnlyList<AlbumSummary> GetAlbums() => [];
+    public List<AlbumSummary> Albums { get; } = [];
+
+    public IReadOnlyList<AlbumSummary> GetAlbums() => Albums;
 
     public IReadOnlyList<Track> GetAllTracks() => [];
 

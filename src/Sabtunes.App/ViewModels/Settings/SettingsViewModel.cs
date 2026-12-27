@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sabtunes.App.ViewModels.Plugins;
 using Sabtunes.App.ViewModels.Scrobbling;
 
 namespace Sabtunes.App.ViewModels.Settings;
@@ -13,6 +14,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private const string HotkeysIcon = "\uE765";
     private const string AppearanceIcon = "\uE790";
     private const string LastFmIcon = "\uE753";
+    private const string PluginsIcon = "\uEA86";
 
     [ObservableProperty]
     private SettingsSection? _selectedSection;
@@ -22,7 +24,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="library">Holds the music folders and scans them.</param>
     /// <param name="hotkeys">The hotkeys page.</param>
     /// <param name="appearance">The appearance page.</param>
-    public SettingsViewModel(LastFmViewModel lastFm, MainViewModel library, HotkeysViewModel hotkeys, AppearanceViewModel appearance)
+    /// <param name="plugins">The plugins page.</param>
+    public SettingsViewModel(
+        LastFmViewModel lastFm,
+        MainViewModel library,
+        HotkeysViewModel hotkeys,
+        AppearanceViewModel appearance,
+        PluginsViewModel plugins)
     {
         Sections =
         [
@@ -30,6 +38,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             new SettingsSection("Hotkeys", HotkeysIcon, hotkeys),
             new SettingsSection("Appearance", AppearanceIcon, appearance),
             new SettingsSection("Last.fm", LastFmIcon, lastFm),
+            new SettingsSection("Plugins", PluginsIcon, plugins),
         ];
         _selectedSection = Sections[0];
     }

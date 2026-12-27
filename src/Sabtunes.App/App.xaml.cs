@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Hosting;
+using Sabtunes.App.Plugins;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
@@ -46,6 +47,7 @@ public partial class App : Application
         _host.Services.GetRequiredService<PlayStatsRecorder>();
         _host.Services.GetRequiredService<PlaylistCoverUpdater>();
         _host.Services.GetRequiredService<UpcomingSoundService>();
+        _host.Services.GetRequiredService<PluginStartup>().Attach();
 
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;

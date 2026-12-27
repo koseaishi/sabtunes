@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A small real plugin for the tests: built to a DLL of its own and loaded from a folder, as in the app. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The app has the contract already, so the plugin does not bring a copy. -->
+    <ProjectReference Include="..\..\src\Sabtunes.Plugins\Sabtunes.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

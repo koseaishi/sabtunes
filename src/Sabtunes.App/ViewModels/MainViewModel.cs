@@ -125,7 +125,8 @@ public sealed partial class MainViewModel : ObservableObject
 
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbumCommand.Execute(message.AlbumKey));
         Playlists.LibraryRequested += (_, _) => ShownArtist = "";
-        _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.StartRescanAsync());
+        _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
+        _messenger.Register<MainViewModel, ScanRequestedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
         _messenger.Register<MainViewModel, TagsChangedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
     }
 
@@ -180,13 +181,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Gets or sets whether a selection box is being dragged over the grid (set by the view).</summary>
-    public bool IsBoxSelecting { get; set; }
+    /// <summary>Gets or sets whether albums are being selected without opening them (set by the view).</summary>
+    public bool IsSelectingOnly { get; set; }
 
-    // A click on an album opens it in the album panel; selecting with a box leaves the panel as it is.
+    // A click on an album opens it in the album panel; a selection box or a right click leaves the panel as it is.
     partial void OnSelectedAlbumChanged(AlbumTileViewModel? value)
     {
-        if (!_isReplacingAlbums && !IsBoxSelecting)
+        if (!_isReplacingAlbums && !IsSelectingOnly)
         {
             AlbumDetails.ShowCommand.Execute(value);
         }
@@ -307,7 +308,7 @@ public sealed partial class MainViewModel : ObservableObject
             ? RescanCommand.ExecutionTask ?? Task.CompletedTask
             : RescanCommand.ExecuteAsync(null);
 
-    // A scan already running may be past the edited files, so it does not count.
+    // A scan already running may be past the edited files or the albums with a new cover, so it does not count.
     private async Task RescanAfterEditAsync()
     {
         if (RescanCommand.ExecutionTask is { IsCompleted: false } running)

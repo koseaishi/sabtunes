@@ -1,0 +1,8 @@
+{
+  "id": "cover-search",
+  "name": "Cover search",
+  "description": "Finds album covers on the internet. Right-click an album and choose Search for cover.",
+  "version": "1.0",
+  "assembly": "Sabtunes.Plugins.CoverSearch.dll",
+  "apiVersion": 1
+}

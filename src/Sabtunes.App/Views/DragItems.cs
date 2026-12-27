@@ -28,19 +28,11 @@ public static class DragItems
         "Grip", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
 
     /// <summary>
-    /// Identifies the ClearsOnEmptyClick attached property: whether a click on empty space (not a drag) clears the
-    /// selection. On by default; the album grid keeps a single clicked album, which is the open one. Several items, or
-    /// those picked with a box, are always cleared.
+    /// Identifies the IsSelectingOnly attached property: true while the selection changes without opening anything (a
+    /// box being dragged, a right click, clearing), so a view model can tell that from clicks (bind it one way to source).
     /// </summary>
-    public static readonly DependencyProperty ClearsOnEmptyClickProperty = DependencyProperty.RegisterAttached(
-        "ClearsOnEmptyClick", typeof(bool), typeof(DragItems), new PropertyMetadata(true));
-
-    /// <summary>
-    /// Identifies the IsBoxSelecting attached property: true while a selection box is being dragged, so a view
-    /// model can tell box selection from clicks (bind it one way to source).
-    /// </summary>
-    public static readonly DependencyProperty IsBoxSelectingProperty = DependencyProperty.RegisterAttached(
-        "IsBoxSelecting", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
+    public static readonly DependencyProperty IsSelectingOnlyProperty = DependencyProperty.RegisterAttached(
+        "IsSelectingOnly", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
 
     /// <summary>
     /// Identifies the ClickCommand attached property: run with the item on a plain click (no drag, no Ctrl or
@@ -51,15 +43,13 @@ public static class DragItems
 
     private static readonly MouseButtonEventHandler ItemPressedHandler = OnItemPressed;
 
+    private static readonly MouseButtonEventHandler RightPressedHandler = OnRightPressed;
+
     // How far past the end of a line of text a press still counts as on the text.
     private const double TextSlack = 3;
 
     private static readonly DependencyProperty PressProperty = DependencyProperty.RegisterAttached(
         "Press", typeof(PressState), typeof(DragItems));
-
-    // Whether the selection was made with a box.
-    private static readonly DependencyProperty IsBoxedProperty = DependencyProperty.RegisterAttached(
-        "IsBoxed", typeof(bool), typeof(DragItems), new PropertyMetadata(false));
 
     public static bool GetIsEnabled(DependencyObject element) => (bool)element.GetValue(IsEnabledProperty);
 
@@ -69,17 +59,28 @@ public static class DragItems
 
     public static void SetGrip(DependencyObject element, bool value) => element.SetValue(GripProperty, value);
 
-    public static bool GetIsBoxSelecting(DependencyObject element) => (bool)element.GetValue(IsBoxSelectingProperty);
+    public static bool GetIsSelectingOnly(DependencyObject element) => (bool)element.GetValue(IsSelectingOnlyProperty);
 
-    public static void SetIsBoxSelecting(DependencyObject element, bool value) => element.SetValue(IsBoxSelectingProperty, value);
+    public static void SetIsSelectingOnly(DependencyObject element, bool value) => element.SetValue(IsSelectingOnlyProperty, value);
 
     public static ICommand? GetClickCommand(DependencyObject element) => (ICommand?)element.GetValue(ClickCommandProperty);
 
     public static void SetClickCommand(DependencyObject element, ICommand? value) => element.SetValue(ClickCommandProperty, value);
 
-    public static bool GetClearsOnEmptyClick(DependencyObject element) => (bool)element.GetValue(ClearsOnEmptyClickProperty);
-
-    public static void SetClearsOnEmptyClick(DependencyObject element, bool value) => element.SetValue(ClearsOnEmptyClickProperty, value);
+    /// <summary>Unselects everything. Like selecting with a box, it leaves the album panel as it is.</summary>
+    /// <param name="list">The list.</param>
+    public static void ClearSelection(ListBox list)
+    {
+        SetIsSelectingOnly(list, true);
+        try
+        {
+            list.UnselectAll();
+        }
+        finally
+        {
+            SetIsSelectingOnly(list, false);
+        }
+    }
 
     /// <summary>Reads the dragged items from drag data.</summary>
     /// <param name="data">The drag data.</param>
@@ -100,7 +101,8 @@ public static class DragItems
             list.AddHandler(UIElement.MouseLeftButtonDownEvent, ItemPressedHandler, handledEventsToo: true);
             list.PreviewMouseMove += OnPreviewMouseMove;
             list.PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
-            list.SelectionChanged += OnSelectionChanged;
+            list.PreviewMouseRightButtonDown += OnPreviewMouseRightButtonDown;
+            list.AddHandler(UIElement.MouseRightButtonDownEvent, RightPressedHandler, handledEventsToo: true);
         }
         else
         {
@@ -108,7 +110,8 @@ public static class DragItems
             list.RemoveHandler(UIElement.MouseLeftButtonDownEvent, ItemPressedHandler);
             list.PreviewMouseMove -= OnPreviewMouseMove;
             list.PreviewMouseLeftButtonUp -= OnPreviewMouseLeftButtonUp;
-            list.SelectionChanged -= OnSelectionChanged;
+            list.PreviewMouseRightButtonDown -= OnPreviewMouseRightButtonDown;
+            list.RemoveHandler(UIElement.MouseRightButtonDownEvent, RightPressedHandler);
         }
     }
 
@@ -230,39 +233,29 @@ public static class DragItems
             {
                 list.SelectedItem = press.Item;
             }
-            else if (press.Item is null && press.Box == BoxPress.Pending && Keyboard.Modifiers == ModifierKeys.None
-                && (GetClearsOnEmptyClick(list) || list.SelectedItems.Count > 1 || (bool)list.GetValue(IsBoxedProperty)))
+            else if (press.Item is null && press.Box == BoxPress.Pending && Keyboard.Modifiers == ModifierKeys.None)
             {
-                // A click on empty space, as in Explorer. Like the box itself it leaves the album panel as it is.
-                SetIsBoxSelecting(list, true);
-                try
-                {
-                    list.UnselectAll();
-                }
-                finally
-                {
-                    SetIsBoxSelecting(list, false);
-                }
+                // A click on empty space, as in Explorer.
+                ClearSelection(list);
             }
 
-            if (press.Item is { } clicked && !press.IsOnLink && Keyboard.Modifiers == ModifierKeys.None)
+            if (press.Item is { } clicked && !press.IsOnLink && Keyboard.Modifiers == ModifierKeys.None
+                && GetClickCommand(list) is { } command && command.CanExecute(clicked))
             {
-                // It may have been picked with a box before, and clicking it did not change the selection.
-                list.ClearValue(IsBoxedProperty);
-                if (GetClickCommand(list) is { } command && command.CanExecute(clicked))
-                {
-                    command.Execute(clicked);
-                }
+                command.Execute(clicked);
             }
         }
 
         list.ClearValue(PressProperty);
     }
 
-    private static void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    // A right press selects the item for the menu, between these two events. That is no reason to open it.
+    private static void OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e) => SetIsSelectingOnly((ListBox)sender, true);
+
+    private static void OnRightPressed(object sender, MouseButtonEventArgs e)
     {
         var list = (ListBox)sender;
-        list.SetValue(IsBoxedProperty, GetIsBoxSelecting(list));
+        SetIsSelectingOnly(list, BoxSelection.IsActive(list));
     }
 
     // Whether the press was on what the item shows (its text or a cover) rather than empty space around it.

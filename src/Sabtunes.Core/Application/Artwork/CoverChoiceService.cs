@@ -19,6 +19,19 @@ public sealed class CoverChoiceService
         _overrides = overrides;
     }
 
+    /// <summary>Finds albums by their keys (see <see cref="Domain.AlbumKeys"/>).</summary>
+    /// <param name="albumKeys">The keys.</param>
+    /// <returns>The ids of the albums that exist.</returns>
+    public Task<IReadOnlyList<long>> FindAlbumsAsync(IReadOnlySet<string> albumKeys) =>
+        Task.Run<IReadOnlyList<long>>(() =>
+            _repository.GetAlbums().Where(album => albumKeys.Contains(album.Key)).Select(album => album.Id).ToList());
+
+    /// <summary>Tells whether the user chose a cover for any of the albums.</summary>
+    /// <param name="albumIds">The albums.</param>
+    /// <returns>Whether there is a choice to undo.</returns>
+    public Task<bool> HasChoiceAsync(IReadOnlyCollection<long> albumIds) =>
+        Task.Run(() => albumIds.SelectMany(FindFolders).Any(folder => _overrides.Find(folder) is not null));
+
     /// <summary>
     /// Uses an image as the cover of albums. Their thumbnails are redone by the next artwork pass.
     /// </summary>
@@ -42,11 +55,7 @@ public sealed class CoverChoiceService
         ArgumentNullException.ThrowIfNull(albumIds);
         foreach (var albumId in albumIds)
         {
-            var folders = _repository.GetAlbumTracks(albumId)
-                .Select(track => Path.GetDirectoryName(track.Path))
-                .OfType<string>()
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var folders = FindFolders(albumId);
             if (folders.Count > 0)
             {
                 change(folders);
@@ -55,4 +64,10 @@ public sealed class CoverChoiceService
 
         _repository.ResetArtworkChecked(albumIds);
     }
+
+    private List<string> FindFolders(long albumId) => _repository.GetAlbumTracks(albumId)
+        .Select(track => Path.GetDirectoryName(track.Path))
+        .OfType<string>()
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
 }

@@ -516,7 +516,7 @@
              ToolTip="Drag to resize" />
 
       <!-- Album panel: opens on a single click to preview the album's tracks -->
-      <Border Grid.Column="2"
+      <Border x:Name="AlbumPanel" Grid.Column="2"
               Width="{DynamicResource AlbumPanelWidth}"
               Background="{DynamicResource PanelBackgroundBrush}"
               DataContext="{Binding AlbumDetails}"
@@ -563,7 +563,7 @@
                    VirtualizingPanel.IsVirtualizing="True"
                    VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ContextMenu>
-              <ContextMenu>
+              <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
                 <MenuItem Header="Play from here" InputGestureText="Enter" Command="{Binding PlayTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayTrackNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding QueueTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -691,8 +691,7 @@
                   VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                   SelectedItem="{Binding SelectedAlbum, Mode=TwoWay}"
                   SelectionMode="Extended"
-                  views:DragItems.ClearsOnEmptyClick="False"
-                  views:DragItems.IsBoxSelecting="{Binding IsBoxSelecting, Mode=OneWayToSource}"
+                  views:DragItems.IsSelectingOnly="{Binding IsSelectingOnly, Mode=OneWayToSource}"
                   views:DragItems.ClickCommand="{Binding AlbumDetails.OpenCommand}"
                   Style="{StaticResource AlbumGridStyle}"
                   ItemContainerStyle="{StaticResource AlbumTileContainerStyle}"
@@ -703,7 +702,7 @@
                   VirtualizingPanel.CacheLength="1"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListView.ContextMenu>
-            <ContextMenu>
+            <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.AlbumEntries, Source={StaticResource Root}}">
               <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
               <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
               <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -718,9 +717,6 @@
               <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
               <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
               <MenuItem Header="Rescan album" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <Separator />
-              <MenuItem Header="Choose cover image..." Command="{Binding Player.ChooseCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Use automatic cover" Command="{Binding Player.UseAutomaticCoverCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             </ContextMenu>
           </ListView.ContextMenu>
           <ListView.InputBindings>
@@ -937,7 +933,7 @@
                    VirtualizingPanel.IsVirtualizing="True"
                    VirtualizingPanel.VirtualizationMode="Recycling">
             <ListBox.ContextMenu>
-              <ContextMenu>
+              <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
                 <MenuItem Header="Play from here" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding QueueRowsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -1167,7 +1163,7 @@
                    Style="{StaticResource RestingTrackListStyle}"
                    ItemContainerStyle="{StaticResource TrackRowContainerStyle}">
             <ListBox.ContextMenu>
-              <ContextMenu>
+              <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
                 <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <MenuItem Header="Remove from queue" InputGestureText="Delete" Command="{Binding RemoveRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />

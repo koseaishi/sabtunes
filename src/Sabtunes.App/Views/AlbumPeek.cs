@@ -141,16 +141,16 @@ internal sealed class AlbumPeek
         PointAtSource(e.OriginalSource, pointer);
     }
 
-    // A click on an album keeps the panel open.
+    // A left click on an album keeps the panel open; a right click only opens the menu.
     private void OnGridMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (!IsPeeking || FindTile(e.OriginalSource) is not { } album)
+        if (!IsPeeking || e.ChangedButton != MouseButton.Left || FindTile(e.OriginalSource) is not { } album)
         {
             return;
         }
 
         Keep();
-        if (e.ChangedButton == MouseButton.Left && _grid.SelectedItem is null)
+        if (_grid.SelectedItem is null)
         {
             // Shift+click with nothing selected would select everything from the first album to this one.
             _grid.SelectedItem = album;

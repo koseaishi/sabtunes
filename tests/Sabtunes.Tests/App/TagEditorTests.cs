@@ -5,7 +5,9 @@ using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.App.ViewModels.Tags;
 using Sabtunes.App.Views.Tags;
+using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Tags;
+using Sabtunes.Core.Domain;
 using Sabtunes.Tests.Fakes;
 
 namespace Sabtunes.Tests.App;
@@ -20,6 +22,9 @@ public sealed class TagEditorTests : IDisposable
     private readonly TemporaryDirectory _directory = new();
     private readonly InMemoryTagStore _store = new();
     private readonly CoverPicker _picker = new();
+    private readonly InMemoryLibraryRepository _library = new();
+    private readonly InMemoryCoverOverrides _choices = new();
+    private int _coversChosen;
     private readonly List<TagsChangedMessage> _messages = [];
     private readonly TagEditorViewModel _editor;
 
@@ -28,8 +33,13 @@ public sealed class TagEditorTests : IDisposable
         _wpf = wpf;
         var messenger = new WeakReferenceMessenger();
         messenger.Register<TagEditorTests, TagsChangedMessage>(this, static (self, message) => self._messages.Add(message));
+        messenger.Register<TagEditorTests, CoverChosenMessage>(this, static (self, _) => self._coversChosen++);
         _editor = new TagEditorViewModel(
-            new TagEditService(_store, NullLogger<TagEditService>.Instance), _picker, messenger, NullLogger<TagEditorViewModel>.Instance);
+            new TagEditService(_store, NullLogger<TagEditService>.Instance),
+            _picker,
+            new ShownCoverViewModel(new CoverChoiceService(_library, _choices), _picker, messenger),
+            messenger,
+            NullLogger<TagEditorViewModel>.Instance);
         _store.Add("a", Png, (TagField.Title, "One"), (TagField.Artist, "Artist"), (TagField.Album, "Album"));
         _store.Add("b", null, (TagField.Title, "Two"), (TagField.Artist, "Other"), (TagField.Album, "Album"));
     }
@@ -194,6 +204,60 @@ public sealed class TagEditorTests : IDisposable
 
         Assert.True(wasSaving);
         Assert.False(_editor.IsSaving);
+    }
+
+    [Fact]
+    public async Task ShownCover_ChosenAndUndone_WorksWithoutTouchingTheFiles()
+    {
+        var track = TestTracks.Create(@"C:\m\Album\1.flac");
+        _store.Add(track.Path);
+        _library.Albums.Add(new AlbumSummary(7, track.AlbumKey, track.AlbumArtist, track.Album, 2020, 1));
+        _library.AlbumTracks[7] = [track];
+        await _editor.LoadCommand.ExecuteAsync(new[] { track });
+        var shown = _editor.ShownCover;
+        await (shown.LoadCommand.ExecutionTask ?? Task.CompletedTask);
+        Assert.False(shown.UseAutomaticCommand.CanExecute(null));
+
+        _picker.Path = @"C:\pics\front.png";
+        await shown.ChooseCommand.ExecuteAsync(null);
+        Assert.Equal(@"C:\pics\front.png", _choices.Find(@"C:\m\Album"));
+        Assert.True(shown.UseAutomaticCommand.CanExecute(null));
+
+        await shown.UseAutomaticCommand.ExecuteAsync(null);
+        Assert.Null(_choices.Find(@"C:\m\Album"));
+        Assert.False(shown.UseAutomaticCommand.CanExecute(null));
+
+        Assert.Equal(2, _coversChosen);
+        Assert.Empty(_store.Writes);
+        Assert.False(_editor.HasChanges);
+    }
+
+    [Fact]
+    public async Task ShownCover_ChosenEarlier_CanBeUndone()
+    {
+        var track = TestTracks.Create(@"C:\m\Album\1.flac");
+        _library.Albums.Add(new AlbumSummary(7, track.AlbumKey, track.AlbumArtist, track.Album, 2020, 1));
+        _library.AlbumTracks[7] = [track];
+        _choices.Set([@"C:\m\Album"], "a.png");
+
+        await _editor.ShownCover.LoadCommand.ExecuteAsync(new[] { track });
+
+        Assert.True(_editor.ShownCover.UseAutomaticCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ShownCover_SongsOfSeveralAlbums_SaysHowManyChange()
+    {
+        var first = TestTracks.Create(@"C:\m\One\1.flac") with { Album = "One" };
+        var second = TestTracks.Create(@"C:\m\Two\1.flac") with { Album = "Two" };
+        _library.Albums.Add(new AlbumSummary(1, first.AlbumKey, first.AlbumArtist, first.Album, 2020, 1));
+        _library.Albums.Add(new AlbumSummary(2, second.AlbumKey, second.AlbumArtist, second.Album, 2020, 1));
+
+        await _editor.ShownCover.LoadCommand.ExecuteAsync(new[] { first, second });
+        Assert.Contains("all 2 albums", _editor.ShownCover.ScopeText, StringComparison.Ordinal);
+
+        await _editor.ShownCover.LoadCommand.ExecuteAsync(new[] { first });
+        Assert.Contains("the whole album", _editor.ShownCover.ScopeText, StringComparison.Ordinal);
     }
 
     private Task LoadAsync(params string[] paths) => _editor.LoadCommand.ExecuteAsync(paths.Select(path => TestTracks.Create(path)).ToList());

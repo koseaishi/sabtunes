@@ -1,13 +1,16 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
+using Sabtunes.App.Plugins;
 using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
+using Sabtunes.App.ViewModels.Plugins;
 using Sabtunes.App.ViewModels.Scrobbling;
 using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.ViewModels.Studio;
 using Sabtunes.App.ViewModels.Tags;
 using Sabtunes.App.Views;
+using Sabtunes.Core.Application.Plugins;
 
 namespace Sabtunes.App.Hosting;
 
@@ -35,6 +38,7 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistsViewModel>();
         services.AddSingleton<PlaylistCoverUpdater>();
+        services.AddTransient<ShownCoverViewModel>();
         services.AddTransient<TagEditorViewModel>();
         services.AddSingleton<AppearanceViewModel>();
         services.AddSingleton<HotkeysViewModel>();
@@ -42,6 +46,11 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<GlobalHotkeys>();
         services.AddSingleton<WindowHotkeys>();
         services.AddSingleton<LastFmViewModel>();
+        services.AddSingleton<PluginMenus>();
+        services.AddSingleton<IPluginWindows, WpfPluginWindows>();
+        services.AddSingleton<IPluginHostFactory, PluginHostFactory>();
+        services.AddSingleton<PluginStartup>();
+        services.AddSingleton<PluginsViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<IToolWindows>(provider => new WpfToolWindows(
             provider.GetRequiredService<TagEditorViewModel>,

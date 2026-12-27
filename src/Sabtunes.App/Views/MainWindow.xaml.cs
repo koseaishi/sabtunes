@@ -69,6 +69,8 @@ public partial class MainWindow : ChromeWindow
         SeekBar.PreviewMouseMove += OnSeekBarMouseMove;
         SeekBar.LostMouseCapture += OnSeekBarLostMouseCapture;
 
+        PreviewMouseLeftButtonDown += OnPressed;
+
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
         _viewModel.AlbumShown += OnAlbumShown;
@@ -103,6 +105,17 @@ public partial class MainWindow : ChromeWindow
         else
         {
             _viewModel.Layout.UnfoldRightPanelCommand.Execute(null);
+        }
+    }
+
+    // A click anywhere else unselects the albums. The grid sees to its own empty space, where a drag draws a box, and
+    // the album panel belongs to the album.
+    private void OnPressed(object sender, MouseButtonEventArgs e)
+    {
+        if (AlbumGrid.SelectedItem is not null && e.OriginalSource is DependencyObject source
+            && !VisualTreeSearch.IsInside(source, AlbumGrid) && !VisualTreeSearch.IsInside(source, AlbumPanel))
+        {
+            DragItems.ClearSelection(AlbumGrid);
         }
     }
 
@@ -311,7 +324,7 @@ public partial class MainWindow : ChromeWindow
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.SelectedAlbum) && _viewModel.SelectedAlbum is { } album
-            && _viewModel.AlbumDetails.HasAlbum)
+            && _viewModel.AlbumDetails.HasAlbum && !_viewModel.IsSelectingOnly)
         {
             _gridAnchor.Release();
             Dispatcher.BeginInvoke(() => AlbumGrid.ScrollIntoView(album));
@@ -390,9 +403,7 @@ public partial class MainWindow : ChromeWindow
             node = ItemsControl.ItemsControlFromItemContainer(node) ?? LogicalTreeHelper.GetParent(node);
         }
 
-        return node is System.Windows.Controls.ContextMenu { PlacementTarget: ListBox list }
-            ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
-            : null;
+        return node is System.Windows.Controls.ContextMenu menu ? MenuSelection.Of(menu) : null;
     }
 
     // While the seek bar is held, playback position updates must not move it; the seek happens on release.

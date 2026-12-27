@@ -7,7 +7,7 @@ using Sabtunes.App.Views;
 namespace Sabtunes.Tests.App;
 
 /// <summary>
-/// Clicks on the empty space of the album grid.
+/// Clicks beside the albums, and right clicks on them.
 /// </summary>
 [Collection(WpfApplicationTests.Name)]
 public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
@@ -27,7 +27,7 @@ public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
 
         Assert.Empty(window.AlbumGrid.SelectedItems);
         Assert.Same(open, viewModel.AlbumDetails.ShownAlbum);
-        Assert.False(viewModel.IsBoxSelecting);
+        Assert.False(viewModel.IsSelectingOnly);
 
         // Nothing is selected any more, and the panel still has to close.
         viewModel.CloseAlbumCommand.Execute(null);
@@ -50,29 +50,57 @@ public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task EmptyClick_WithOneClickedAlbum_KeepsIt() => _library.RunAsync(async (window, viewModel) =>
+    public Task EmptyClick_WithOneClickedAlbum_UnselectsItAndLeavesThePanel() => _library.RunAsync(async (window, viewModel) =>
     {
         var open = await OpenAsync(window, viewModel);
 
         ClickEmptySpace(window.AlbumGrid);
 
+        Assert.Empty(window.AlbumGrid.SelectedItems);
+        Assert.Same(open, viewModel.AlbumDetails.ShownAlbum);
+        Assert.True(viewModel.AlbumDetails.HasAlbum);
+    });
+
+    [Fact]
+    public Task ClickElsewhere_UnselectsExceptInTheAlbumPanel() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var open = await OpenAsync(window, viewModel);
+
+        Click(window.AlbumTrackList);
         Assert.Same(open, Assert.Single(window.AlbumGrid.SelectedItems.Cast<object>()));
+
+        Click(window.QueuePanel);
+        Assert.Empty(window.AlbumGrid.SelectedItems);
         Assert.Same(open, viewModel.AlbumDetails.ShownAlbum);
     });
 
     [Fact]
-    public Task EmptyClick_AfterClickingTheBoxedAlbum_KeepsIt() => _library.RunAsync((window, _) =>
+    public Task RightClick_PanelClosed_SelectsWithoutOpening() => _library.RunAsync((window, viewModel) =>
     {
         OffScreen.Flush(window);
         var tile = VisualTreeSearch.FindDescendants<ListBoxItem>(window.AlbumGrid).First();
-        var corner = tile.TranslatePoint(new Point(5, 5), window.AlbumGrid);
-        SelectWithBox(window.AlbumGrid, corner + new Vector(5, 5), corner);
 
-        Click(tile);
-        ClickEmptySpace(window.AlbumGrid);
+        RightPress(tile);
 
         Assert.Same(tile.DataContext, Assert.Single(window.AlbumGrid.SelectedItems.Cast<object>()));
+        Assert.Null(viewModel.AlbumDetails.ShownAlbum);
+        Assert.False(viewModel.IsSelectingOnly);
+
+        Click(tile);
+        Assert.Same(tile.DataContext, viewModel.AlbumDetails.ShownAlbum);
         return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task RightClick_AnotherAlbumOpen_LeavesThatOneOpen() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var open = await OpenAsync(window, viewModel);
+        var tile = VisualTreeSearch.FindDescendants<ListBoxItem>(window.AlbumGrid).First(item => item.DataContext != open);
+
+        RightPress(tile);
+
+        Assert.Same(tile.DataContext, viewModel.SelectedAlbum);
+        Assert.Same(open, viewModel.AlbumDetails.ShownAlbum);
     });
 
     private static async Task<AlbumTileViewModel> OpenAsync(MainWindow window, MainViewModel viewModel)
@@ -92,6 +120,14 @@ public sealed class EmptyClickTests(WpfApplicationFixture wpf) : IDisposable
     }
 
     private static void ClickEmptySpace(ListBox list) => Click(list);
+
+    private static void RightPress(UIElement target)
+    {
+        foreach (var routedEvent in new[] { Mouse.PreviewMouseDownEvent, Mouse.MouseDownEvent })
+        {
+            target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = routedEvent });
+        }
+    }
 
     // The general events: WPF raises those of the left button from them, on every element on the way.
     private static void Click(UIElement target)

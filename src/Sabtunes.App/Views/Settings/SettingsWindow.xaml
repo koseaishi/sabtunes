@@ -6,6 +6,7 @@
         xmlns:views="clr-namespace:Sabtunes.App.Views"
         xmlns:pages="clr-namespace:Sabtunes.App.Views.Settings"
         xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
+        xmlns:plugins="clr-namespace:Sabtunes.App.ViewModels.Plugins"
         xmlns:scrobbling="clr-namespace:Sabtunes.App.ViewModels.Scrobbling"
         xmlns:settings="clr-namespace:Sabtunes.App.ViewModels.Settings"
         mc:Ignorable="d"
@@ -32,6 +33,9 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type scrobbling:LastFmViewModel}">
       <pages:LastFmPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type plugins:PluginsViewModel}">
+      <pages:PluginsPage />
     </DataTemplate>
   </Window.Resources>
 

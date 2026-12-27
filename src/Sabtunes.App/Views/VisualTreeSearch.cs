@@ -85,6 +85,23 @@ internal static class VisualTreeSearch
         return null;
     }
 
+    /// <summary>Tells whether an element is another one or somewhere below it.</summary>
+    /// <param name="element">The element; text inside a text block works too.</param>
+    /// <param name="container">The element it may be in.</param>
+    /// <returns>Whether it is inside.</returns>
+    public static bool IsInside(DependencyObject element, DependencyObject container)
+    {
+        for (var node = element; node is not null; node = ParentOf(node))
+        {
+            if (node == container)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Gets the element right above another.</summary>
     /// <param name="node">The element.</param>
     /// <returns>Its parent, or <see langword="null"/> at the top.</returns>

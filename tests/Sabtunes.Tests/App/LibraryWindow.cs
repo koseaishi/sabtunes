@@ -42,10 +42,17 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
 
     public FakeHotkeyRegistrar Hotkeys { get; } = new();
 
+    public OffScreenPluginWindows PluginWindows { get; } = new();
+
     public WeakReferenceMessenger Messenger { get; } = new();
 
     /// <summary>Gets or sets how many albums each artist has. Each artist is a group in the grid.</summary>
     public Dictionary<string, int> AlbumsByArtist { get; set; } = new() { ["Alpha"] = 30, ["Beta"] = 30, ["Gamma"] = 30 };
+
+    /// <summary>Gets where the plugins that come with the app are; by default there are none.</summary>
+    public string? BuiltInPluginRoot { get; init; }
+
+    public string DataRoot => _directory.Path;
 
     /// <summary>Gets the playlists of the window that is open.</summary>
     public PlaylistService Playlists => _playlists ?? throw new InvalidOperationException("The window is not open.");
@@ -111,7 +118,10 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     private ServiceProvider BuildServices()
     {
         AddLibrary();
-        var paths = new StoragePaths(_directory.Path);
+        var paths = new StoragePaths(_directory.Path)
+        {
+            BuiltInPluginRoot = BuiltInPluginRoot ?? Path.Join(_directory.Path, "no-plugins"),
+        };
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
@@ -125,6 +135,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSingleton<IAudioFileSource>(Files);
         services.AddSingleton<ITagReader>(Tags);
         services.AddSingleton<IArtworkReader>(Artwork);
+        services.AddSingleton<IPluginWindows>(PluginWindows);
         services.AddSingleton<IShell>(new RecordingShell());
         services.AddSingleton<IHotkeyRegistrar>(Hotkeys);
         services.AddSingleton(wpf.Themes);
@@ -157,10 +168,15 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     /// <summary>Finds no covers, and holds the artwork pass while its gate is closed.</summary>
     internal sealed class GatedArtworkReader : IArtworkReader, IDisposable
     {
+        private int _readCount;
+
         public ManualResetEventSlim Gate { get; } = new(initialState: true);
+
+        public int ReadCount => _readCount;
 
         public byte[]? ReadCover(string trackPath)
         {
+            Interlocked.Increment(ref _readCount);
             Gate.Wait(Timeout);
             return null;
         }

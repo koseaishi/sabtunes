@@ -11,6 +11,8 @@ internal sealed class RecordingShell : IShell
 
     public void ShowInFolder(string path) => Shown.Add(path);
 
+    public void OpenFolder(string path) => Shown.Add(path);
+
     public bool OpenWebPage(Uri page)
     {
         Pages.Add(page);

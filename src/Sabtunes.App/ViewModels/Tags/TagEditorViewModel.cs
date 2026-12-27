@@ -13,7 +13,7 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.App.ViewModels.Tags;
 
 /// <summary>
-/// The tag editor: the tags stored in one or more music files, and their cover.
+/// The tag editor: the tags stored in one or more music files, their cover, and the cover Sabtunes shows.
 /// </summary>
 public sealed partial class TagEditorViewModel : ObservableObject
 {
@@ -72,16 +72,25 @@ public sealed partial class TagEditorViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(UndoCoverCommand))]
     private bool _isBusy;
 
-    public TagEditorViewModel(TagEditService tags, ICoverFilePicker coverPicker, IMessenger messenger, ILogger<TagEditorViewModel> logger)
+    public TagEditorViewModel(
+        TagEditService tags,
+        ICoverFilePicker coverPicker,
+        ShownCoverViewModel shownCover,
+        IMessenger messenger,
+        ILogger<TagEditorViewModel> logger)
     {
         _tags = tags;
         _coverPicker = coverPicker;
+        ShownCover = shownCover;
         _messenger = messenger;
         _logger = logger;
     }
 
     /// <summary>Raised when everything was saved, so the window closes.</summary>
     public event EventHandler? Saved;
+
+    /// <summary>Gets the choice of the cover Sabtunes shows.</summary>
+    public ShownCoverViewModel ShownCover { get; }
 
     public bool IsSaving => IsBusy && SaveCommand.IsRunning;
 
@@ -95,6 +104,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
             return;
         }
 
+        ShownCover.LoadCommand.Execute(tracks);
         var version = ++_loadVersion;
         var paths = tracks.Select(track => track.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         IsBusy = true;

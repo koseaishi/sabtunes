@@ -4,6 +4,7 @@ using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Plugins;
 using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Core.Application.Settings;
 using Sabtunes.Core.Application.Sound;
@@ -13,6 +14,7 @@ using Sabtunes.Infrastructure.Artwork;
 using Sabtunes.Infrastructure.Audio;
 using Sabtunes.Infrastructure.Data;
 using Sabtunes.Infrastructure.Files;
+using Sabtunes.Infrastructure.Plugins;
 using Sabtunes.Infrastructure.Scrobbling;
 using Sabtunes.Infrastructure.Settings;
 using Sabtunes.Infrastructure.Tags;
@@ -49,6 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPlaylistCoverStore, PlaylistCoverStore>();
         services.AddSingleton<IUserSettingsStore, JsonUserSettingsStore>();
         services.AddSingleton<IThemeStore, JsonThemeStore>();
+        services.AddSingleton<IPluginSource, FolderPluginSource>();
         services.AddSingleton<IAudioPropertiesReader, TagLibAudioPropertiesReader>();
 
         // Resolve first on the UI thread: the engine posts its events to the context it was created on.

@@ -94,13 +94,23 @@
         </Border>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,0">
           <Button Content="Replace…" Command="{Binding ReplaceCoverCommand}"
-                  ToolTip="Stored inside the files. A cover picked with “Choose cover image...” is still shown first in Sabtunes." />
+                  ToolTip="Stored inside the files. A cover picked with “Choose cover image…” is still shown first in Sabtunes." />
           <Button Content="Remove" Command="{Binding RemoveCoverCommand}" Margin="6,0,0,0" />
           <Button Content="&#xE7A7;" FontFamily="{StaticResource IconFont}" Command="{Binding UndoCoverCommand}" Margin="6,0,0,0" Padding="8,4"
                   ToolTip="Undo the cover change" />
         </StackPanel>
         <TextBlock Text="{Binding CoverCaption}" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center"
                    Foreground="{DynamicResource SecondaryTextBrush}" />
+
+        <!-- The cover Sabtunes shows, whatever the files hold -->
+        <StackPanel Margin="0,16,0,0" DataContext="{Binding ShownCover}">
+          <TextBlock Text="Only in Sabtunes" FontWeight="{DynamicResource TitleFontWeight}" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding ScopeText}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,2,0,8"
+                     Foreground="{DynamicResource SecondaryTextBrush}" />
+          <Button Content="Choose cover image…" Command="{Binding ChooseCommand}" ToolTip="The music files are not changed." />
+          <Button Content="Use automatic cover" Command="{Binding UseAutomaticCommand}" Margin="0,6,0,0" ToolTipService.ShowOnDisabled="True"
+                  ToolTip="Undoes a cover you picked: Sabtunes goes back to the one in the files or the album's folder." />
+        </StackPanel>
       </StackPanel>
 
       <ItemsControl Grid.Column="1" ItemsSource="{Binding Fields}" Focusable="False">

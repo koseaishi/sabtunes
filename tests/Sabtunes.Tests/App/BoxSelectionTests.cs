@@ -27,13 +27,13 @@ public sealed class BoxSelectionTests
                 BoxSelection.Begin(list, new Point(150, 5), captureMouse: false);
                 BoxSelection.Update(list, new Point(160, 65));
                 var touched = Selected(list);
-                var during = DragItems.GetIsBoxSelecting(list);
+                var during = DragItems.GetIsSelectingOnly(list);
 
                 BoxSelection.Update(list, new Point(160, 25));
                 var shrunk = Selected(list);
 
                 BoxSelection.End(list);
-                return (touched, shrunk, Selected(list), (during, DragItems.GetIsBoxSelecting(list)));
+                return (touched, shrunk, Selected(list), (during, DragItems.GetIsSelectingOnly(list)));
             }
             finally
             {

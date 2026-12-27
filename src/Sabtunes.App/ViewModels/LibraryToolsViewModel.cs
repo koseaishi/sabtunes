@@ -2,22 +2,27 @@ using System.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Services;
+using Sabtunes.App.ViewModels.Plugins;
 
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// Opens the tag editor for any list of albums or songs, and the settings.
+/// What can be done with any list of albums or songs besides playing it (the tag editor, plugins), and the settings.
 /// </summary>
 public sealed partial class LibraryToolsViewModel : ObservableObject
 {
     private readonly TrackResolver _resolver;
     private readonly IToolWindows _windows;
 
-    public LibraryToolsViewModel(TrackResolver resolver, IToolWindows windows)
+    public LibraryToolsViewModel(TrackResolver resolver, IToolWindows windows, PluginMenus plugins)
     {
         _resolver = resolver;
         _windows = windows;
+        Plugins = plugins;
     }
+
+    /// <summary>Gets the menu entries plugins added.</summary>
+    public PluginMenus Plugins { get; }
 
     /// <summary>Tells whether the app has to stay open because tags are being saved, and shows that.</summary>
     /// <returns><see langword="true"/> while files are being written.</returns>

@@ -1,0 +1,145 @@
+<UserControl x:Class="Sabtunes.Plugins.CoverSearch.CoverSearchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Sabtunes.Plugins.CoverSearch"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=local:CoverSearchViewModel}">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <Style x:Key="OptionalTextStyle" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Style.Triggers>
+        <Trigger Property="Text" Value="">
+          <Setter Property="Visibility" Value="Collapsed" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+
+  <DockPanel Margin="20,16,20,20">
+    <TextBlock DockPanel.Dock="Top" Text="{Binding Heading}" Style="{StaticResource OptionalTextStyle}" Margin="0,0,0,10" />
+
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition />
+        <ColumnDefinition />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="Artist"
+               AutomationProperties.Name="Artist" Margin="0,0,8,0" />
+      <TextBox Grid.Column="1" Text="{Binding Album, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="Album"
+               AutomationProperties.Name="Album" Margin="0,0,8,0" />
+      <Button Grid.Column="2" Content="Search" IsDefault="True" Command="{Binding SearchCommand}" Padding="16,5" />
+    </Grid>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <Button DockPanel.Dock="Right" Content="Use this cover" Command="{Binding UseCommand}" Padding="16,5" VerticalAlignment="Center" />
+      <Button DockPanel.Dock="Right" Content="Skip album" Command="{Binding SkipCommand}" Padding="16,5" Margin="8,0" VerticalAlignment="Center"
+              Visibility="{Binding HasMoreAlbums, Converter={StaticResource BoolToVisibility}}" />
+      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+        <DockPanel Visibility="{Binding CanAddToFolder, Converter={StaticResource BoolToVisibility}}">
+          <CheckBox Style="{DynamicResource ToggleSwitchStyle}" IsChecked="{Binding AddsToFolder}"
+                    AutomationProperties.Name="Also save it in the album's folder" />
+          <TextBlock Text="Also save it in the album's folder" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <TextBlock Text="{Binding FolderNote}" Style="{StaticResource OptionalTextStyle}" />
+      </StackPanel>
+    </DockPanel>
+
+    <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <TextBlock Text="{Binding StatusText}" Style="{StaticResource OptionalTextStyle}" VerticalAlignment="Center" />
+      <StackPanel x:Name="RetryPart" Orientation="Horizontal" Margin="10,0,0,0">
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding RetryCommand}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
+        <Button Content="Try again" Command="{Binding RetryCommand}" Padding="12,3" />
+        <Border Width="20" Height="20" CornerRadius="10" BorderThickness="1" Margin="8,0,0,0" VerticalAlignment="Center" Cursor="Help"
+                Background="Transparent" BorderBrush="{DynamicResource SecondaryTextBrush}" AutomationProperties.Name="What is going on?"
+                ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
+          <Border.ToolTip>
+            <ToolTip>
+              <TextBlock MaxWidth="340" TextWrapping="Wrap">
+                <Run Text="Covers come from free online services (MusicBrainz and the Cover Art Archive) that are sometimes too busy to answer." />
+                <LineBreak />
+                <Run Text="It's probably not your music or Sabtunes. Try again in a moment, or check your internet connection." />
+              </TextBlock>
+            </ToolTip>
+          </Border.ToolTip>
+          <TextBlock Text="?" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+        </Border>
+      </StackPanel>
+    </WrapPanel>
+
+    <ListBox x:Name="CoverList" ItemsSource="{Binding Covers}" SelectedItem="{Binding SelectedCover}"
+             Background="Transparent" BorderThickness="0" Foreground="{DynamicResource PrimaryTextBrush}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+          <!-- On the covers, not the list: quick clicks on its scroll bar are double clicks too -->
+          <EventSetter Event="MouseDoubleClick" Handler="OnCoverDoubleClick" />
+          <Setter Property="OverridesDefaultStyle" Value="True" />
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="Tile" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" Padding="6"
+                        CornerRadius="{DynamicResource ControlCornerRadius}">
+                  <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Tile" Property="Background" Value="{DynamicResource ControlBackgroundBrush}" />
+                  </Trigger>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate>
+        <DataTemplate DataType="{x:Type local:CoverTileViewModel}">
+          <StackPanel Width="150">
+            <Border Width="150" Height="150" Background="{DynamicResource TilePlaceholderBrush}">
+              <Grid>
+                <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Padding="5,1" CornerRadius="3"
+                        Background="{DynamicResource MenuBackgroundBrush}" Opacity="0.9" ToolTip="The size of the picture you get, in pixels">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Resolution}" Value="">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding Resolution}" FontSize="11" Foreground="{DynamicResource PrimaryTextBrush}" />
+                </Border>
+              </Grid>
+            </Border>
+            <TextBlock Text="{Binding Title, Mode=OneTime}" ToolTip="{Binding Title, Mode=OneTime}" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+            <TextBlock Text="{Binding Details, Mode=OneTime}" ToolTip="{Binding Details, Mode=OneTime}" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

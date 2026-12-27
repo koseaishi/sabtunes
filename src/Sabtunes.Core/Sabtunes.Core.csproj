@@ -7,6 +7,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Sabtunes.Plugins\Sabtunes.Plugins.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Sabtunes.Tests" />
   </ItemGroup>
 

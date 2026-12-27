@@ -9,6 +9,10 @@ public interface IShell
     /// <param name="path">The file.</param>
     void ShowInFolder(string path);
 
+    /// <summary>Opens a folder in Explorer, making it first when it does not exist.</summary>
+    /// <param name="path">The folder.</param>
+    void OpenFolder(string path);
+
     /// <summary>Opens a web page in the user's browser.</summary>
     /// <param name="page">The page.</param>
     /// <returns><see langword="false"/> when no browser opened.</returns>

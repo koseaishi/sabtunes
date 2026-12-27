@@ -30,14 +30,24 @@ public sealed partial class WindowsShell : IShell
             return;
         }
 
+        StartExplorer(path, arguments);
+    }
+
+    public void OpenFolder(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
         try
         {
-            using var process = Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
+            Directory.CreateDirectory(path);
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogExplorerFailed(path, ex.Message);
+            return;
         }
+
+        StartExplorer(path, $"\"{path}\"");
     }
 
     public bool OpenWebPage(Uri page)
@@ -59,6 +69,18 @@ public sealed partial class WindowsShell : IShell
         {
             LogBrowserFailed(page.Host, ex.Message);
             return false;
+        }
+    }
+
+    private void StartExplorer(string path, string arguments)
+    {
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = true });
+        }
+        catch (Win32Exception ex)
+        {
+            LogExplorerFailed(path, ex.Message);
         }
     }
 

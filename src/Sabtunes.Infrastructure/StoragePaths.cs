@@ -1,11 +1,12 @@
 namespace Sabtunes.Infrastructure;
 
 /// <summary>
-/// Where Sabtunes keeps its database, thumbnails and settings.
+/// Where Sabtunes keeps its database, thumbnails, settings and plugins.
 /// </summary>
 public sealed class StoragePaths
 {
     private const string AppFolderName = "Sabtunes";
+    private const string PluginFolderName = "plugins";
 
     /// <summary>Initializes a new instance of the <see cref="StoragePaths"/> class.</summary>
     /// <param name="dataRoot">The folder that holds all app data.</param>
@@ -22,6 +23,8 @@ public sealed class StoragePaths
         ActiveThemePath = Path.Join(dataRoot, "theme.json");
         ThemesRoot = Path.Join(dataRoot, "themes");
         LastFmAccountPath = Path.Join(dataRoot, "lastfm.dat");
+        PluginRoot = Path.Join(dataRoot, PluginFolderName);
+        PluginDataRoot = Path.Join(dataRoot, "plugin-data");
     }
 
     /// <summary>Gets the folder that holds all app data.</summary>
@@ -50,6 +53,15 @@ public sealed class StoragePaths
 
     /// <summary>Gets the encrypted file that holds the connected Last.fm profile.</summary>
     public string LastFmAccountPath { get; }
+
+    /// <summary>Gets the folder of the plugins the user added.</summary>
+    public string PluginRoot { get; }
+
+    /// <summary>Gets the folder where each plugin has a folder for its own files.</summary>
+    public string PluginDataRoot { get; }
+
+    /// <summary>Gets the folder of the plugins that come with Sabtunes, beside the program. It may not exist.</summary>
+    public string BuiltInPluginRoot { get; init; } = Path.Join(AppContext.BaseDirectory, PluginFolderName);
 
     /// <summary>Creates the default paths under <c>%APPDATA%\Sabtunes</c>.</summary>
     /// <returns>The default storage paths.</returns>
