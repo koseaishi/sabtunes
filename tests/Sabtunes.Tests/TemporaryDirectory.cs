@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
 
 namespace Sabtunes.Tests;
@@ -15,6 +16,7 @@ internal sealed class TemporaryDirectory : IDisposable
 
     public string Path { get; }
 
+    [SuppressMessage("Usage", "RS0030", Justification = "Dispose cannot wait asynchronously.")]
     public void Dispose()
     {
         // Pooled connections keep the database file open; release them so the folder can be deleted. A load still

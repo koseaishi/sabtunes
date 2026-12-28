@@ -26,9 +26,9 @@ dotnet_sort_system_directives_first = true
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_prefer_braces = true:warning
 csharp_using_directive_placement = outside_namespace:warning
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_var_for_built_in_types = false:suggestion
-csharp_style_var_elsewhere = false:suggestion
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_for_built_in_types = true
+csharp_style_var_elsewhere = true
 dotnet_style_predefined_type_for_locals_parameters_members = true:warning
 dotnet_style_qualification_for_field = false:warning
 dotnet_style_qualification_for_property = false:warning
@@ -45,6 +45,30 @@ dotnet_diagnostic.IDE0040.severity = warning   # accessibility modifiers
 dotnet_diagnostic.IDE0044.severity = warning   # readonly fields
 dotnet_diagnostic.IDE0065.severity = warning   # using placement
 dotnet_diagnostic.IDE0161.severity = warning   # file-scoped namespace
+dotnet_diagnostic.IDE0007.severity = warning   # var for locals
+dotnet_diagnostic.IDE0036.severity = warning   # modifier order
+dotnet_diagnostic.IDE0049.severity = warning   # string, not String
+dotnet_diagnostic.IDE0051.severity = warning   # unused private member
+dotnet_diagnostic.IDE0052.severity = warning   # private member never read
+dotnet_diagnostic.IDE0055.severity = warning   # formatting
+dotnet_diagnostic.IDE0059.severity = warning   # value never used
+dotnet_diagnostic.IDE0060.severity = warning   # unused parameter
+dotnet_diagnostic.IDE1006.severity = warning   # the naming rules below
+
+# Rules that the recommended set leaves out or only suggests
+dotnet_diagnostic.CA1822.severity = warning    # could be static
+dotnet_diagnostic.CA1852.severity = warning    # could be sealed
+dotnet_diagnostic.CA2016.severity = warning    # pass the cancellation token on
+dotnet_diagnostic.CA2100.severity = warning    # SQL put together from strings
+dotnet_diagnostic.CA2200.severity = warning    # throw; and not throw ex;
+dotnet_diagnostic.RS0030.severity = warning    # BannedSymbols.txt
+
+# Meziantou.Analyzer, of which nothing else is on
+dotnet_diagnostic.MA0026.severity = warning    # TODO comments
+dotnet_diagnostic.MA0048.severity = warning    # one type per file, named like it
+dotnet_diagnostic.MA0051.severity = warning    # long methods
+MA0051.maximum_lines_per_method = 50
+MA0051.maximum_statements_per_method = -1
 
 # Naming: private fields are _camelCase
 dotnet_naming_rule.private_fields_underscore.symbols = private_fields
@@ -69,7 +93,25 @@ dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
 dotnet_naming_symbols.static_readonly_fields.required_modifiers = static, readonly
 dotnet_naming_style.pascal.capitalization = pascal_case
 
-# Library code resumes off the UI thread (see sabtunes-standards: Async).
+# Types, members and local constants are PascalCase, parameters and other locals camelCase
+dotnet_naming_rule.members_pascal.symbols = types_and_members
+dotnet_naming_rule.members_pascal.style = pascal
+dotnet_naming_rule.members_pascal.severity = warning
+dotnet_naming_symbols.types_and_members.applicable_kinds = namespace, class, struct, interface, enum, delegate, method, local_function, property, event
+dotnet_naming_symbols.types_and_members.applicable_accessibilities = *
+dotnet_naming_rule.local_constants_pascal.symbols = local_constants
+dotnet_naming_rule.local_constants_pascal.style = pascal
+dotnet_naming_rule.local_constants_pascal.severity = warning
+dotnet_naming_symbols.local_constants.applicable_kinds = local
+dotnet_naming_symbols.local_constants.required_modifiers = const
+dotnet_naming_rule.locals_camel.symbols = parameters_and_locals
+dotnet_naming_rule.locals_camel.style = camel
+dotnet_naming_rule.locals_camel.severity = warning
+dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter, local
+dotnet_naming_symbols.parameters_and_locals.applicable_accessibilities = *
+dotnet_naming_style.camel.capitalization = camel_case
+
+# Library code resumes off the UI thread (see AGENTS.md: Async).
 dotnet_diagnostic.CA2007.severity = warning
 
 # CA1716 guards against names that are keywords in other .NET languages (e.g. VB's Stop, Resume, Error).

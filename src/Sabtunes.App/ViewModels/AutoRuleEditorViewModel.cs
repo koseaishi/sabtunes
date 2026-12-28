@@ -95,11 +95,3 @@ public sealed partial class AutoRuleEditorViewModel : ObservableObject
     private static int? Number(string text) =>
         int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
 }
-
-/// <summary>
-/// One option of a drop-down.
-/// </summary>
-/// <typeparam name="T">The option's value.</typeparam>
-/// <param name="Label">The text shown.</param>
-/// <param name="Value">The value.</param>
-public sealed record Choice<T>(string Label, T Value);

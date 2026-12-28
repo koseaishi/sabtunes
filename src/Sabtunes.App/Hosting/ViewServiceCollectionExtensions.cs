@@ -65,13 +65,17 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<LibraryToolsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
+        services.AddSingleton<SystemMediaSession>();
+        return services.AddThemes();
+    }
 
+    private static IServiceCollection AddThemes(this IServiceCollection services)
+    {
         services.AddSingleton<ThemeApplier>();
         services.AddSingleton<ThemeAutoSave>();
         services.AddSingleton<IThemeFiles, WpfThemeFiles>();
         services.AddTransient<ThemeStudioViewModel>();
         services.AddSingleton<ThemeStudioLauncher>();
-        services.AddSingleton<SystemMediaSession>();
         return services;
     }
 }

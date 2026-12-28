@@ -1,0 +1,24 @@
+M:System.Threading.Thread.Sleep(System.Int32);Use await Task.Delay
+M:System.Threading.Thread.Sleep(System.TimeSpan);Use await Task.Delay
+M:System.Threading.Tasks.Task.Wait;Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.Wait(System.Int32);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[]);Await instead: blocking on a task can freeze the app
+P:System.Threading.Tasks.Task`1.Result;Await instead: blocking on a task can freeze the app
+P:System.Threading.Tasks.ValueTask`1.Result;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Await instead: blocking on a task can freeze the app
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;Await instead: blocking on a task can freeze the app

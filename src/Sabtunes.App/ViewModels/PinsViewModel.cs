@@ -104,10 +104,18 @@ public sealed partial class PinsViewModel : ObservableObject
     }
 
     // Albums renamed since stay in the bar. Then all are shown anew, with the covers and names they have now.
+    // async void: event handler. Errors are logged; the bar then keeps showing what it did.
     private async void OnLibraryLoaded(object? sender, EventArgs e)
     {
-        await FollowAsync();
-        Refresh();
+        try
+        {
+            await FollowAsync();
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            LogNotRefreshed(ex);
+        }
     }
 
     // Never fails: the pins themselves are fine without it.
@@ -166,4 +174,7 @@ public sealed partial class PinsViewModel : ObservableObject
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not check the pins for renamed albums")]
     private partial void LogNotFollowed(Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not show the pins again after the library was loaded")]
+    private partial void LogNotRefreshed(Exception exception);
 }

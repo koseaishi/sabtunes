@@ -27,7 +27,7 @@ public sealed class SoundGraphExpiryTests : IDisposable
     [Fact]
     public async Task Start_AppClosedRightAway_EndsWithoutLooking()
     {
-        var cleanUp = _expiry.Start();
+        var cleanUp = _expiry.StartAsync();
         _expiry.Dispose();
 
         await cleanUp.WaitAsync(TimeSpan.FromSeconds(5));

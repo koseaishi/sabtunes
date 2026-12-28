@@ -629,7 +629,7 @@ public sealed partial class PlaybackService : IDisposable
 
         // When repeating, the search for a playable track comes back to where it began: try each once.
         var attemptsLeft = _queue.Count;
-        for (QueueItem? candidate = item; candidate is not null && attemptsLeft > 0; candidate = _order.SkipTarget(candidate), attemptsLeft--)
+        for (var candidate = item; candidate is not null && attemptsLeft > 0; candidate = _order.SkipTarget(candidate), attemptsLeft--)
         {
             _starting = candidate;
             var audio = await OpenAsync(candidate.Track).ConfigureAwait(true);
@@ -646,17 +646,7 @@ public sealed partial class PlaybackService : IDisposable
                 continue;
             }
 
-            _starting = null;
-            if (_order.IndexOf(candidate) is >= 0 and var startedIndex)
-            {
-                QueueHistory.MarkStarted(_queue, _order.IndexOf(_current), startedIndex);
-            }
-
-            _current = candidate;
-            _next = null;
-            _nextAudio = null;
-            CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
-            StateChanged?.Invoke(this, EventArgs.Empty);
+            SetStarted(candidate);
             await QueueFollowingAsync(_order.Follower(candidate)).ConfigureAwait(true);
             return;
         }
@@ -664,6 +654,21 @@ public sealed partial class PlaybackService : IDisposable
         _starting = null;
         _current = null;
         _engine.Stop();
+        CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void SetStarted(QueueItem item)
+    {
+        _starting = null;
+        if (_order.IndexOf(item) is >= 0 and var startedIndex)
+        {
+            QueueHistory.MarkStarted(_queue, _order.IndexOf(_current), startedIndex);
+        }
+
+        _current = item;
+        _next = null;
+        _nextAudio = null;
         CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
         StateChanged?.Invoke(this, EventArgs.Empty);
     }

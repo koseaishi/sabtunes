@@ -147,8 +147,10 @@ public static class ThemeCatalog
     }
 
     private static List<ThemeParameter> BuildParameters() =>
+    [.. BuildColors(), .. BuildText(), .. BuildGrid(), .. BuildLayout(), .. BuildLists(), .. BuildControls()];
+
+    private static List<ThemeParameter> BuildColors() =>
     [
-        // Colours
         Color(ThemeKeys.WindowColor, "Backgrounds", "Window", "#1B1B1D", "Behind the album grid."),
         Color(ThemeKeys.TitleBarColor, "Backgrounds", "Title bar", "#1A1A1D"),
         Color(ThemeKeys.BarColor, "Backgrounds", "Toolbar and player bar", "#232326"),
@@ -179,8 +181,10 @@ public static class ThemeCatalog
         Color(ThemeKeys.ScrollTrackColor, "Scrollbars", "Track", "#00000000", "Fully clear by default, so only the thumb shows."),
         Color(ThemeKeys.CaptionHoverColor, "Title bar buttons", "Hover", "#2E2E33", "Minimize and maximize under the mouse."),
         Color(ThemeKeys.CloseHoverColor, "Title bar buttons", "Close, hovered", "#C42B1C"),
+    ];
 
-        // Text
+    private static List<ThemeParameter> BuildText() =>
+    [
         Font(ThemeKeys.UiFont, "Fonts", "Font", "Yu Gothic UI"),
         Number(TextSection, ThemeKeys.BaseFontSize, "Fonts", "Base size", "13", 10, 20, 0.5, tip: "Every text that has no size of its own."),
         Choice(TextSection, ThemeKeys.TitleWeight, "Fonts", "Title weight", "SemiBold", Weights, "Titles in panels, lists and the player bar."),
@@ -191,8 +195,10 @@ public static class ThemeCatalog
         Number(TextSection, ThemeKeys.NowPlayingTitleSize, "Panels", "Now playing title", "19.5", 11, 36, 0.5),
         Number(TextSection, ThemeKeys.NowPlayingArtistSize, "Panels", "Now playing artist", "17.5", 10, 28, 0.5),
         Number(TextSection, ThemeKeys.HeaderSize, "Panels", "Headers", "17", 10, 28, 0.5, tip: "\"Queue\" and other panel headers."),
+    ];
 
-        // Album grid
+    private static List<ThemeParameter> BuildGrid() =>
+    [
         Number(GridSection, ThemeKeys.GridArtSize, "Tiles", "Cover size", "139", 80, 400, tip: "Covers are cached at 256 px, so very large tiles look softer."),
         Number(GridSection, ThemeKeys.GridTilePadding, "Tiles", "Tile padding", "6.4", 0, 32, 0.2, tip: "Half the smallest gap between albums, and between rows."),
         Number(GridSection, ThemeKeys.GridPadding, "Tiles", "Grid padding", "0", 0, 64, tip: "Space between the grid and its edges."),
@@ -207,8 +213,10 @@ public static class ThemeCatalog
             "Letters when sorted by name, years or numbers of albums when sorted by number."),
         Number(GridSection, ThemeKeys.GridGroupHeaderSize, "Group headers", "Text size", "20", 10, 48, step: 0.5),
         Number(GridSection, ThemeKeys.GridGroupGap, "Group headers", "Space above", "14", 0, 64),
+    ];
 
-        // Layout
+    private static List<ThemeParameter> BuildLayout() =>
+    [
         Number(LayoutSection, ThemeKeys.TitleBarHeight, "Window", "Title bar height", "34", 28, 60),
         Number(LayoutSection, ThemeKeys.ToolbarPadding, "Window", "Toolbar padding", "4", 2, 24),
         Toggle(LayoutSection, ThemeKeys.ShowFolders, "Window", "Show library folders", false, "The folder chips in the toolbar."),
@@ -243,8 +251,10 @@ public static class ThemeCatalog
         Number(LayoutSection, ThemeKeys.CoverCorner, "Corners", "Large covers", "1", 0, 40),
         Number(LayoutSection, ThemeKeys.MenuCorner, "Corners", "Menus", "7", 0, 20),
         Number(LayoutSection, ThemeKeys.BadgeCorner, "Corners", "Badges and chips", "6", 0, 20),
+    ];
 
-        // Lists
+    private static List<ThemeParameter> BuildLists() =>
+    [
         Number(ListsSection, ThemeKeys.RowPadding, "Rows", "Row padding", "2", 0, 16, tip: "Height added above and below each track."),
         Number(ListsSection, ThemeKeys.RowCorner, "Rows", "Highlight corners", "2", 0, 16),
         Number(ListsSection, ThemeKeys.NumberColumnWidth, "Rows", "Number column", "36", 20, 72,
@@ -258,8 +268,10 @@ public static class ThemeCatalog
         Number(ListsSection, ThemeKeys.PlaylistLengthWidth, "Playlist columns", "Length", "56", 46, 200),
         Number(ListsSection, ThemeKeys.PlayedOpacity, "Queue", "Played tracks", "50", 10, 100, unit: Percent,
             tip: "How strongly tracks already played still show."),
+    ];
 
-        // Controls
+    private static List<ThemeParameter> BuildControls() =>
+    [
         Number(ControlsSection, ThemeKeys.ScrollBarWidth, "Scrollbars", "Width", "10", 4, 20),
         Toggle(ControlsSection, ThemeKeys.ScrollBarAutoThin, "Scrollbars", "Thin until hovered", true),
         Choice(ControlsSection, ThemeKeys.SeekStyle, "Seek and volume", "Seek bar", nameof(SeekStyle.Bars), SeekStyles,
@@ -296,19 +308,19 @@ public static class ThemeCatalog
         double step = 1,
         string unit = Pixels,
         string tip = "") => new()
-    {
-        Key = key,
-        Section = section,
-        Group = group,
-        Label = label,
-        Kind = ThemeParameterKind.Number,
-        DefaultValue = value,
-        Minimum = minimum,
-        Maximum = maximum,
-        Step = step,
-        Unit = unit,
-        Tip = tip,
-    };
+        {
+            Key = key,
+            Section = section,
+            Group = group,
+            Label = label,
+            Kind = ThemeParameterKind.Number,
+            DefaultValue = value,
+            Minimum = minimum,
+            Maximum = maximum,
+            Step = step,
+            Unit = unit,
+            Tip = tip,
+        };
 
     private static ThemeParameter Toggle(string section, string key, string group, string label, bool value, string tip = "") => new()
     {
@@ -323,16 +335,16 @@ public static class ThemeCatalog
 
     private static ThemeParameter Choice(
         string section, string key, string group, string label, string value, IReadOnlyList<ThemeChoice> choices, string tip = "") => new()
-    {
-        Key = key,
-        Section = section,
-        Group = group,
-        Label = label,
-        Kind = ThemeParameterKind.Choice,
-        DefaultValue = value,
-        Choices = choices,
-        Tip = tip,
-    };
+        {
+            Key = key,
+            Section = section,
+            Group = group,
+            Label = label,
+            Kind = ThemeParameterKind.Choice,
+            DefaultValue = value,
+            Choices = choices,
+            Tip = tip,
+        };
 
     private static ThemeParameter Font(string key, string group, string label, string value) => new()
     {

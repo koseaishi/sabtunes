@@ -31,7 +31,7 @@ public sealed partial class SoundGraphExpiry : IDisposable
 
     /// <summary>Has the graphs looked through in the background in a while, if it is time again. Call it once.</summary>
     /// <returns>A task that completes once that is done, or the app closes. It never fails.</returns>
-    public Task Start() => RunAsync(_stopping.Token);
+    public Task StartAsync() => RunAsync(_stopping.Token);
 
     /// <summary>Deletes what was not played for a year, unless the last time this was done is less than a month ago.</summary>
     /// <param name="cancellationToken">Stops the work; the rest is done the next time.</param>

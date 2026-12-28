@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
 using Sabtunes.Core.Application.Artwork;
 
@@ -73,6 +74,7 @@ internal sealed class CoverOverrideRepository : ICoverOverrideStore
         return byFolder;
     }
 
+    [SuppressMessage("Security", "CA2100", Justification = "Every caller passes a constant; values are parameters.")]
     private void Write(IReadOnlyCollection<string> folders, string sql, string? imagePath)
     {
         using var connection = _connectionFactory.Open();

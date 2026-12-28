@@ -26,15 +26,3 @@ public interface IHotkeyRegistrar
     /// <param name="id">The id they were registered with.</param>
     void Unregister(int id);
 }
-
-/// <summary>
-/// What holding keys down does.
-/// </summary>
-public enum KeyHolding
-{
-    /// <summary>Nothing after the first press.</summary>
-    PressesOnce,
-
-    /// <summary>Presses them again and again.</summary>
-    Repeats,
-}

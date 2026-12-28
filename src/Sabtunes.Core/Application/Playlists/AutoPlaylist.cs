@@ -51,29 +51,33 @@ public static class AutoPlaylist
                 _ => true,
             });
 
+        var ordered = rule.Order == AutoPlaylistOrder.Random ? Shuffled(matches, random) : Sorted(matches, rule.Order, Added, Stats);
+        return (rule.Limit > 0 ? ordered.Take(rule.Limit) : ordered).ToList();
+    }
+
+    private static IEnumerable<Track> Sorted(
+        IEnumerable<Track> tracks, AutoPlaylistOrder order, Func<Track, DateTime> added, Func<Track, TrackPlayStats?> stats)
+    {
         var albumOrder = StringComparer.OrdinalIgnoreCase;
-        IEnumerable<Track> ordered = rule.Order switch
+        return order switch
         {
-            AutoPlaylistOrder.MostPlayed => matches
-                .OrderByDescending(track => Stats(track)?.PlayCount ?? 0)
-                .ThenByDescending(track => Stats(track)?.LastPlayedUtc ?? DateTime.MinValue),
-            AutoPlaylistOrder.RecentlyPlayed => matches
-                .OrderByDescending(track => Stats(track)?.LastPlayedUtc ?? DateTime.MinValue),
-            AutoPlaylistOrder.Artist => matches
+            AutoPlaylistOrder.MostPlayed => tracks
+                .OrderByDescending(track => stats(track)?.PlayCount ?? 0)
+                .ThenByDescending(track => stats(track)?.LastPlayedUtc ?? DateTime.MinValue),
+            AutoPlaylistOrder.RecentlyPlayed => tracks
+                .OrderByDescending(track => stats(track)?.LastPlayedUtc ?? DateTime.MinValue),
+            AutoPlaylistOrder.Artist => tracks
                 .OrderBy(track => track.AlbumArtist, albumOrder)
                 .ThenBy(track => track.Year)
                 .ThenBy(track => track.Album, albumOrder)
                 .ThenBy(track => track.DiscNumber)
                 .ThenBy(track => track.TrackNumber),
-            AutoPlaylistOrder.Random => Shuffled(matches, random),
-            _ => matches
-                .OrderByDescending(Added)
+            _ => tracks
+                .OrderByDescending(added)
                 .ThenBy(track => track.AlbumKey, StringComparer.Ordinal)
                 .ThenBy(track => track.DiscNumber)
                 .ThenBy(track => track.TrackNumber),
         };
-
-        return (rule.Limit > 0 ? ordered.Take(rule.Limit) : ordered).ToList();
     }
 
     private static Track[] Shuffled(IEnumerable<Track> tracks, Random random)

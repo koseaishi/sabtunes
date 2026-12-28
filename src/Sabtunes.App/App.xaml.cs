@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -52,7 +52,7 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
-        _ = _host.Services.GetRequiredService<SoundGraphExpiry>().Start();
+        _ = _host.Services.GetRequiredService<SoundGraphExpiry>().StartAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
@@ -200,6 +201,7 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
         }
     }
 
+    [SuppressMessage("Security", "CA2100", Justification = "Every caller passes a constant; values are parameters.")]
     private void Execute(string sql, params (string Name, object Value)[] parameters)
     {
         using var connection = _connectionFactory.Open();

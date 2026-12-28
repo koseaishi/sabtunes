@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Data.Sqlite;
 
 namespace Sabtunes.Infrastructure.Data;
@@ -134,6 +135,7 @@ internal static class DatabaseMigrator
         return (long)(command.ExecuteScalar() ?? 0L);
     }
 
+    [SuppressMessage("Security", "CA2100", Justification = "Constants, and a version number of our own: a PRAGMA takes no parameters.")]
     private static void Execute(SqliteConnection connection, string sql, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();

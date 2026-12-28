@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Sabtunes.Core.Application.Scrobbling;
@@ -77,6 +78,7 @@ internal sealed class PendingScrobbleRepository : IPendingScrobbles
         return (int)(long)(command.ExecuteScalar() ?? 0L);
     }
 
+    [SuppressMessage("Security", "CA2100", Justification = "Every caller passes a constant; values are parameters.")]
     private static SqliteCommand CreateCommand(SqliteConnection connection, string sql, params (string Name, object Value)[] parameters)
     {
         var command = connection.CreateCommand();
