@@ -4,6 +4,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging;
 using Sabtunes.App.Messages;
 using Sabtunes.Core.Application.Settings;
 
@@ -20,14 +21,22 @@ public sealed partial class PinsViewModel : ObservableObject
     private readonly AlbumCatalog _catalog;
     private readonly PlaylistsViewModel _playlists;
     private readonly UserSettingsService _settings;
+    private readonly PinnedAlbumFollower _follower;
     private readonly IMessenger _messenger;
+    private readonly ILogger<PinsViewModel> _logger;
 
     // Album tiles and playlists, in the order they were pinned. An album that is not in the library now, as when its
     // drive is not connected, is left out but stays pinned.
     [ObservableProperty]
     private IReadOnlyList<object> _items = [];
 
-    public PinsViewModel(AlbumCatalog catalog, PlaylistsViewModel playlists, UserSettingsService settings, IMessenger messenger)
+    public PinsViewModel(
+        AlbumCatalog catalog,
+        PlaylistsViewModel playlists,
+        UserSettingsService settings,
+        PinnedAlbumFollower follower,
+        IMessenger messenger,
+        ILogger<PinsViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(playlists);
@@ -35,10 +44,12 @@ public sealed partial class PinsViewModel : ObservableObject
         _catalog = catalog;
         _playlists = playlists;
         _settings = settings;
+        _follower = follower;
         _messenger = messenger;
+        _logger = logger;
 
         // All live as long as the app, so the subscriptions are never removed.
-        _catalog.Loaded += (_, _) => Refresh();
+        _catalog.Loaded += OnLibraryLoaded;
         _playlists.Items.CollectionChanged += OnPlaylistsChanged;
     }
 
@@ -88,7 +99,29 @@ public sealed partial class PinsViewModel : ObservableObject
     private async Task ChangeAsync(Func<IEnumerable<Pin>, IEnumerable<Pin>> change)
     {
         await Task.Run(() => _settings.Update(settings => settings with { Pins = change(settings.Pins).ToList() }));
+        await FollowAsync();
         Refresh();
+    }
+
+    // Albums renamed since stay in the bar. Then all are shown anew, with the covers and names they have now.
+    private async void OnLibraryLoaded(object? sender, EventArgs e)
+    {
+        await FollowAsync();
+        Refresh();
+    }
+
+    // Never fails: the pins themselves are fine without it.
+    private async Task FollowAsync()
+    {
+        var albums = _catalog.All;
+        try
+        {
+            await Task.Run(() => _follower.Follow(albums.Select(tile => tile.Album)));
+        }
+        catch (Exception ex)
+        {
+            LogNotFollowed(ex);
+        }
     }
 
     private void Refresh()
@@ -130,4 +163,7 @@ public sealed partial class PinsViewModel : ObservableObject
         PlaylistItemViewModel playlist => new Pin(PinKind.Playlist, playlist.Playlist.Id.ToString(CultureInfo.InvariantCulture)),
         _ => null,
     };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not check the pins for renamed albums")]
+    private partial void LogNotFollowed(Exception exception);
 }

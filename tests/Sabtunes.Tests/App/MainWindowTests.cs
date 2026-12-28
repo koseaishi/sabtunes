@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -283,21 +284,88 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
         await RecordFramesAsync(window.AlbumGrid, viewModel.Albums[0], () => viewModel.SelectedAlbum = viewModel.Albums[0]);
         var album = viewModel.Albums[^5];
 
-        await RecordFramesAsync(window.AlbumGrid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
+        var frames = await RecordFramesAsync(window.AlbumGrid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
 
+        AssertScrolledDown(frames);
         Assert.Same(album, viewModel.SelectedAlbum);
         VisibleTopOf(album, window.AlbumGrid);
     });
 
     [Fact]
-    public Task ShowAlbum_WithThePanelClosed_MovesTheGridOnce() => _library.RunAsync(async (window, viewModel) =>
+    public Task ShowAlbum_FarAway_ScrollsThereInOneDirection() => _library.RunAsync(async (window, viewModel) =>
     {
         var album = viewModel.Albums[^5];
 
         var frames = await RecordFramesAsync(window.AlbumGrid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
 
-        Assert.Equal(2, frames.Count);
+        AssertScrolledDown(frames);
         VisibleTopOf(album, window.AlbumGrid);
+    });
+
+    [Fact]
+    public Task ShowAlbum_WhileScrollingToAnother_EndsAtTheLast() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var album = viewModel.Albums[^5];
+        await RecordFramesAsync(window.AlbumGrid, viewModel.Albums[0], () => viewModel.SelectedAlbum = viewModel.Albums[0]);
+        _library.Messenger.Send(new ShowAlbumMessage(viewModel.Albums[45].Album.Key));
+        await Task.Delay(200);
+
+        await RecordFramesAsync(window.AlbumGrid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
+
+        VisibleTopOf(album, window.AlbumGrid);
+    });
+
+    [Fact]
+    public Task ShowAlbum_AgainAfterLeavingThePageOnTheWay_ScrollsToIt() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var album = viewModel.Albums[^5];
+        _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key));
+        await Task.Delay(250);
+        await viewModel.Playlists.NewPlaylistCommand.ExecuteAsync(null);
+        await Task.Delay(200);
+
+        await RecordFramesAsync(window.AlbumGrid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
+
+        VisibleTopOf(album, window.AlbumGrid);
+    });
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(0, true)]
+    [InlineData(45, false)]
+    [InlineData(45, true)]
+    public Task ShowAlbum_FromAPlaylist_ScrollsEvenIfItWasInView(int index, bool isPanelOpen) => _library.RunAsync(async (window, viewModel) =>
+    {
+        var grid = window.AlbumGrid;
+        var album = viewModel.Albums[index];
+        await RecordFramesAsync(grid, album, () => viewModel.SelectedAlbum = album);
+        await viewModel.Playlists.NewPlaylistCommand.ExecuteAsync(null);
+        if (!isPanelOpen)
+        {
+            viewModel.CloseAlbumCommand.Execute(null);
+        }
+
+        OffScreen.Flush(window);
+
+        var frames = await RecordFramesAsync(grid, album, () => _library.Messenger.Send(new ShowAlbumMessage(album.Album.Key)));
+
+        var tops = frames.Skip(1).Select(frame => frame.Top).Where(double.IsFinite).Distinct().ToList();
+        Assert.True(tops.Count > 5, $"Seen in only {tops.Count} places.");
+        VisibleTopOf(album, grid);
+    });
+
+    [Fact]
+    public Task ShowAlbum_WheelTurnedOnTheWay_LeavesTheGridToTheUser() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var scroller = OffScreen.Descendants<ScrollViewer>(window.AlbumGrid).First();
+        _library.Messenger.Send(new ShowAlbumMessage(viewModel.Albums[^5].Album.Key));
+        await Task.Delay(250);
+
+        window.AlbumGrid.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, 0) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+        var offset = scroller.VerticalOffset;
+        await Task.Delay(300);
+
+        Assert.Equal(offset, scroller.VerticalOffset, 1);
     });
 
     [Fact]
@@ -448,6 +516,14 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
             && grid.InputHitTest(item.TranslatePoint(new Point(item.ActualWidth / 2, item.ActualHeight / 2), grid)) is DependencyObject hit
             && ItemsControl.ContainerFromElement(grid, hit) == item);
         return tile is null ? null : TopOf(tile, grid);
+    }
+
+    private static void AssertScrolledDown(List<(double Top, double Width)> frames)
+    {
+        const int FewestPlaces = 5;
+        var tops = frames.Select(frame => frame.Top).Where(double.IsFinite).ToList();
+        Assert.True(tops.Count > FewestPlaces, $"Seen in only {tops.Count} places.");
+        Assert.Equal(tops.OrderDescending(), tops);
     }
 
     // Where the layout put a tile, while it may still be drawn elsewhere, on its way there and behind other tiles.

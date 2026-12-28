@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -9,7 +10,7 @@ namespace Sabtunes.App.Views;
 
 /// <summary>
 /// Holds a tile of a grouped, virtualized grid at its height on screen while the grid changes width and lays its
-/// rows out again.
+/// rows out again, and scrolls to tiles that are out of view.
 /// </summary>
 internal sealed class GridAnchor
 {
@@ -19,9 +20,18 @@ internal sealed class GridAnchor
     private const int MaximumLateCorrections = 24;
     private const double Tolerance = 0.5;
 
+    // Scrolling through a whole library would stutter, with every row being created on the way. From further away
+    // than this, in visible heights, only the last part is scrolled.
+    private const double LongestTravel = 2;
+
+    // At least this far when arriving from another page, also in visible heights.
+    private const double ShortestArrival = 1;
+
     private readonly ListBox _grid;
     private Target? _held;
     private int _lateCorrections;
+    private GridTravel? _travel;
+    private object? _destination;
 
     /// <summary>Initializes a new instance of the <see cref="GridAnchor"/> class.</summary>
     /// <param name="grid">The grid.</param>
@@ -35,6 +45,15 @@ internal sealed class GridAnchor
         grid.PreviewKeyDown += (_, e) =>
         {
             if (e.Key is not (Key.LeftShift or Key.RightShift))
+            {
+                Release();
+            }
+        };
+
+        // Another page was opened over the grid, or the window closed.
+        grid.IsVisibleChanged += (_, _) =>
+        {
+            if (!grid.IsVisible)
             {
                 Release();
             }
@@ -71,22 +90,7 @@ internal sealed class GridAnchor
         }
 
         var target = new Target(group, item, top);
-        var above = 0d;
-        var below = double.PositiveInfinity;
-        for (var pass = 0; pass < MaximumPasses; pass++)
-        {
-            _grid.UpdateLayout();
-            var step = ScrollCloser(target);
-            if (step == Step.Settled)
-            {
-                break;
-            }
-
-            if (step == Step.GroupNotLaidOut)
-            {
-                SearchGroup(group, ref above, ref below);
-            }
-        }
+        Settle(target);
 
         // The groups just off screen are laid out in the background afterwards, and the list scrolls itself again
         // when their heights change. That is corrected before it is drawn, until the grid is idle.
@@ -102,11 +106,105 @@ internal sealed class GridAnchor
         });
     }
 
+    /// <summary>Scrolls to a tile that is out of view, visibly. One in view is held where it is.</summary>
+    /// <param name="item">The tile's item.</param>
+    public void TravelTo(object item)
+    {
+        // Selecting an album and showing it both ask for this.
+        if (_destination == item)
+        {
+            return;
+        }
+
+        if (FindVisibleTop(item) is { } top)
+        {
+            Hold(item, top);
+            return;
+        }
+
+        SetOff(item, shortest: 0);
+    }
+
+    /// <summary>
+    /// Scrolls to a tile of a grid that was not shown until now. As nobody saw where the grid was, it starts far enough
+    /// away for the scroll to be seen, even if the tile was in view there.
+    /// </summary>
+    /// <param name="item">The tile's item.</param>
+    public void ArriveAt(object item)
+    {
+        if (_destination != item)
+        {
+            SetOff(item, ShortestArrival);
+        }
+    }
+
+    private void SetOff(object item, double shortest)
+    {
+        Release();
+        if (!_grid.IsVisible || !SystemParameters.ClientAreaAnimation || FindGroup(item) is not { } group)
+        {
+            Hold(item, 0);
+            return;
+        }
+
+        // Goes there first, as only then it is known how far it is. None of this is drawn.
+        var start = FindDescendant<ScrollViewer>(_grid)?.VerticalOffset ?? 0;
+        var target = new Target(group, item, 0);
+        Settle(target);
+        if (FindDescendant<ScrollViewer>(_grid) is not { } scroller)
+        {
+            return;
+        }
+
+        var distance = FindTravelDistance(scroller, start, shortest);
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset - distance);
+        _destination = item;
+        _travel = new GridTravel(scroller, distance, () => FindDistance(target), () => Hold(item, 0));
+    }
+
+    // To where the grid is now, from where it was before; both limits in visible heights.
+    private static double FindTravelDistance(ScrollViewer scroller, double start, double shortest)
+    {
+        var longest = scroller.ViewportHeight * LongestTravel;
+        var distance = Math.Clamp(scroller.VerticalOffset - start, -longest, longest);
+        var least = scroller.ViewportHeight * shortest;
+        if (Math.Abs(distance) >= least)
+        {
+            return distance;
+        }
+
+        // Down to it, or up from below where there is not enough above.
+        return scroller.VerticalOffset >= least ? least : -Math.Min(least, scroller.ScrollableHeight - scroller.VerticalOffset);
+    }
+
     /// <summary>Lets the grid scroll freely again.</summary>
     public void Release()
     {
+        _travel?.Stop();
+        _travel = null;
+        _destination = null;
         _held = null;
         _grid.LayoutUpdated -= OnLayoutUpdated;
+    }
+
+    private void Settle(Target target)
+    {
+        var above = 0d;
+        var below = double.PositiveInfinity;
+        for (var pass = 0; pass < MaximumPasses; pass++)
+        {
+            _grid.UpdateLayout();
+            var step = ScrollCloser(target);
+            if (step == Step.Settled)
+            {
+                break;
+            }
+
+            if (step == Step.GroupNotLaidOut)
+            {
+                SearchGroup(target.Group, ref above, ref below);
+            }
+        }
     }
 
     // Must not cause a layout itself: that would call this again before it returns.
@@ -129,21 +227,36 @@ internal sealed class GridAnchor
             return Step.Settled;
         }
 
-        if (Locate(target.Group, target.Item, viewport) is not { } place)
+        if (FindDistance(target, scroller, viewport) is not { } distance)
         {
             return Step.GroupNotLaidOut;
         }
 
-        // Below the group's header, which stays at the top of the visible area, and above the bottom edge.
-        var wanted = Math.Max(place.HeaderHeight, Math.Min(target.Top, viewport.ActualHeight - place.Height));
-        var offset = Math.Clamp(scroller.VerticalOffset + place.Top - wanted, 0, scroller.ScrollableHeight);
-        if (Math.Abs(offset - scroller.VerticalOffset) < Tolerance)
+        if (Math.Abs(distance) < Tolerance)
         {
             return Step.Settled;
         }
 
-        scroller.ScrollToVerticalOffset(offset);
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset + distance);
         return Step.Scrolled;
+    }
+
+    private double? FindDistance(Target target) =>
+        FindDescendant<ScrollViewer>(_grid) is { } scroller && FindDescendant<ScrollContentPresenter>(_grid) is { } viewport
+            ? FindDistance(target, scroller, viewport)
+            : null;
+
+    // How far the grid has to scroll for the tile to be in its place, or null while its group is not laid out.
+    private double? FindDistance(Target target, ScrollViewer scroller, ScrollContentPresenter viewport)
+    {
+        if (Locate(target.Group, target.Item, viewport) is not { } place)
+        {
+            return null;
+        }
+
+        // Below the group's header, which stays at the top of the visible area, and above the bottom edge.
+        var wanted = Math.Max(place.HeaderHeight, Math.Min(target.Top, viewport.ActualHeight - place.Height));
+        return Math.Clamp(scroller.VerticalOffset + place.Top - wanted, 0, scroller.ScrollableHeight) - scroller.VerticalOffset;
     }
 
     // Halves the part of the grid the group can be in. WPF's own BringIndexIntoView does nothing in a grouped list.

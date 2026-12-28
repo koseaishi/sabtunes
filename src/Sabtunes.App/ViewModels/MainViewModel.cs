@@ -123,7 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Raised when an album was opened from elsewhere, so the view scrolls the grid to it.</summary>
-    public event EventHandler<AlbumTileViewModel>? AlbumShown;
+    public event EventHandler<ShownAlbum>? AlbumShown;
 
     public PlayerViewModel Player { get; }
 
@@ -273,6 +273,7 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
+        var isArriving = !Pages.IsAlbumsShown || !Albums.Contains(tile);
         Playlists.SelectedItem = null;
         Pages.IsOnArtists = false;
         if (!Albums.Contains(tile))
@@ -286,7 +287,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         // An album picked by box selection is selected already, without its panel; then the line above does nothing.
         AlbumDetails.OpenCommand.Execute(tile);
-        AlbumShown?.Invoke(this, tile);
+        AlbumShown?.Invoke(this, new ShownAlbum(tile, isArriving));
     }
 
     [RelayCommand]

@@ -108,7 +108,7 @@ public sealed class PluginServiceTests : IDisposable
     {
         await _service.StartAsync();
 
-        await Task.WhenAll(_service.TurnOnAsync("a"), _service.TurnOnAsync("a"));
+        await RunOneAtATimeAsync(() => Task.WhenAll(_service.TurnOnAsync("a"), _service.TurnOnAsync("a")));
 
         Assert.Equal(["start a"], _plugins.Events);
         Assert.Equal(["a"], _settings.Stored.EnabledPlugins);
@@ -152,6 +152,10 @@ public sealed class PluginServiceTests : IDisposable
         Assert.Equal(["start a", "stop a", "close host a"], _plugins.Events);
         Assert.Equal(["a"], _settings.Stored.EnabledPlugins);
     }
+
+    // As on the app's UI thread, which the service is made for: calls overlap, but never run at the same moment.
+    private static Task RunOneAtATimeAsync(Func<Task> calls) => Task.Factory.StartNew(
+        calls, CancellationToken.None, TaskCreationOptions.None, new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler).Unwrap();
 
     private PluginState State(string id) => _service.Plugins.Single(state => state.Plugin.Manifest.Id == id);
 }

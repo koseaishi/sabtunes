@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Settings;
 
 namespace Sabtunes.Tests.App;
@@ -76,6 +77,22 @@ public sealed class PinsTests(WpfApplicationFixture wpf) : IDisposable
 
         Assert.Single(Buttons(window));
         Assert.Equal(2, settings.Current.Pins.Count);
+    });
+
+    [Fact]
+    public Task PinnedAlbum_Renamed_StaysInTheBarUnderItsNewName() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var album = viewModel.Albums[0];
+        await viewModel.Pins.PinCommand.ExecuteAsync(album);
+        var path = _library.Get<ILibraryRepository>().GetAlbumTracks(album.AlbumId)[0].Path;
+        _library.Tags.Tags[path] = _library.Tags.Tags[path] with { Album = "Renamed" };
+
+        await viewModel.RescanCommand.ExecuteAsync(new List<object> { album });
+
+        await LibraryWindow.WaitUntilAsync(() => viewModel.Pins.Items is [AlbumTileViewModel { Title: "Renamed" }]);
+        OffScreen.Flush(window);
+        Press(Assert.Single(Buttons(window)));
+        await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.ShownAlbum?.Title == "Renamed");
     });
 
     [Fact]
