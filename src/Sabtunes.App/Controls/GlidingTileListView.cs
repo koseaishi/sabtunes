@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Sabtunes.App.Views;
 using WpfToolkit.Controls;
@@ -15,7 +16,7 @@ namespace Sabtunes.App.Controls;
 /// before, and catch up. Only what is inside a tile's container moves; the containers themselves are always where the
 /// layout put them, so scrolling to a tile is not misled.
 /// </remarks>
-public sealed class GlidingTileListView : ListView
+public sealed class GlidingTileListView : ListView, IContainItemStorage
 {
     // Less than this up or down, in pixels, is not a change of rows.
     private const double SameRowTolerance = 1;
@@ -30,6 +31,8 @@ public sealed class GlidingTileListView : ListView
 
     // By item, not by container: containers are reused for other items while the tiles move.
     private readonly Dictionary<object, TileShift> _shifts = [];
+
+    private readonly TileGroupSizes _groupSizes = new();
 
     // The contents of tiles that are not at rest, including those of containers no longer in use.
     private readonly List<UIElement> _shifted = [];
@@ -58,7 +61,16 @@ public sealed class GlidingTileListView : ListView
         IsVisibleChanged += (_, _) => Reset();
 
         // The rendering event is static: staying subscribed would keep this control alive.
-        Unloaded += (_, _) => Reset();
+        Unloaded += (_, _) =>
+        {
+            Reset();
+            LayoutUpdated -= OnGroupsLaidOut;
+        };
+        Loaded += (_, _) =>
+        {
+            LayoutUpdated -= OnGroupsLaidOut;
+            LayoutUpdated += OnGroupsLaidOut;
+        };
     }
 
     /// <summary>
@@ -83,11 +95,41 @@ public sealed class GlidingTileListView : ListView
                 StartGliding();
             }
 
+            if (_measuredWidth is { } width)
+            {
+                _groupSizes.Widen(constraint.Width - width);
+            }
+
             _measuredWidth = constraint.Width;
             _isFollowing = IsFollowingDrag;
         }
 
         return base.MeasureOverride(constraint);
+    }
+
+    void IContainItemStorage.StoreItemValue(object item, DependencyProperty dp, object value) => _groupSizes.Store(item, dp, value);
+
+    object? IContainItemStorage.ReadItemValue(object item, DependencyProperty dp) => _groupSizes.Read(item, dp);
+
+    void IContainItemStorage.ClearItemValue(object item, DependencyProperty dp) => _groupSizes.Clear(item, dp);
+
+    void IContainItemStorage.ClearValue(DependencyProperty dp) => _groupSizes.Clear(dp);
+
+    void IContainItemStorage.Clear() => _groupSizes.Clear();
+
+    // Before the frame is drawn, so the guessed heights are never seen.
+    private void OnGroupsLaidOut(object? sender, EventArgs e)
+    {
+        if (IsVisible && IsGrouping && TileGroupLayout.Read(this) is { } layout
+            && VisualTreeSearch.FindDescendant<VirtualizingStackPanel>(this) is { } groups)
+        {
+            // Both in any case: the panel can be a new one while the layout is still the same.
+            var isOtherLayout = _groupSizes.Update(layout);
+            if (UniformGroups.Disregard(groups) || isOtherLayout)
+            {
+                groups.InvalidateMeasure();
+            }
+        }
     }
 
     private void StartGliding()

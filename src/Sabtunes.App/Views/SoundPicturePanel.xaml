@@ -33,8 +33,8 @@
   </UserControl.Resources>
 
   <DockPanel Background="{DynamicResource ToolbarBackgroundBrush}">
-    <Thumb DockPanel.Dock="Top" Style="{StaticResource RowResizeThumbStyle}"
-           DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted" ToolTip="Drag to resize" />
+    <controls:ResizeEdge DockPanel.Dock="Top" Style="{StaticResource RowResizeThumbStyle}"
+                         DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted" ToolTip="Drag to resize" />
 
     <DockPanel DockPanel.Dock="Top" Margin="12,4,6,4">
       <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="28" Height="26" FontSize="11"

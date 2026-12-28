@@ -163,6 +163,7 @@ internal static class ThemeResources
         ("ScrollBarWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth)),
         ("ScrollBarRestingWidth", theme => ScrollBarRestingWidth(theme)),
         ("ScrollBarTotalWidth", theme => theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset),
+        ("QuietScrollBarMargin", theme => new Thickness(-(theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset), 0, 0, 0)),
         ("SliderTrackHeight", theme => theme.GetNumber(ThemeKeys.SliderTrackHeight)),
         ("SliderTrackCornerRadius", theme => new CornerRadius(theme.GetNumber(ThemeKeys.SliderTrackHeight) / 2)),
         ("SeekTrackHeight", theme => VolumeBarsHeight(theme)),

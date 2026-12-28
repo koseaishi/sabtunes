@@ -164,7 +164,8 @@
     </Setter>
   </Style>
 
-  <!-- Scrollbars: fully custom. The bar keeps its full width for layout; the thumb rests thin and widens on hover. -->
+  <!-- Scrollbars: flat like the seek bar, and brighter while the user scrolls or points at them. The bar keeps its
+       full width for layout; the thumb rests thin and widens under the pointer. -->
   <Style x:Key="ScrollBarPageButtonStyle" TargetType="RepeatButton">
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="Focusable" Value="False" />
@@ -184,22 +185,33 @@
       <Setter.Value>
         <ControlTemplate TargetType="Thumb">
           <Border Background="Transparent">
-            <Border x:Name="ThumbBody"
-                    Width="{DynamicResource ScrollBarRestingWidth}"
-                    HorizontalAlignment="Right"
-                    CornerRadius="999"
-                    Background="{DynamicResource ScrollThumbBrush}" />
+            <Grid x:Name="Body" Width="{DynamicResource ScrollBarRestingWidth}" HorizontalAlignment="Right">
+              <Border CornerRadius="1" Background="{DynamicResource ScrollThumbBrush}" />
+              <Border x:Name="Light" CornerRadius="1" Background="{DynamicResource ScrollThumbHoverBrush}" Opacity="0" />
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
-            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
-              <Setter TargetName="ThumbBody" Property="Width" Value="{DynamicResource ScrollBarWidth}" />
+            <DataTrigger Binding="{Binding IsLit, RelativeSource={RelativeSource AncestorType=controls:GuidedScrollBar}}" Value="True">
+              <DataTrigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </DataTrigger.EnterActions>
+              <DataTrigger.ExitActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.4" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </DataTrigger.ExitActions>
             </DataTrigger>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="ThumbBody" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
-            </Trigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
+              <Setter TargetName="Body" Property="Width" Value="{DynamicResource ScrollBarWidth}" />
+            </DataTrigger>
             <Trigger Property="IsDragging" Value="True">
-              <Setter TargetName="ThumbBody" Property="Width" Value="{DynamicResource ScrollBarWidth}" />
-              <Setter TargetName="ThumbBody" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
+              <Setter TargetName="Body" Property="Width" Value="{DynamicResource ScrollBarWidth}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -213,22 +225,33 @@
       <Setter.Value>
         <ControlTemplate TargetType="Thumb">
           <Border Background="Transparent">
-            <Border x:Name="ThumbBody"
-                    Height="{DynamicResource ScrollBarRestingWidth}"
-                    VerticalAlignment="Bottom"
-                    CornerRadius="999"
-                    Background="{DynamicResource ScrollThumbBrush}" />
+            <Grid x:Name="Body" Height="{DynamicResource ScrollBarRestingWidth}" VerticalAlignment="Bottom">
+              <Border CornerRadius="1" Background="{DynamicResource ScrollThumbBrush}" />
+              <Border x:Name="Light" CornerRadius="1" Background="{DynamicResource ScrollThumbHoverBrush}" Opacity="0" />
+            </Grid>
           </Border>
           <ControlTemplate.Triggers>
-            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
-              <Setter TargetName="ThumbBody" Property="Height" Value="{DynamicResource ScrollBarWidth}" />
+            <DataTrigger Binding="{Binding IsLit, RelativeSource={RelativeSource AncestorType=controls:GuidedScrollBar}}" Value="True">
+              <DataTrigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </DataTrigger.EnterActions>
+              <DataTrigger.ExitActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.4" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </DataTrigger.ExitActions>
             </DataTrigger>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="ThumbBody" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
-            </Trigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True">
+              <Setter TargetName="Body" Property="Height" Value="{DynamicResource ScrollBarWidth}" />
+            </DataTrigger>
             <Trigger Property="IsDragging" Value="True">
-              <Setter TargetName="ThumbBody" Property="Height" Value="{DynamicResource ScrollBarWidth}" />
-              <Setter TargetName="ThumbBody" Property="Background" Value="{DynamicResource ScrollThumbHoverBrush}" />
+              <Setter TargetName="Body" Property="Height" Value="{DynamicResource ScrollBarWidth}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -236,7 +259,7 @@
     </Setter>
   </Style>
 
-  <Style TargetType="ScrollBar">
+  <Style TargetType="controls:GuidedScrollBar">
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="SnapsToDevicePixels" Value="True" />
     <Setter Property="Focusable" Value="False" />
@@ -244,9 +267,9 @@
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="Template">
       <Setter.Value>
-        <ControlTemplate TargetType="ScrollBar">
+        <ControlTemplate TargetType="controls:GuidedScrollBar">
           <Border Background="Transparent" Padding="0,2,2,2">
-            <Border Background="{DynamicResource ScrollTrackBrush}" CornerRadius="999">
+            <Border Background="{DynamicResource ScrollTrackBrush}" CornerRadius="1">
               <Track x:Name="PART_Track" IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton>
                   <RepeatButton Style="{StaticResource ScrollBarPageButtonStyle}" Command="ScrollBar.PageUpCommand" />
@@ -264,15 +287,19 @@
       </Setter.Value>
     </Setter>
     <Style.Triggers>
+      <!-- Over the right end of the rows, so nothing moves when it comes and goes -->
+      <Trigger Property="controls:GuidedScrollBar.IsQuiet" Value="True">
+        <Setter Property="Margin" Value="{DynamicResource QuietScrollBarMargin}" />
+      </Trigger>
       <Trigger Property="Orientation" Value="Horizontal">
         <Setter Property="Width" Value="Auto" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="Height" Value="{DynamicResource ScrollBarTotalWidth}" />
         <Setter Property="Template">
           <Setter.Value>
-            <ControlTemplate TargetType="ScrollBar">
+            <ControlTemplate TargetType="controls:GuidedScrollBar">
               <Border Background="Transparent" Padding="2,0,2,2">
-                <Border Background="{DynamicResource ScrollTrackBrush}" CornerRadius="999">
+                <Border Background="{DynamicResource ScrollTrackBrush}" CornerRadius="1">
                   <Track x:Name="PART_Track" IsDirectionReversed="False">
                     <Track.DecreaseRepeatButton>
                       <RepeatButton Style="{StaticResource ScrollBarPageButtonStyle}" Command="ScrollBar.PageLeftCommand" />
@@ -312,7 +339,7 @@
                                     Content="{TemplateBinding Content}"
                                     ContentTemplate="{TemplateBinding ContentTemplate}"
                                     Margin="{TemplateBinding Padding}" />
-            <ScrollBar x:Name="PART_VerticalScrollBar"
+            <controls:GuidedScrollBar x:Name="PART_VerticalScrollBar"
                        Grid.Column="1"
                        Orientation="Vertical"
                        Cursor="Arrow"
@@ -320,7 +347,7 @@
                        Maximum="{TemplateBinding ScrollableHeight}"
                        ViewportSize="{TemplateBinding ViewportHeight}"
                        Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
-            <ScrollBar x:Name="PART_HorizontalScrollBar"
+            <controls:GuidedScrollBar x:Name="PART_HorizontalScrollBar"
                        Grid.Row="1"
                        Orientation="Horizontal"
                        Cursor="Arrow"
@@ -699,20 +726,32 @@
     </Setter>
   </Style>
 
-  <!-- Panel resize handles: a thin line that lights up on hover. Dragging changes the theme's layout values. -->
-  <Style x:Key="PanelResizeThumbStyle" TargetType="Thumb">
+  <!-- Panel resize handles: a thin line that lights up once the pointer rests on it. Dragging changes the theme's layout values. -->
+  <Style x:Key="PanelResizeThumbStyle" TargetType="controls:ResizeEdge">
     <Setter Property="OverridesDefaultStyle" Value="True" />
     <Setter Property="Focusable" Value="False" />
     <Setter Property="Template">
       <Setter.Value>
-        <ControlTemplate TargetType="Thumb">
-          <Border x:Name="Line" Background="{DynamicResource SeparatorBrush}" />
+        <ControlTemplate TargetType="controls:ResizeEdge">
+          <Grid Background="{DynamicResource SeparatorBrush}">
+            <Border x:Name="Light" Background="{DynamicResource AccentBrush}" Opacity="0" />
+          </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Line" Property="Background" Value="{DynamicResource AccentBrush}" />
-            </Trigger>
-            <Trigger Property="IsDragging" Value="True">
-              <Setter TargetName="Line" Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Trigger Property="controls:ResizeEdge.IsHinted" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.ExitActions>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -720,14 +759,22 @@
     </Setter>
   </Style>
 
-  <Style x:Key="ColumnResizeThumbStyle" TargetType="Thumb" BasedOn="{StaticResource PanelResizeThumbStyle}">
+  <Style x:Key="ColumnResizeThumbStyle" TargetType="controls:ResizeEdge" BasedOn="{StaticResource PanelResizeThumbStyle}">
     <Setter Property="Width" Value="5" />
-    <Setter Property="Cursor" Value="SizeWE" />
+    <Style.Triggers>
+      <Trigger Property="IsHinted" Value="True">
+        <Setter Property="Cursor" Value="SizeWE" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
-  <Style x:Key="RowResizeThumbStyle" TargetType="Thumb" BasedOn="{StaticResource PanelResizeThumbStyle}">
+  <Style x:Key="RowResizeThumbStyle" TargetType="controls:ResizeEdge" BasedOn="{StaticResource PanelResizeThumbStyle}">
     <Setter Property="Height" Value="5" />
-    <Setter Property="Cursor" Value="SizeNS" />
+    <Style.Triggers>
+      <Trigger Property="IsHinted" Value="True">
+        <Setter Property="Cursor" Value="SizeNS" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <!-- "FLAC · 16-bit · 44.1 kHz" pill in the now-playing panel -->
@@ -766,14 +813,19 @@
             BorderBrush="{TemplateBinding BorderBrush}"
             BorderThickness="{TemplateBinding BorderThickness}"
             SnapsToDevicePixels="True">
-      <controls:SmoothScrollViewer Style="{StaticResource {x:Type ScrollViewer}}"
-                                   Padding="{TemplateBinding Padding}"
-                                   Focusable="False"
-                                   CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
-                                   HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                                   VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-        <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-      </controls:SmoothScrollViewer>
+      <Grid>
+        <controls:SmoothScrollViewer Style="{StaticResource {x:Type ScrollViewer}}"
+                                     Padding="{TemplateBinding Padding}"
+                                     Focusable="False"
+                                     CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                                     HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                     VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+          <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+        </controls:SmoothScrollViewer>
+        <!-- Over the tiles -->
+        <controls:ScrollGuide TextBrush="{DynamicResource SecondaryTextBrush}" CurrentBrush="{DynamicResource PrimaryTextBrush}"
+                              BackBrush="{DynamicResource WindowBackgroundBrush}" />
+      </Grid>
     </Border>
   </ControlTemplate>
 

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Sabtunes.App.Controls"
              xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:PanelLayoutViewModel}">
@@ -14,30 +15,46 @@
     </Style>
 
     <!-- A thin line in the gap before a column, easy to grab -->
-    <Style x:Key="ColumnEdgeStyle" TargetType="Thumb">
+    <Style x:Key="ColumnEdgeStyle" TargetType="controls:ResizeEdge">
       <Setter Property="Width" Value="11" />
       <Setter Property="Margin" Value="-12,0,0,0" />
       <Setter Property="HorizontalAlignment" Value="Left" />
-      <Setter Property="Cursor" Value="SizeWE" />
       <Setter Property="Focusable" Value="False" />
       <Setter Property="ToolTip" Value="Drag to resize" />
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="Thumb">
+          <ControlTemplate TargetType="controls:ResizeEdge">
             <Border Background="Transparent">
-              <Rectangle x:Name="Line" Width="1" Margin="0,3" Fill="{DynamicResource SeparatorBrush}" />
+              <Grid Width="1" Margin="0,3" Background="{DynamicResource SeparatorBrush}">
+                <Rectangle x:Name="Light" Fill="{DynamicResource AccentBrush}" Opacity="0" />
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Line" Property="Fill" Value="{DynamicResource AccentBrush}" />
-              </Trigger>
-              <Trigger Property="IsDragging" Value="True">
-                <Setter TargetName="Line" Property="Fill" Value="{DynamicResource AccentBrush}" />
+              <Trigger Property="controls:ResizeEdge.IsHinted" Value="True">
+                <Trigger.EnterActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.EnterActions>
+                <Trigger.ExitActions>
+                  <BeginStoryboard>
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="Light" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                    </Storyboard>
+                  </BeginStoryboard>
+                </Trigger.ExitActions>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsHinted" Value="True">
+          <Setter Property="Cursor" Value="SizeWE" />
+        </Trigger>
+      </Style.Triggers>
     </Style>
   </UserControl.Resources>
 
@@ -59,9 +76,9 @@
       <TextBlock Grid.Column="4" Text="Plays" Margin="0,0,12,0" TextAlignment="Right" />
       <TextBlock Grid.Column="5" Text="Length" TextAlignment="Right" />
 
-      <Thumb x:Name="AlbumEdge" AutomationProperties.Name="Resize album column" Grid.Column="3" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnAlbumEdgeDragDelta" />
-      <Thumb x:Name="PlaysEdge" AutomationProperties.Name="Resize plays column" Grid.Column="4" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnPlaysEdgeDragDelta" />
-      <Thumb x:Name="LengthEdge" AutomationProperties.Name="Resize length column" Grid.Column="5" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnLengthEdgeDragDelta" />
+      <controls:ResizeEdge x:Name="AlbumEdge" AutomationProperties.Name="Resize album column" Grid.Column="3" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnAlbumEdgeDragDelta" />
+      <controls:ResizeEdge x:Name="PlaysEdge" AutomationProperties.Name="Resize plays column" Grid.Column="4" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnPlaysEdgeDragDelta" />
+      <controls:ResizeEdge x:Name="LengthEdge" AutomationProperties.Name="Resize length column" Grid.Column="5" Style="{StaticResource ColumnEdgeStyle}" DragDelta="OnLengthEdgeDragDelta" />
     </Grid>
   </Border>
 </UserControl>

@@ -43,6 +43,14 @@ internal sealed class AlbumGridPosition
         viewModel.Pages.PropertyChanged += (_, e) => _startsAtTheTop |= e.PropertyName == nameof(LibraryPagesViewModel.ShownArtist);
         viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
         viewModel.AlbumShown += OnAlbumShown;
+        grid.IsVisibleChanged += (_, _) =>
+        {
+            // Another page was opened before the album's panel was there.
+            if (!grid.IsVisible)
+            {
+                _arrivingAt = null;
+            }
+        };
     }
 
     /// <summary>Changes the grid's width. The album looked at stays at its height, though its row changes.</summary>

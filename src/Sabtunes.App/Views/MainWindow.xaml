@@ -527,10 +527,10 @@
                           Visibility="{DynamicResource LibraryPanelVisibility}" />
 
       <!-- Drag to resize the playlists panel -->
-      <Thumb Grid.Column="1" Style="{StaticResource ColumnResizeThumbStyle}"
-             Visibility="{DynamicResource LibraryPanelVisibility}"
-             DragStarted="OnPanelDragStarted" DragDelta="OnLibraryPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-             ToolTip="Drag to resize" />
+      <controls:ResizeEdge Grid.Column="1" Style="{StaticResource ColumnResizeThumbStyle}"
+                           Visibility="{DynamicResource LibraryPanelVisibility}"
+                           DragStarted="OnPanelDragStarted" DragDelta="OnLibraryPanelDragDelta" DragCompleted="OnPanelDragCompleted"
+                           ToolTip="Drag to resize" />
 
       <!-- Album panel: opens on a single click to preview the album's tracks -->
       <Border x:Name="AlbumPanel" Grid.Column="2"
@@ -570,7 +570,7 @@
                     ToolTip="Add to queue" Command="{Binding QueueAlbumCommand}" />
           </StackPanel>
 
-          <ListBox x:Name="AlbumTrackList"
+          <ListBox x:Name="AlbumTrackList" controls:GuidedScrollBar.IsQuiet="True"
                    ItemsSource="{Binding Tracks}"
                    SelectedItem="{Binding SelectedTrack, Mode=TwoWay}"
                    SelectionMode="Extended"
@@ -674,10 +674,10 @@
       </Border>
 
       <!-- Drag to resize the album panel -->
-      <Thumb Grid.Column="3" Style="{StaticResource ColumnResizeThumbStyle}"
-             Visibility="{Binding AlbumDetails.HasAlbum, Converter={StaticResource BoolToVisibility}}"
-             DragStarted="OnPanelDragStarted" DragDelta="OnAlbumPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-             ToolTip="Drag to resize" />
+      <controls:ResizeEdge Grid.Column="3" Style="{StaticResource ColumnResizeThumbStyle}"
+                           Visibility="{Binding AlbumDetails.HasAlbum, Converter={StaticResource BoolToVisibility}}"
+                           DragStarted="OnPanelDragStarted" DragDelta="OnAlbumPanelDragDelta" DragCompleted="OnPanelDragCompleted"
+                           ToolTip="Drag to resize" />
 
       <!-- Album grid: virtualized and recycled, so only on-screen tiles exist -->
       <DockPanel Grid.Column="4" Visibility="{Binding Pages.IsAlbumsShown, Converter={StaticResource BoolToVisibility}}">
@@ -1021,11 +1021,11 @@
 
 
       <!-- Drag to resize the right panel. Moves along when the panel slides into the bar or out of it. -->
-      <Thumb x:Name="RightPanelEdge" Grid.Column="5" Style="{StaticResource ColumnResizeThumbStyle}"
-             RenderTransform="{Binding RenderTransform, ElementName=RightPanel}"
-             Visibility="{DynamicResource RightPanelVisibility}"
-             DragStarted="OnRightPanelDragStarted" DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-             ToolTip="Drag to resize; far to the right folds the panel away" />
+      <controls:ResizeEdge x:Name="RightPanelEdge" Grid.Column="5" Style="{StaticResource ColumnResizeThumbStyle}"
+                           RenderTransform="{Binding RenderTransform, ElementName=RightPanel}"
+                           Visibility="{DynamicResource RightPanelVisibility}"
+                           DragStarted="OnRightPanelDragStarted" DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
+                           ToolTip="Drag to resize; far to the right folds the panel away" />
 
       <!-- Right panel: now playing on top, queue below -->
       <Grid x:Name="RightPanel" Grid.Column="6" Background="{DynamicResource PanelBackgroundBrush}"
@@ -1044,7 +1044,7 @@
                                         Style="{StaticResource {x:Type ScrollViewer}}"
                                         DataContext="{Binding NowPlaying}"
                                         ContentKey="{Binding TrackPath}"
-                                        VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
           <Grid>
             <TextBlock Text="Nothing playing" Foreground="{DynamicResource SecondaryTextBrush}"
                        HorizontalAlignment="Center" Margin="0,40,0,0">
@@ -1147,9 +1147,9 @@
         </controls:MomentumScrollViewer>
 
         <!-- Drag to share the height between now playing and the queue -->
-        <Thumb Grid.Row="1" Style="{StaticResource RowResizeThumbStyle}"
-               DragDelta="OnQueueDragDelta" DragCompleted="OnPanelDragCompleted"
-               ToolTip="Drag to resize" />
+        <controls:ResizeEdge Grid.Row="1" Style="{StaticResource RowResizeThumbStyle}"
+                             DragDelta="OnQueueDragDelta" DragCompleted="OnPanelDragCompleted"
+                             ToolTip="Drag to resize" />
 
         <!-- Queue -->
         <DockPanel x:Name="QueuePanel" Grid.Row="2" DataContext="{Binding Queue}" Margin="12,8,12,8">
@@ -1161,7 +1161,7 @@
                        Foreground="{DynamicResource SecondaryTextBrush}" />
           </DockPanel>
 
-          <ListBox x:Name="QueueList"
+          <ListBox x:Name="QueueList" controls:GuidedScrollBar.IsQuiet="True"
                    ItemsSource="{Binding Rows}"
                    SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
                    SelectionMode="Extended"

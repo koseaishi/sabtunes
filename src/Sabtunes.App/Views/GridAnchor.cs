@@ -14,7 +14,7 @@ namespace Sabtunes.App.Views;
 /// </summary>
 internal sealed class GridAnchor
 {
-    // The grid only knows the height of groups it has laid out, so each correction can move things once more.
+    // Laying out groups on the way can move things once more after each correction.
     // The limits only matter if that never ends.
     private const int MaximumPasses = 24;
     private const int MaximumLateCorrections = 24;
@@ -189,20 +189,12 @@ internal sealed class GridAnchor
 
     private void Settle(Target target)
     {
-        var above = 0d;
-        var below = double.PositiveInfinity;
         for (var pass = 0; pass < MaximumPasses; pass++)
         {
             _grid.UpdateLayout();
-            var step = ScrollCloser(target);
-            if (step == Step.Settled)
+            if (!ScrollCloser(target))
             {
                 break;
-            }
-
-            if (step == Step.GroupNotLaidOut)
-            {
-                SearchGroup(target.Group, ref above, ref below);
             }
         }
     }
@@ -210,35 +202,31 @@ internal sealed class GridAnchor
     // Must not cause a layout itself: that would call this again before it returns.
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
-        if (_held is { } target && ScrollCloser(target) != Step.Settled && ++_lateCorrections >= MaximumLateCorrections)
+        if (_held is { } target && ScrollCloser(target) && ++_lateCorrections >= MaximumLateCorrections)
         {
             Release();
         }
     }
 
-    // One step; where it ends up is only known after the next layout.
-    private Step ScrollCloser(Target target)
+    // One step, or false when there is nothing left to do. Where it ends up is only known after the next layout.
+    private bool ScrollCloser(Target target)
     {
         // Settled as well when the list was replaced meanwhile (a search or a scan): there is nothing left to hold.
         if (_grid.Items.Groups?.Contains(target.Group) is not true
             || FindDescendant<ScrollViewer>(_grid) is not { } scroller
             || FindDescendant<ScrollContentPresenter>(_grid) is not { } viewport)
         {
-            return Step.Settled;
+            return false;
         }
 
-        if (FindDistance(target, scroller, viewport) is not { } distance)
+        var found = FindDistance(target, scroller, viewport) ?? FindDistanceToGroup(target.Group, scroller);
+        if (found is not { } distance || Math.Abs(distance) < Tolerance)
         {
-            return Step.GroupNotLaidOut;
-        }
-
-        if (Math.Abs(distance) < Tolerance)
-        {
-            return Step.Settled;
+            return false;
         }
 
         scroller.ScrollToVerticalOffset(scroller.VerticalOffset + distance);
-        return Step.Scrolled;
+        return true;
     }
 
     private double? FindDistance(Target target) =>
@@ -259,36 +247,16 @@ internal sealed class GridAnchor
         return Math.Clamp(scroller.VerticalOffset + place.Top - wanted, 0, scroller.ScrollableHeight) - scroller.VerticalOffset;
     }
 
-    // Halves the part of the grid the group can be in. WPF's own BringIndexIntoView does nothing in a grouped list.
-    private void SearchGroup(CollectionViewGroup group, ref double above, ref double below)
+    // How far away a group is that is not laid out. WPF's own BringIndexIntoView does nothing in a grouped list.
+    private double? FindDistanceToGroup(CollectionViewGroup group, ScrollViewer scroller)
     {
-        if (FindDescendant<ScrollViewer>(_grid) is not { } scroller || _grid.Items.Groups is not { } groups)
+        if (TileGroupLayout.Read(_grid) is not { } layout || _grid.Items.Groups is not { } groups)
         {
-            return;
+            return null;
         }
 
-        var isFurtherDown = groups.Take(groups.IndexOf(group)).Any(earlier =>
-            _grid.ItemContainerGenerator.ContainerFromItem(earlier) is not null);
-        if (isFurtherDown)
-        {
-            above = scroller.VerticalOffset;
-        }
-        else
-        {
-            below = scroller.VerticalOffset;
-        }
-
-        // Heights are estimates until a group is laid out, so everything can shift during the search. When that
-        // leaves no room for the group, start over: by now most heights are known.
-        var end = Math.Min(below, scroller.ScrollableHeight);
-        if (above >= end - 1 && double.IsFinite(below))
-        {
-            above = 0;
-            below = double.PositiveInfinity;
-            end = scroller.ScrollableHeight;
-        }
-
-        scroller.ScrollToVerticalOffset(above < end - 1 ? (above + end) / 2 : end);
+        var top = groups.TakeWhile(other => other != group).Cast<CollectionViewGroup>().Sum(layout.HeightOf);
+        return Math.Clamp(top, 0, scroller.ScrollableHeight) - scroller.VerticalOffset;
     }
 
     // Works the place out from the group's, since all tiles have the same size. The tile itself cannot be asked:
@@ -311,13 +279,6 @@ internal sealed class GridAnchor
 
     private CollectionViewGroup? FindGroup(object item) =>
         _grid.Items.Groups?.OfType<CollectionViewGroup>().FirstOrDefault(group => group.Items.Contains(item));
-
-    private enum Step
-    {
-        Settled,
-        Scrolled,
-        GroupNotLaidOut,
-    }
 
     // Not a record: a new hold on the same tile must not be mistaken for the old one.
     private sealed class Target(CollectionViewGroup group, object item, double top)

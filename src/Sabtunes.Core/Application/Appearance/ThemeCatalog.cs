@@ -175,7 +175,7 @@ public static class ThemeCatalog
         Color(ThemeKeys.WaveMiddleColor, "Seek and volume", "Wave layers: middle", "#F4D17D", "Voices and most instruments."),
         Color(ThemeKeys.WaveTrebleColor, "Seek and volume", "Wave layers: treble", "#F2F2F2"),
         Color(ThemeKeys.ScrollThumbColor, "Scrollbars", "Thumb", "#48484F"),
-        Color(ThemeKeys.ScrollThumbHoverColor, "Scrollbars", "Thumb, hovered", "#6C6C75"),
+        Color(ThemeKeys.ScrollThumbHoverColor, "Scrollbars", "Thumb, while scrolling", "#6C6C75"),
         Color(ThemeKeys.ScrollTrackColor, "Scrollbars", "Track", "#00000000", "Fully clear by default, so only the thumb shows."),
         Color(ThemeKeys.CaptionHoverColor, "Title bar buttons", "Hover", "#2E2E33", "Minimize and maximize under the mouse."),
         Color(ThemeKeys.CloseHoverColor, "Title bar buttons", "Close, hovered", "#C42B1C"),
