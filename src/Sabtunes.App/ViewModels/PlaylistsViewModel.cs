@@ -15,9 +15,6 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
 {
-    // A new auto-playlist starts as "added in the last month", which shows songs right away.
-    private const int NewAutoPlaylistDays = 30;
-
     private readonly PlaylistService _playlists;
     private readonly PlaybackService _playback;
     private readonly TrackResolver _resolver;
@@ -94,7 +91,8 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     {
         if (item is not null)
         {
-            await _playback.PlayAllAsync(await _resolver.ResolveAsync([item]));
+            var tracks = await _resolver.ResolveAsync([item]);
+            await View.Shuffle.PlayAllAsync(item.Playlist.Id, tracks);
         }
     }
 
@@ -128,9 +126,18 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task NewAutoPlaylistAsync()
     {
-        var playlist = await _playlists.CreateAsync(rule: new AutoPlaylistRule { AddedWithinDays = NewAutoPlaylistDays });
+        var playlist = await _playlists.CreateAsync(rule: AutoPlaylistPreset.SurpriseMix.Rule);
         SelectedItem = Find(playlist);
         View.ToggleRuleEditorCommand.Execute(null);
+    }
+
+    [RelayCommand]
+    private async Task NewFromPresetAsync(AutoPlaylistPreset? preset)
+    {
+        if (preset is not null)
+        {
+            SelectedItem = Find(await _playlists.CreateAsync(preset.Name, preset.Rule));
+        }
     }
 
     [RelayCommand]

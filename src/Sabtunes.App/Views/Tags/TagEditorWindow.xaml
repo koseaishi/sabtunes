@@ -113,7 +113,55 @@
         </StackPanel>
       </StackPanel>
 
-      <ItemsControl Grid.Column="1" ItemsSource="{Binding Fields}" Focusable="False">
+      <DockPanel Grid.Column="1">
+      <!-- What Sabtunes heard -->
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" DataContext="{Binding SongTags}">
+        <TextBlock Text="Heard by Sabtunes" FontWeight="{DynamicResource TitleFontWeight}" />
+        <TextBlock Text="For auto-playlists. Works right away, the music files are not changed." TextWrapping="Wrap" Margin="0,2,0,8"
+                   Foreground="{DynamicResource SecondaryTextBrush}" />
+        <TextBlock Text="{Binding Hint}" Margin="0,0,0,8" Foreground="{DynamicResource SecondaryTextBrush}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <ItemsControl ItemsSource="{Binding Tags}" Focusable="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Background="{DynamicResource ControlBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}"
+                      Padding="8,3,4,3" Margin="0,0,6,6">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Mode=OneTime}" VerticalAlignment="Center" />
+                  <Button Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="9" Style="{StaticResource ChipButtonStyle}"
+                          Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                          CommandParameter="{Binding}" ToolTip="Does not fit" AutomationProperties.Name="Remove tag" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DockPanel Margin="0,2,0,0">
+          <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddCommand}" IsEnabled="{Binding CanAdd}" Margin="6,0,0,0" Padding="14,4" />
+          <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="Add a tag of your own" AutomationProperties.Name="New tag"
+                   Text="{Binding NewTag, UpdateSourceTrigger=PropertyChanged}">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Enter" Command="{Binding AddCommand}" />
+            </TextBox.InputBindings>
+          </TextBox>
+        </DockPanel>
+      </StackPanel>
+
+      <ItemsControl ItemsSource="{Binding Fields}" Focusable="False">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="{x:Type tags:TagFieldViewModel}">
             <DockPanel Margin="0,0,0,8">
@@ -138,6 +186,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
+      </DockPanel>
     </Grid>
   </DockPanel>
 </views:ChromeWindow>

@@ -47,6 +47,12 @@ internal sealed class FakeAudioDecoder : IAudioDecoder
 
         public bool HasFailed => song.HasFailed;
 
+        public bool TrySeek(TimeSpan position)
+        {
+            _frame = (long)(position.TotalSeconds * song.SampleRate);
+            return !song.HasFailed;
+        }
+
         public int Read(Span<float> stereo)
         {
             var last = (long)(song.Seconds * song.SampleRate);

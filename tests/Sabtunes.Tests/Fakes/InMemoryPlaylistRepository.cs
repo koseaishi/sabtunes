@@ -8,6 +8,7 @@ internal sealed class InMemoryPlaylistRepository : IPlaylistRepository, IPlaySta
 {
     private readonly List<Playlist> _playlists = [];
     private readonly Dictionary<long, List<string>> _entries = [];
+    private readonly HashSet<(long Id, string Path)> _removed = [];
     private readonly Dictionary<string, TrackPlayStats> _stats = new(StringComparer.OrdinalIgnoreCase);
     private long _nextId = 1;
 
@@ -37,11 +38,18 @@ internal sealed class InMemoryPlaylistRepository : IPlaylistRepository, IPlaySta
     {
         _playlists.RemoveAll(playlist => playlist.Id == id);
         _entries.Remove(id);
+        ClearRemovedPaths(id);
     }
 
     public IReadOnlyList<string> GetEntryPaths(long id) => _entries.TryGetValue(id, out var paths) ? paths.ToList() : [];
 
     public void SetEntryPaths(long id, IReadOnlyList<string> paths) => _entries[id] = paths.ToList();
+
+    public IReadOnlyList<string> GetRemovedPaths(long id) => _removed.Where(song => song.Id == id).Select(song => song.Path).ToList();
+
+    public void AddRemovedPath(long id, string path) => _removed.Add((id, path));
+
+    public void ClearRemovedPaths(long id) => _removed.RemoveWhere(song => song.Id == id);
 
     // Plays are recorded from background threads, two at a time when tracks finish right after each other.
     public void RecordPlay(string path, DateTime playedUtc)

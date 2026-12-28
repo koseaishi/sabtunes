@@ -37,10 +37,13 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<PanelLayoutViewModel>();
         services.AddSingleton<TrackResolver>();
         services.AddSingleton<IPlaylistFiles, WpfPlaylistFiles>();
+        services.AddSingleton<PlaylistShuffle>();
+        services.AddSingleton<PlaylistBannerLoader>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistsViewModel>();
         services.AddSingleton<PlaylistCoverUpdater>();
         services.AddTransient<ShownCoverViewModel>();
+        services.AddTransient<SongTagsViewModel>();
         services.AddTransient<TagEditorViewModel>();
         services.AddSingleton<AppearanceViewModel>();
         services.AddSingleton<HotkeysViewModel>();
@@ -48,25 +51,33 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<GlobalHotkeys>();
         services.AddSingleton<WindowHotkeys>();
         services.AddSingleton<LastFmViewModel>();
-        services.AddSingleton<PluginMenus>();
-        services.AddSingleton<IPluginWindows, WpfPluginWindows>();
-        services.AddSingleton<IPluginHostFactory, PluginHostFactory>();
-        services.AddSingleton<PluginStartup>();
-        services.AddSingleton<PluginsViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<IToolWindows>(provider => new WpfToolWindows(
             provider.GetRequiredService<TagEditorViewModel>,
             provider.GetRequiredService<SettingsViewModel>,
+            provider.GetRequiredService<ListeningViewModel>,
             provider.GetRequiredService<ThemeStudioLauncher>()));
         services.AddSingleton<AlbumCatalog>();
         services.AddSingleton<LibraryPagesViewModel>();
         services.AddSingleton<PinsViewModel>();
         services.AddSingleton<SessionSaver>();
+        services.AddSingleton<SongRatingsViewModel>();
+        services.AddSingleton<ListeningViewModel>();
         services.AddSingleton<LibraryToolsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddSingleton<SystemMediaSession>();
-        return services.AddThemes();
+        return services.AddPluginViews().AddThemes();
+    }
+
+    private static IServiceCollection AddPluginViews(this IServiceCollection services)
+    {
+        services.AddSingleton<PluginMenus>();
+        services.AddSingleton<IPluginWindows, WpfPluginWindows>();
+        services.AddSingleton<IPluginHostFactory, PluginHostFactory>();
+        services.AddSingleton<PluginStartup>();
+        services.AddSingleton<PluginsViewModel>();
+        return services;
     }
 
     private static IServiceCollection AddThemes(this IServiceCollection services)

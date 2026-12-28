@@ -19,4 +19,13 @@ public enum AutoPlaylistOrder
 
     /// <summary>Shuffled anew every time the playlist opens.</summary>
     Random,
+
+    /// <summary>Put together anew every time the playlist opens: random, but varied, and with fewer songs played lately.</summary>
+    Mix,
+
+    /// <summary>Most stars first, then the liked ones.</summary>
+    TopRated,
+
+    /// <summary>Liked last first.</summary>
+    RecentlyLiked,
 }

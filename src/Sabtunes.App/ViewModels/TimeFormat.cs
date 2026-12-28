@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -29,4 +30,13 @@ internal static class TimeFormat
 
     public static string FormatSeconds(double seconds) =>
         Format(TimeSpan.FromSeconds(double.IsFinite(seconds) ? seconds : 0));
+
+    /// <summary>Describes how many songs there are and how long they play.</summary>
+    /// <param name="tracks">The songs.</param>
+    /// <returns>For example "20 songs · 1 h 31 min".</returns>
+    public static string DescribeSongs(IReadOnlyCollection<Track> tracks)
+    {
+        var length = TimeSpan.FromTicks(tracks.Sum(track => track.Duration.Ticks));
+        return string.Create(CultureInfo.CurrentCulture, $"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")} · {FormatLong(length)}");
+    }
 }

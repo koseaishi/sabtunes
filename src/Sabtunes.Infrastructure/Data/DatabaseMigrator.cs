@@ -111,6 +111,46 @@ internal static class DatabaseMigrator
             reading TEXT NOT NULL
         );
         """,
+
+        // 7 -> 8: liked and rated songs, and what songs sound like. A sound is null when there is nothing to hear.
+        """
+        CREATE TABLE song_ratings (
+            path        TEXT    NOT NULL PRIMARY KEY COLLATE NOCASE,
+            liked_ticks INTEGER,
+            stars       INTEGER NOT NULL
+        );
+
+        CREATE TABLE song_sounds (
+            path           TEXT    NOT NULL PRIMARY KEY COLLATE NOCASE,
+            size           INTEGER NOT NULL,
+            modified_ticks INTEGER NOT NULL,
+            loudness       REAL,
+            brightness     REAL,
+            pulse          REAL,
+            major          REAL
+        );
+        """,
+
+        // 8 -> 9: what the tag model heard, one half-precision number for each tag it knows, and what the user changed.
+        """
+        ALTER TABLE song_sounds ADD COLUMN tag_scores BLOB;
+
+        CREATE TABLE song_tag_edits (
+            path     TEXT    NOT NULL COLLATE NOCASE,
+            tag      TEXT    NOT NULL COLLATE NOCASE,
+            is_added INTEGER NOT NULL,
+            PRIMARY KEY (path, tag)
+        );
+        """,
+
+        // 9 -> 10: songs the user took out of an auto-playlist.
+        """
+        CREATE TABLE playlist_removed_songs (
+            playlist_id INTEGER NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+            path        TEXT    NOT NULL COLLATE NOCASE,
+            PRIMARY KEY (playlist_id, path)
+        );
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

@@ -18,13 +18,6 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    private const string LoadingStatus = "Loading library…";
-    private const string LookingForChangesStatus = "Looking for changes…";
-    private const string ScanCancelledStatus = "Scan cancelled";
-    private const string ReadingTagsActivity = "Reading tags";
-    private const string UpdatingArtworkActivity = "Updating artwork";
-    private const string ReadingNamesStatus = "Reading artist names…";
-
     private readonly LibraryScanService _scanService;
     private readonly ArtworkService _artworkService;
     private readonly ILibraryRepository _repository;
@@ -118,7 +111,7 @@ public sealed partial class MainViewModel : ObservableObject
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbumCommand.Execute(message.AlbumKey));
         Pages.FilterChanged += (_, _) => RefilterAlbums();
         _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
-        _messenger.Register<MainViewModel, ScanRequestedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
+        _messenger.Register<MainViewModel, ScanRequestedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync(message.Ended));
         _messenger.Register<MainViewModel, TagsChangedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
     }
 
@@ -296,7 +289,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task InitializeAsync()
     {
-        StatusText = LoadingStatus;
+        StatusText = LibraryStatus.Loading;
         var settings = await Task.Run(() =>
         {
             _repository.Initialize();
@@ -307,6 +300,7 @@ public sealed partial class MainViewModel : ObservableObject
         MusicFolders = settings.MusicFolders;
         await Player.RestoreAsync(settings);
         Pages.SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
+        await Tools.Ratings.LoadAsync();
         await ReloadAlbumsAsync();
         await Playlists.LoadAsync();
         await _session.RestoreAsync(settings.Session);
@@ -321,15 +315,22 @@ public sealed partial class MainViewModel : ObservableObject
             : RescanCommand.ExecuteAsync(null);
 
     // A scan already running may be past the edited files or the albums with a new cover, so it does not count.
-    private async Task RescanAfterEditAsync()
+    private async Task RescanAfterEditAsync(Action? ended = null)
     {
-        if (RescanCommand.ExecutionTask is { IsCompleted: false } running)
+        try
         {
-            // Not awaited itself: its failure is reported where it was started.
-            await Task.WhenAny(running);
-        }
+            if (RescanCommand.ExecutionTask is { IsCompleted: false } running)
+            {
+                // Not awaited itself: its failure is reported where it was started.
+                await Task.WhenAny(running);
+            }
 
-        await StartRescanAsync();
+            await StartRescanAsync();
+        }
+        finally
+        {
+            ended?.Invoke();
+        }
     }
 
     // One command for the whole library (no parameter) and for the grid's selected albums, so the two never run
@@ -348,7 +349,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             await (albums is null ? ScanLibraryAsync(cancellationToken) : ScanAlbumsAsync(albumIds, cancellationToken));
             await UpdateArtworkAsync(cancellationToken);
-            StatusText = ReadingNamesStatus;
+            StatusText = LibraryStatus.ReadingNames;
             if (await _catalog.ReadArtistNamesAsync(cancellationToken))
             {
                 await ReloadAlbumsAsync();
@@ -358,7 +359,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            StatusText = ScanCancelledStatus;
+            StatusText = LibraryStatus.ScanCancelled;
         }
         finally
         {
@@ -409,9 +410,9 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ScanAsync(
         Func<IReadOnlyList<string>, IProgress<ScanProgress>, Task<ScanResult>> scan, CancellationToken cancellationToken)
     {
-        StatusText = LookingForChangesStatus;
+        StatusText = LibraryStatus.LookingForChanges;
         var roots = MusicFolders;
-        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(ReadingTagsActivity, report));
+        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(LibraryStatus.ReadingTags, report));
 
         var result = await Task.Run(() => scan(roots, progress), cancellationToken);
         await ShowScannedTracksAsync(result);
@@ -430,7 +431,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task UpdateArtworkAsync(CancellationToken cancellationToken)
     {
-        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(UpdatingArtworkActivity, report));
+        var progress = new Progress<ScanProgress>(report => StatusText = LibraryStatus.DescribeProgress(LibraryStatus.UpdatingArtwork, report));
 
         var processed = await Task.Run(() => _artworkService.UpdateThumbnails(progress, cancellationToken), cancellationToken);
         if (processed > 0)

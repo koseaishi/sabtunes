@@ -24,6 +24,29 @@ public sealed class AutoPlaylistTests
         [Mid.Path] = new(3, Now.AddDays(-1)),
     };
 
+    private static readonly Dictionary<string, SongRating> Ratings = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Old.Path] = new(Now.AddDays(-9), 0),
+        [New.Path] = new(Now.AddDays(-3), 4),
+        [Mid.Path] = new(null, 5),
+    };
+
+    [Fact]
+    public void LikedAndRated()
+    {
+        Assert.Equal([New, Old], Evaluate(new AutoPlaylistRule { IsLikedOnly = true, Order = AutoPlaylistOrder.RecentlyLiked }));
+        Assert.Equal([Mid, New], Evaluate(new AutoPlaylistRule { LeastStars = 4, Order = AutoPlaylistOrder.TopRated }));
+        Assert.Equal([Mid], Evaluate(new AutoPlaylistRule { LeastStars = 5 }));
+    }
+
+    [Fact]
+    public void FollowsRatings_OnlyWhenThatWouldNotShuffleThePlaylist()
+    {
+        Assert.True(AutoPlaylist.FollowsRatings(new AutoPlaylistRule { IsLikedOnly = true }));
+        Assert.False(AutoPlaylist.FollowsRatings(new AutoPlaylistRule()));
+        Assert.False(AutoPlaylist.FollowsRatings(new AutoPlaylistRule { IsLikedOnly = true, Order = AutoPlaylistOrder.Mix }));
+    }
+
     [Fact]
     public void EmptyRule_TakesEverythingNewestFirst() =>
         Assert.Equal([New, Mid, Old], Evaluate(new AutoPlaylistRule()));
@@ -57,7 +80,11 @@ public sealed class AutoPlaylistTests
     }
 
     private static IReadOnlyList<Track> Evaluate(AutoPlaylistRule rule) =>
-        AutoPlaylist.Evaluate(rule, [Old, New, Mid], Added, Stats, Now, new Random(1));
+        AutoPlaylist.Evaluate(
+            rule,
+            [Old, New, Mid],
+            new AutoPlaylistFacts { NowUtc = Now, AlbumAddedUtc = Added, Stats = Stats, Ratings = Ratings },
+            new Random(1));
 
     private static Track Song(string name, string artist, string album, int year, string genre) =>
         TestTracks.Create($@"C:\M\{name}.flac") with { Artist = artist, AlbumArtist = artist, Album = album, Year = year, Genre = genre };

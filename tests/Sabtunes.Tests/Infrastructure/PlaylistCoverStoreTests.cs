@@ -57,6 +57,17 @@ public sealed class PlaylistCoverStoreTests : IDisposable
     }
 
     [Fact]
+    public void PickAlbums_SkipsMissingAndEqualCovers_AndStopsAtTheCount()
+    {
+        AddCover("a", Colors.Red);
+        AddCover("same", Colors.Red);
+        AddCover("b", Colors.Lime);
+        AddCover("c", Colors.Blue);
+
+        Assert.Equal(["a", "b"], _store.PickAlbums(["missing", "a", "same", "b", "c"], 2));
+    }
+
+    [Fact]
     public void GetOrCreate_CoverPastTheSeventh_ChangesNothing()
     {
         var keys = Enumerable.Range(0, 8).Select(number => $"album {number}").ToList();

@@ -47,6 +47,11 @@
     <None Include="..\..\lib\bass\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
+  <!-- Models that tell styles, moods and instruments: optional, fetched by tools/Get-TaggingModels.ps1. -->
+  <ItemGroup>
+    <None Include="..\..\lib\tagging\*.*" Link="tagging\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <Target Name="RequireBassLibraries" BeforeTargets="Build" Condition="!Exists('..\..\lib\bass\bass.dll')">
     <Error Text="BASS libraries are missing. Run tools\Get-BassLibraries.ps1 once from the repository root." />
   </Target>

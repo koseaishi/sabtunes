@@ -49,4 +49,18 @@ public interface IPlaylistRepository
     /// <param name="id">The playlist.</param>
     /// <param name="paths">The file paths, in order.</param>
     void SetEntryPaths(long id, IReadOnlyList<string> paths);
+
+    /// <summary>Gets the songs the user took out of an auto-playlist.</summary>
+    /// <param name="id">The playlist.</param>
+    /// <returns>The file paths, in no order.</returns>
+    IReadOnlyList<string> GetRemovedPaths(long id);
+
+    /// <summary>Remembers that the user took a song out of an auto-playlist.</summary>
+    /// <param name="id">The playlist.</param>
+    /// <param name="path">The file.</param>
+    void AddRemovedPath(long id, string path);
+
+    /// <summary>Forgets which songs the user took out of an auto-playlist.</summary>
+    /// <param name="id">The playlist.</param>
+    void ClearRemovedPaths(long id);
 }

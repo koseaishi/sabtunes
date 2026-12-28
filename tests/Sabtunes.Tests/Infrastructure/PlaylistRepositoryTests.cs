@@ -1,7 +1,9 @@
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Ratings;
 using Sabtunes.Core.Domain;
 using Sabtunes.Infrastructure;
 using Sabtunes.Infrastructure.Data;
+using Sabtunes.Tests.Fakes;
 
 namespace Sabtunes.Tests.Infrastructure;
 
@@ -18,7 +20,7 @@ public sealed class PlaylistRepositoryTests : IDisposable
         _library = new LibraryRepository(factory);
         _library.Initialize();
         _playlists = new PlaylistRepository(factory);
-        _service = new PlaylistService(_playlists, _playlists, _library, TimeProvider.System);
+        _service = new PlaylistService(_playlists, _playlists, _library, new SongRatingService(new InMemorySongRatings(), TimeProvider.System), new InMemorySongSounds(), InMemorySongTagEdits.CreateService(), TimeProvider.System);
     }
 
     public void Dispose()

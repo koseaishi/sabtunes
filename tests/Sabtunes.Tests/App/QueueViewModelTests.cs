@@ -5,6 +5,7 @@ using Sabtunes.App.Messages;
 using Sabtunes.App.ViewModels;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Ratings;
 using Sabtunes.Tests.Fakes;
 
 namespace Sabtunes.Tests.App;
@@ -23,7 +24,7 @@ public sealed class QueueViewModelTests : IDisposable
         _playback = new PlaybackService(_engine, Options.Create(new PlaybackOptions()), NullLogger<PlaybackService>.Instance);
         var store = new InMemoryPlaylistRepository();
         var library = new InMemoryLibraryRepository();
-        _playlists = new PlaylistService(store, store, library, TimeProvider.System);
+        _playlists = new PlaylistService(store, store, library, new SongRatingService(new InMemorySongRatings(), TimeProvider.System), new InMemorySongSounds(), InMemorySongTagEdits.CreateService(), TimeProvider.System);
         _queue = new QueueViewModel(_playback, _messenger, _shell, new TrackResolver(library, _playlists), new FakeThumbnailStore());
     }
 

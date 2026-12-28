@@ -98,6 +98,10 @@ public sealed class SettingsWindowTests(WpfApplicationFixture wpf) : IDisposable
 
         public bool ShowRunningSave() => false;
 
+        public void ShowScanQuestion()
+        {
+        }
+
         public void ShowSettings()
         {
         }

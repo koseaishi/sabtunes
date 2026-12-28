@@ -81,6 +81,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
         _playback.StateChanged += OnStateChanged;
+        _playback.QueueChanged += OnQueueChanged;
         _refreshLoop = RefreshPositionLoopAsync();
     }
 
@@ -201,6 +202,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     {
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
         _playback.StateChanged -= OnStateChanged;
+        _playback.QueueChanged -= OnQueueChanged;
 
         // Ends the refresh loop: WaitForNextTickAsync returns false once the timer is disposed.
         _refreshTimer.Dispose();
@@ -294,6 +296,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private void OnCurrentTrackChanged(object? sender, EventArgs e) => RefreshPosition();
 
     private void OnStateChanged(object? sender, EventArgs e) => RefreshPosition();
+
+    // A playlist's shuffle button changes it too.
+    private void OnQueueChanged(object? sender, EventArgs e) => IsShuffled = _playback.IsShuffled;
 
     private void RefreshPosition()
     {

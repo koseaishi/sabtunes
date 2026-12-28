@@ -17,8 +17,20 @@ public sealed record AutoPlaylistRule
     /// <summary>Gets text the artist or album artist must contain; empty for any.</summary>
     public string Artist { get; init; } = "";
 
-    /// <summary>Gets text the genre must contain; empty for any.</summary>
+    /// <summary>Gets genres, separated by commas, of which the song must have one; empty for any.</summary>
     public string Genre { get; init; } = "";
+
+    /// <summary>Gets tags, separated by commas, all of which the song must have; empty for any.</summary>
+    public string Tags { get; init; } = "";
+
+    /// <summary>Gets the mood the songs must have.</summary>
+    public SongMood Mood { get; init; } = SongMood.Any;
+
+    /// <summary>Gets whether only liked songs count.</summary>
+    public bool IsLikedOnly { get; init; }
+
+    /// <summary>Gets the fewest stars a song must have; 0 for any, rated or not.</summary>
+    public int LeastStars { get; init; }
 
     /// <summary>Gets which play history counts.</summary>
     public PlayHistoryFilter Plays { get; init; } = PlayHistoryFilter.Any;

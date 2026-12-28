@@ -30,6 +30,16 @@ public sealed class PlaylistCoverService
         return await Task.Run(() => _store.GetOrCreate(playlist.Id, playlist.PicturePath, RankAlbums(contents))).ConfigureAwait(false);
     }
 
+    /// <summary>Picks the albums whose covers stand for a playlist.</summary>
+    /// <param name="contents">What the playlist holds.</param>
+    /// <param name="count">How many at most.</param>
+    /// <returns>The album keys, the most important first. Each has a cover of its own.</returns>
+    public Task<IReadOnlyList<string>> PickAlbumsAsync(PlaylistContents contents, int count)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+        return Task.Run(() => _store.PickAlbums(RankAlbums(contents), count));
+    }
+
     /// <summary>Deletes the cover of a playlist that is gone.</summary>
     /// <param name="playlistId">The playlist.</param>
     /// <returns>A task that completes once it is deleted.</returns>
@@ -58,8 +68,8 @@ public sealed class PlaylistCoverService
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
-        // A random playlist holds other songs each time it is read, so its cover would change after every song.
-        return playlist.PicturePath is null && playlist.Rule?.Order != AutoPlaylistOrder.Random;
+        // A shuffled playlist holds other songs each time it is read, so its cover would change after every song.
+        return playlist.PicturePath is null && (playlist.Rule is not { } rule || !AutoPlaylist.IsShuffled(rule));
     }
 
     // A song that is in the playlist twice was still played only as often as it was.

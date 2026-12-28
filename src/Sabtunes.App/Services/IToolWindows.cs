@@ -18,6 +18,9 @@ public interface IToolWindows
     /// <summary>Opens the settings.</summary>
     void ShowSettings();
 
+    /// <summary>Asks whether a scan should also listen to the songs.</summary>
+    void ShowScanQuestion();
+
     /// <summary>Opens the Theme Studio.</summary>
     void ShowThemeStudio();
 }

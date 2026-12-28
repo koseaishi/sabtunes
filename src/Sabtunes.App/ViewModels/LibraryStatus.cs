@@ -8,6 +8,13 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 internal static class LibraryStatus
 {
+    public const string Loading = "Loading library…";
+    public const string LookingForChanges = "Scanning library…";
+    public const string ScanCancelled = "Scan cancelled";
+    public const string ReadingTags = "Scanning: reading tags";
+    public const string UpdatingArtwork = "Scanning: updating artwork";
+    public const string ReadingNames = "Scanning: reading artist names…";
+
     private const string NoFolders = "Add a music folder in Settings";
 
     /// <summary>Describes how many albums are shown.</summary>

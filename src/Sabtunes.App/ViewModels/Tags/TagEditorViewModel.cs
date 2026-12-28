@@ -76,12 +76,14 @@ public sealed partial class TagEditorViewModel : ObservableObject
         TagEditService tags,
         ICoverFilePicker coverPicker,
         ShownCoverViewModel shownCover,
+        SongTagsViewModel songTags,
         IMessenger messenger,
         ILogger<TagEditorViewModel> logger)
     {
         _tags = tags;
         _coverPicker = coverPicker;
         ShownCover = shownCover;
+        SongTags = songTags;
         _messenger = messenger;
         _logger = logger;
     }
@@ -91,6 +93,9 @@ public sealed partial class TagEditorViewModel : ObservableObject
 
     /// <summary>Gets the choice of the cover Sabtunes shows.</summary>
     public ShownCoverViewModel ShownCover { get; }
+
+    /// <summary>Gets the tags Sabtunes heard.</summary>
+    public SongTagsViewModel SongTags { get; }
 
     public bool IsSaving => IsBusy && SaveCommand.IsRunning;
 
@@ -105,6 +110,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         }
 
         ShownCover.LoadCommand.Execute(tracks);
+        SongTags.LoadCommand.Execute(tracks);
         var version = ++_loadVersion;
         var paths = tracks.Select(track => track.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         IsBusy = true;

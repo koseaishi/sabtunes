@@ -35,6 +35,9 @@ public enum HotkeyAction
     /// <summary>Goes to the next repeat mode.</summary>
     Repeat,
 
+    /// <summary>Likes the song that plays, or takes that back.</summary>
+    Like,
+
     /// <summary>Puts the cursor in the search box.</summary>
     GoToSearch,
 

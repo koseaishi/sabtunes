@@ -7,9 +7,9 @@ using System.Windows.Input;
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// Pointer handling for lists. A press on an item's text or cover drags items out (to the queue, a playlist):
-/// the selected items when the press was on one of them, otherwise just the pressed item. A press anywhere else
-/// (the empty part of a row, between tiles, below the last row) and a drag draws a selection box instead.
+/// Pointer handling for lists. A press on an item's text or cover, or anywhere on a selected item, drags items out (to
+/// the queue, a playlist): the selected items when the press was on one of them, otherwise just the pressed item. A press
+/// anywhere else (the empty part of a row, between tiles, below the last row) and a drag draws a selection box instead.
 /// </summary>
 public static class DragItems
 {
@@ -121,8 +121,11 @@ public static class DragItems
         var source = e.OriginalSource as DependencyObject;
         list.ClearValue(PressProperty);
 
-        // Presses on the scrollbar or in a text box (inline rename) are theirs.
-        if (source is null || VisualTreeSearch.FindAncestor<ScrollBar>(source, list) is not null || VisualTreeSearch.FindAncestor<TextBoxBase>(source, list) is not null)
+        // Presses on the scrollbar, a button (a heart) or in a text box (inline rename) are theirs.
+        if (source is null
+            || VisualTreeSearch.FindAncestor<ScrollBar>(source, list) is not null
+            || VisualTreeSearch.FindAncestor<ButtonBase>(source, list) is not null
+            || VisualTreeSearch.FindAncestor<TextBoxBase>(source, list) is not null)
         {
             return;
         }
@@ -134,7 +137,10 @@ public static class DragItems
         // A link in the text takes the click; a drag from there still takes the item along.
         var isOnLink = container is not null && TextLink.IsPressOnLink(source, container, e);
 
-        if (container is null || item is null || !(isOnLink || IsOnContent(source, container, e)))
+        // With Ctrl held, a drag from the empty part of a selected item still adds a box to the selection.
+        var isOnSelected = container is { IsSelected: true } && Keyboard.Modifiers == ModifierKeys.None;
+
+        if (container is null || item is null || !(isOnLink || isOnSelected || IsOnContent(source, container, e)))
         {
             // Empty space: the list still handles the click itself (selecting the row), a drag draws a box.
             var canBox = list.SelectionMode != SelectionMode.Single;

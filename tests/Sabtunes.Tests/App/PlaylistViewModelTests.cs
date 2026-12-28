@@ -5,6 +5,7 @@ using Sabtunes.App.Services;
 using Sabtunes.App.ViewModels;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Application.Ratings;
 using Sabtunes.Core.Domain;
 using Sabtunes.Infrastructure;
 using Sabtunes.Infrastructure.Data;
@@ -20,6 +21,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     private readonly PlaylistRepository _store;
     private readonly PlaylistService _service;
     private readonly PlaybackService _playback;
+    private readonly PlaylistShuffle _shuffle;
     private readonly PlaylistViewModel _view;
     private readonly PlaylistsViewModel _panel;
     private readonly RecordingPlaylistFiles _files = new();
@@ -31,10 +33,12 @@ public sealed class PlaylistViewModelTests : IDisposable
         _library.Initialize();
         _library.UpsertTracks(TestTracks.Many(@"C:\M\a.flac", @"C:\M\b.flac", @"C:\M\c.flac", @"C:\M\d.flac"));
         _store = new PlaylistRepository(factory);
-        _service = new PlaylistService(_store, _store, _library, TimeProvider.System);
+        _service = new PlaylistService(_store, _store, _library, new SongRatingService(new InMemorySongRatings(), TimeProvider.System), new InMemorySongSounds(), InMemorySongTagEdits.CreateService(), TimeProvider.System);
         _playback = new PlaybackService(_engine, Options.Create(new PlaybackOptions()), NullLogger<PlaybackService>.Instance);
+        _shuffle = new PlaylistShuffle(_playback, _service);
         var resolver = new TrackResolver(_library, _service);
-        _view = new PlaylistViewModel(_service, _playback, resolver, new RecordingShell(), new FakeThumbnailStore(), new WeakReferenceMessenger(), NullLogger<PlaylistViewModel>.Instance);
+        _view = new PlaylistViewModel(_service, _playback, resolver, new RecordingShell(), new FakeThumbnailStore(), new WeakReferenceMessenger(),
+            _shuffle, new PlaylistBannerLoader(new PlaylistCoverService(_service, new NoCovers()), new FakeThumbnailStore()), NullLogger<PlaylistViewModel>.Instance);
         _panel = new PlaylistsViewModel(_service, _playback, resolver, _files, new NoPictures(), _view, NullLogger<PlaylistsViewModel>.Instance);
     }
 
@@ -42,6 +46,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     {
         _panel.Dispose();
         _view.Dispose();
+        _shuffle.Dispose();
         _playback.Dispose();
         _engine.Dispose();
         _service.Dispose();
@@ -133,6 +138,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     {
         await _panel.LoadAsync();
         await _panel.NewAutoPlaylistCommand.ExecuteAsync(null);
+        Assert.Equal(new AutoPlaylistRule { Order = AutoPlaylistOrder.Mix, Limit = 30 }, _service.Playlists[^1].Rule);
 
         Assert.True(_view.IsAuto);
         Assert.True(_view.IsEditingRule);
@@ -218,6 +224,172 @@ public sealed class PlaylistViewModelTests : IDisposable
         Assert.Null(_view.Playlist);
     }
 
+    [Fact]
+    public async Task Shuffle_AnotherPlaylistPlays_WaitsForTheNextTimeThisOneIsPlayed()
+    {
+        await _playback.PlayAllAsync([TestTracks.Create(@"C:\M\d.flac")]);
+        await OpenPlaylistAsync("a", "b", "c");
+
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+
+        Assert.True(_shuffle.IsOn);
+        Assert.False(_playback.IsShuffled);
+        Assert.Equal(@"C:\M\d.flac", _playback.CurrentTrack?.Path);
+
+        await _view.PlayAllCommand.ExecuteAsync(null);
+        Assert.True(_playback.IsShuffled);
+        Assert.Equal(3, _playback.Queue.Count);
+    }
+
+    [Fact]
+    public async Task Shuffle_ThisPlaylistPlays_ChangesThePlayerAndKeepsTheSong()
+    {
+        await OpenPlaylistAsync("a", "b", "c");
+        await _view.PlayAllCommand.ExecuteAsync(null);
+        var playing = _playback.CurrentItem;
+
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+        Assert.True(_playback.IsShuffled);
+        Assert.Same(playing, _playback.CurrentItem);
+
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+        Assert.False(_playback.IsShuffled);
+        Assert.False(_shuffle.IsOn);
+    }
+
+    [Fact]
+    public async Task Shuffle_PickedAndPlayedFromTheList_Applies()
+    {
+        await OpenPlaylistAsync("a", "b");
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+
+        await _panel.PlayCommand.ExecuteAsync(_panel.SelectedItem);
+
+        Assert.True(_playback.IsShuffled);
+    }
+
+    [Fact]
+    public async Task Shuffle_QueueGotAnotherSong_StillChangesThePlayer()
+    {
+        await OpenPlaylistAsync("a", "b", "c");
+        await _view.PlayAllCommand.ExecuteAsync(null);
+        await _playback.EnqueueAsync([TestTracks.Create(@"C:\M\d.flac")]);
+
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+
+        Assert.True(_playback.IsShuffled);
+    }
+
+    [Fact]
+    public async Task PlayAll_EmptyPlaylist_LeavesThePlayerAndThePickAlone()
+    {
+        await _playback.PlayAllAsync([TestTracks.Create(@"C:\M\d.flac")]);
+        await OpenPlaylistAsync();
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+
+        await _view.PlayAllCommand.ExecuteAsync(null);
+
+        Assert.False(_playback.IsShuffled);
+        Assert.True(_shuffle.IsOn);
+        Assert.Single(_playback.Queue);
+    }
+
+    [Fact]
+    public async Task PlayRow_WithAPick_ReplacesTheQueueBeforeAnyFileIsOpen()
+    {
+        await _playback.PlayAllAsync(TestTracks.Many(@"C:\M\c.flac", @"C:\M\d.flac"));
+        await OpenPlaylistAsync("a", "b");
+        await _shuffle.ToggleCommand.ExecuteAsync(null);
+
+        var starting = _view.PlayRowCommand.ExecuteAsync(_view.Rows[1]);
+
+        // Another start right after this one has to win, so nothing of this one may still be to come.
+        Assert.True(_playback.IsShuffled);
+        Assert.Equal([@"C:\M\a.flac", @"C:\M\b.flac"], _playback.Queue.Select(item => item.Track.Path).Order());
+        await starting;
+        Assert.Equal(@"C:\M\b.flac", _playback.CurrentTrack?.Path);
+    }
+
+    [Fact]
+    public async Task Open_PlaylistFromBefore_ShowsItsSongsAtOnce()
+    {
+        var playlist = await OpenPlaylistAsync("a", "b");
+        _panel.SelectedItem = null;
+        Assert.Empty(_view.Rows);
+
+        var opening = _view.OpenAsync(playlist);
+
+        Assert.Equal(2, _view.Rows.Count);
+        var rows = _view.Rows;
+        await opening;
+        Assert.Same(rows, _view.Rows);
+    }
+
+    [Fact]
+    public async Task Open_FirstTime_IsNotCalledEmptyBeforeItWasRead()
+    {
+        await _panel.LoadAsync();
+        var playlist = await _service.CreateAsync("Auto", new AutoPlaylistRule { Artist = "nobody" });
+
+        var opening = _view.OpenAsync(playlist);
+        Assert.False(_view.IsEmpty);
+
+        await opening;
+        Assert.True(_view.IsEmpty);
+    }
+
+    [Fact]
+    public async Task ReplaceSong_TwoQuickClicks_TakeOutBothSongsAndCanBeUndone()
+    {
+        await _panel.LoadAsync();
+        await _view.OpenAsync(await _service.CreateAsync("Auto", new AutoPlaylistRule { Order = AutoPlaylistOrder.Mix, Limit = 2 }));
+        var first = _view.Rows.Select(row => row.Track.Path).ToList();
+
+        await Task.WhenAll(_view.Rows.ToList().Select(row => _view.ReplaceSongCommand.ExecuteAsync(row)));
+
+        Assert.Equal(2, _view.Rows.Count);
+        Assert.Empty(_view.Rows.Select(row => row.Track.Path).Intersect(first));
+        Assert.Equal("2 songs taken out", _view.RemovedSummary);
+
+        await _view.RestoreRemovedCommand.ExecuteAsync(null);
+        for (var attempt = 0; attempt < 200 && _view.HasRemovedSongs; attempt++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.False(_view.HasRemovedSongs);
+    }
+
+    [Fact]
+    public async Task ReplaceSong_InASortedPlaylist_ShowsTheNextOne()
+    {
+        await _panel.LoadAsync();
+        await _view.OpenAsync(await _service.CreateAsync("Auto", new AutoPlaylistRule { Order = AutoPlaylistOrder.Artist, Limit = 2 }));
+        var before = _view.Rows;
+
+        await _view.ReplaceSongCommand.ExecuteAsync(before[0]);
+        for (var attempt = 0; attempt < 200 && _view.Rows == before; attempt++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.Equal(2, _view.Rows.Count);
+        Assert.Equal(before[1].Key, _view.Rows[0].Key);
+    }
+
+    [Fact]
+    public async Task DeletedPlaylist_LeavesNoRemovedSongsBehind()
+    {
+        var playlist = await _service.CreateAsync("Auto", new AutoPlaylistRule());
+        await _service.TakeOutAsync(playlist, @"C:\M\a.flac");
+        await _service.TakeOutAsync(playlist, @"c:\m\A.flac");
+        Assert.Equal([@"C:\M\a.flac"], _store.GetRemovedPaths(playlist.Id));
+
+        await _service.DeleteAsync(playlist);
+
+        Assert.Empty(_store.GetRemovedPaths(playlist.Id));
+    }
+
     private static TrackRowViewModel Row(string name) =>
         new(TestTracks.Create($@"C:\M\{name}.flac"), 0, showDisc: false);
 
@@ -244,6 +416,17 @@ public sealed class PlaylistViewModelTests : IDisposable
 
     // The stored entries, including ones whose files are not in the library.
     private Task<IReadOnlyList<string>> PathsOf(Playlist playlist) => Task.Run(() => _store.GetEntryPaths(playlist.Id));
+
+    private sealed class NoCovers : IPlaylistCoverStore
+    {
+        public string? GetOrCreate(long playlistId, string? ownPicture, IReadOnlyList<string> albumKeys) => null;
+
+        public IReadOnlyList<string> PickAlbums(IReadOnlyList<string> albumKeys, int count) => [];
+
+        public void Delete(long playlistId)
+        {
+        }
+    }
 
     private sealed class NoPictures : ICoverFilePicker
     {

@@ -14,6 +14,12 @@ public interface IPlaylistCoverStore
     /// <returns>The image's path, or <see langword="null"/> when there is no picture or it could not be drawn.</returns>
     string? GetOrCreate(long playlistId, string? ownPicture, IReadOnlyList<string> albumKeys);
 
+    /// <summary>Finds the first albums whose covers all look different.</summary>
+    /// <param name="albumKeys">The albums, the most important first.</param>
+    /// <param name="count">How many at most.</param>
+    /// <returns>The keys of those that have a cover, in the same order.</returns>
+    IReadOnlyList<string> PickAlbums(IReadOnlyList<string> albumKeys, int count);
+
     /// <summary>Deletes a playlist's cover, if it has one.</summary>
     /// <param name="playlistId">The playlist.</param>
     void Delete(long playlistId);

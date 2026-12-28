@@ -7,22 +7,30 @@ using Sabtunes.App.ViewModels.Plugins;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// What can be done with any list of albums or songs besides playing it (the tag editor, plugins), and the settings.
+/// What can be done with any list of albums or songs besides playing it (rating, the tag editor, plugins), and the settings.
 /// </summary>
 public sealed partial class LibraryToolsViewModel : ObservableObject
 {
     private readonly TrackResolver _resolver;
     private readonly IToolWindows _windows;
 
-    public LibraryToolsViewModel(TrackResolver resolver, IToolWindows windows, PluginMenus plugins)
+    public LibraryToolsViewModel(TrackResolver resolver, IToolWindows windows, PluginMenus plugins, SongRatingsViewModel ratings, ListeningViewModel listening)
     {
         _resolver = resolver;
         _windows = windows;
         Plugins = plugins;
+        Ratings = ratings;
+        Listening = listening;
     }
 
     /// <summary>Gets the menu entries plugins added.</summary>
     public PluginMenus Plugins { get; }
+
+    /// <summary>Gets the hearts and stars of songs.</summary>
+    public SongRatingsViewModel Ratings { get; }
+
+    /// <summary>Gets how far listening for moods is, and the question before a scan.</summary>
+    public ListeningViewModel Listening { get; }
 
     /// <summary>Tells whether the app has to stay open because tags are being saved, and shows that.</summary>
     /// <returns><see langword="true"/> while files are being written.</returns>

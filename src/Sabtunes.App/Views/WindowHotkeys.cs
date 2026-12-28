@@ -76,6 +76,13 @@ public sealed class WindowHotkeys
 
     private void AddWindowActions(MainWindow window, MainViewModel viewModel)
     {
+        _actions[HotkeyAction.Like] = () =>
+        {
+            if (viewModel.NowPlaying is { HasTrack: true, TrackPath: { } path })
+            {
+                viewModel.Tools.Ratings.For(path).ToggleLikeCommand.Execute(null);
+            }
+        };
         _actions[HotkeyAction.GoToSearch] = () =>
         {
             window.BringForward();
@@ -107,7 +114,7 @@ public sealed class WindowHotkeys
         {
             if (viewModel.RescanCommand.CanExecute(null))
             {
-                viewModel.RescanCommand.Execute(null);
+                viewModel.Tools.Listening.AskToScanCommand.Execute(null);
             }
         };
     }

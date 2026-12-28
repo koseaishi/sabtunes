@@ -1,5 +1,8 @@
 using System.Globalization;
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Ratings;
+using Sabtunes.Core.Application.Sound;
+using Sabtunes.Core.Application.Tagging;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Core.Application.Playlists;
@@ -23,6 +26,9 @@ public sealed class PlaylistService : IDisposable
     private readonly IPlaylistRepository _playlists;
     private readonly IPlayStatsRepository _stats;
     private readonly ILibraryRepository _library;
+    private readonly SongRatingService _ratings;
+    private readonly ISongSoundRepository _sounds;
+    private readonly SongTagService _tags;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _edits = new(1, 1);
 
@@ -30,19 +36,33 @@ public sealed class PlaylistService : IDisposable
     /// <param name="playlists">Stores playlists.</param>
     /// <param name="stats">Stores play counts.</param>
     /// <param name="library">The library.</param>
+    /// <param name="ratings">The liked and rated songs.</param>
+    /// <param name="sounds">What the songs sound like.</param>
+    /// <param name="tags">The songs' tags.</param>
     /// <param name="time">The clock.</param>
-    public PlaylistService(IPlaylistRepository playlists, IPlayStatsRepository stats, ILibraryRepository library, TimeProvider time)
+    public PlaylistService(
+        IPlaylistRepository playlists,
+        IPlayStatsRepository stats,
+        ILibraryRepository library,
+        SongRatingService ratings,
+        ISongSoundRepository sounds,
+        SongTagService tags,
+        TimeProvider time)
     {
         _playlists = playlists;
         _stats = stats;
         _library = library;
+        _ratings = ratings;
+        _sounds = sounds;
+        _tags = tags;
         _time = time;
+        _ratings.RatingsChanged += OnRatingsChanged;
     }
 
     /// <summary>Raised when playlists are created, renamed or deleted.</summary>
     public event EventHandler? PlaylistsChanged;
 
-    /// <summary>Raised when a playlist's songs (or an auto-playlist's rule) changed.</summary>
+    /// <summary>Raised when a playlist's songs (or an auto-playlist's rule) changed, also because a song was liked or rated.</summary>
     public event EventHandler<PlaylistChangedEventArgs>? ContentsChanged;
 
     /// <summary>Gets the playlists in the order they are listed (after <see cref="LoadAsync"/>).</summary>
@@ -180,7 +200,51 @@ public sealed class PlaylistService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
-        return Task.Run(() => playlist.Rule is { } rule ? Evaluate(rule) : Read(playlist.Id));
+        return Task.Run(() => playlist.Rule is { } rule ? Evaluate(playlist.Id, rule) : Read(playlist.Id));
+    }
+
+    /// <summary>Takes a song out of an auto-playlist for good. A sorted one is filled again; in a shuffled one the song's
+    /// place waits for <see cref="FillPlaceAsync"/>, so that the rest stays.</summary>
+    /// <param name="playlist">The auto-playlist.</param>
+    /// <param name="path">The song's file.</param>
+    /// <returns>Whether its place waits to be filled.</returns>
+    public async Task<bool> TakeOutAsync(Playlist playlist, string path)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+
+        await RunEditAsync(() => _playlists.AddRemovedPath(playlist.Id, path)).ConfigureAwait(true);
+        if (playlist.Rule is { } rule && AutoPlaylist.IsShuffled(rule))
+        {
+            return true;
+        }
+
+        ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
+        return false;
+    }
+
+    /// <summary>Finds another song for the place of one that was taken out of a shuffled auto-playlist.</summary>
+    /// <param name="playlist">The auto-playlist.</param>
+    /// <param name="shown">What it holds now.</param>
+    /// <param name="path">The file of the song that was taken out.</param>
+    /// <returns>What it holds then: one song less when no other one matches.</returns>
+    public Task<PlaylistContents> FillPlaceAsync(Playlist playlist, PlaylistContents shown, string path)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+        ArgumentNullException.ThrowIfNull(shown);
+
+        var rule = playlist.Rule ?? throw new ArgumentException("Only auto-playlists find songs.", nameof(playlist));
+        return Task.Run(() => FillPlace(playlist.Id, rule, shown, path));
+    }
+
+    /// <summary>Lets the songs the user took out of an auto-playlist come back.</summary>
+    /// <param name="playlist">The auto-playlist.</param>
+    /// <returns>A task that completes once that is stored.</returns>
+    public async Task RestoreRemovedAsync(Playlist playlist)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+
+        await RunEditAsync(() => _playlists.ClearRemovedPaths(playlist.Id)).ConfigureAwait(true);
+        ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
     }
 
     /// <summary>Adds songs to a playlist. Auto-playlists cannot be edited by hand.</summary>
@@ -236,7 +300,11 @@ public sealed class PlaylistService : IDisposable
     }
 
     /// <inheritdoc/>
-    public void Dispose() => _edits.Dispose();
+    public void Dispose()
+    {
+        _ratings.RatingsChanged -= OnRatingsChanged;
+        _edits.Dispose();
+    }
 
     // Edits the stored entry list. Every expected entry must still be where it was read, or nothing is written;
     // either way listeners reload, so the screen catches up.
@@ -299,6 +367,9 @@ public sealed class PlaylistService : IDisposable
         }
     }
 
+    private static List<PlaylistEntry> ToEntries(IEnumerable<Track> tracks) =>
+        tracks.Select((track, position) => new PlaylistEntry(position, track)).ToList();
+
     private PlaylistContents Read(long playlistId)
     {
         var paths = _playlists.GetEntryPaths(playlistId);
@@ -312,15 +383,47 @@ public sealed class PlaylistService : IDisposable
         return new PlaylistContents(entries, missing, _stats.GetPlayStats());
     }
 
-    private PlaylistContents Evaluate(AutoPlaylistRule rule)
+    private PlaylistContents Evaluate(long playlistId, AutoPlaylistRule rule)
     {
-        var added = _library.GetAlbums().ToDictionary(
+        var library = _library.GetAllTracks();
+        var removed = _playlists.GetRemovedPaths(playlistId);
+        var facts = GetFacts(rule) with { LeftOut = SongReplacement.WithCopies(library, removed) };
+        var tracks = AutoPlaylist.Evaluate(rule, library, facts, Random.Shared);
+        return new PlaylistContents(ToEntries(tracks), [], facts.Stats, removed.Count);
+    }
+
+    private PlaylistContents FillPlace(long playlistId, AutoPlaylistRule rule, PlaylistContents shown, string path)
+    {
+        var library = _library.GetAllTracks();
+        var removed = _playlists.GetRemovedPaths(playlistId);
+        var facts = GetFacts(rule) with { LeftOut = SongReplacement.WithCopies(library, removed) };
+        var tracks = shown.Entries.Select(entry => entry.Track).ToList();
+        var found = SongReplacement.Find(rule, library, tracks, facts, Random.Shared);
+        var changed = tracks
+            .Select(track => string.Equals(track.Path, path, StringComparison.OrdinalIgnoreCase) ? found : track)
+            .OfType<Track>();
+        return new PlaylistContents(ToEntries(changed), [], facts.Stats, removed.Count);
+    }
+
+    private AutoPlaylistFacts GetFacts(AutoPlaylistRule rule) => new()
+    {
+        NowUtc = _time.GetUtcNow().UtcDateTime,
+        AlbumAddedUtc = _library.GetAlbums().ToDictionary(
             album => album.Key,
             album => new DateTime(album.DateAddedTicks, DateTimeKind.Utc),
-            StringComparer.Ordinal);
-        var stats = _stats.GetPlayStats();
-        var tracks = AutoPlaylist.Evaluate(rule, _library.GetAllTracks(), added, stats, _time.GetUtcNow().UtcDateTime, Random.Shared);
-        return new PlaylistContents(tracks.Select((track, position) => new PlaylistEntry(position, track)).ToList(), [], stats);
+            StringComparer.Ordinal),
+        Stats = _stats.GetPlayStats(),
+        Ratings = _ratings.Ratings,
+        Sounds = rule.Mood == SongMood.Any ? new Dictionary<string, SongSound>() : _sounds.GetSounds(),
+        Tags = rule.Mood == SongMood.Any && string.IsNullOrWhiteSpace(rule.Tags) ? SongTags.None : _tags.GetTags(),
+    };
+
+    private void OnRatingsChanged(object? sender, EventArgs e)
+    {
+        foreach (var playlist in Playlists.Where(playlist => playlist.Rule is { } rule && AutoPlaylist.FollowsRatings(rule)))
+        {
+            ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
+        }
     }
 
     private string UniqueName(string name, long except = -1)

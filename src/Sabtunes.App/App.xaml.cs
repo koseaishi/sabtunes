@@ -53,6 +53,7 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
         _ = _host.Services.GetRequiredService<SoundGraphExpiry>().StartAsync();
+        _ = _host.Services.GetRequiredService<SongSoundService>().StartAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)

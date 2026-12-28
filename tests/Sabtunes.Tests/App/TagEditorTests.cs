@@ -38,6 +38,7 @@ public sealed class TagEditorTests : IDisposable
             new TagEditService(_store, NullLogger<TagEditService>.Instance),
             _picker,
             new ShownCoverViewModel(new CoverChoiceService(_library, _choices), _picker, messenger),
+            new SongTagsViewModel(InMemorySongTagEdits.CreateService()),
             messenger,
             NullLogger<TagEditorViewModel>.Instance);
         _store.Add("a", Png, (TagField.Title, "One"), (TagField.Artist, "Artist"), (TagField.Album, "Album"));
@@ -173,7 +174,8 @@ public sealed class TagEditorTests : IDisposable
 
         await LoadAsync("a", "b");
         OffScreen.Flush(window);
-        Assert.Equal(_editor.Fields.Count, OffScreen.Descendants<TextBox>(window).Count());
+        // One box more, for a tag of the user's own.
+        Assert.Equal(_editor.Fields.Count + 1, OffScreen.Descendants<TextBox>(window).Count());
         Assert.NotNull(OffScreen.Descendants<Image>(window).Single().Source);
 
         await LoadAsync("a");

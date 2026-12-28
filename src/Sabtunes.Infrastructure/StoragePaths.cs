@@ -42,6 +42,9 @@ public sealed class StoragePaths
     /// <summary>Gets the root of the sharded cache of songs' sound graphs.</summary>
     public string SoundGraphRoot { get; }
 
+    /// <summary>Gets the folder of the models that tell songs' tags. They come with the app, unlike everything else here.</summary>
+    public string TaggingModels { get; init; } = Path.Join(AppContext.BaseDirectory, "tagging");
+
     /// <summary>Gets the user settings file path.</summary>
     public string SettingsPath { get; }
 

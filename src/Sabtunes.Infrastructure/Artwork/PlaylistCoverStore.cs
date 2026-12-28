@@ -46,7 +46,7 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
 
         try
         {
-            var covers = ownPicture is not null && TryRead(ownPicture) is { } own ? [own] : ReadUniqueCovers(albumKeys);
+            var covers = ownPicture is not null && TryRead(ownPicture) is { } own ? [own] : ReadUniqueCovers(albumKeys, MaxCovers).Select(album => album.Cover).ToList();
             if (covers.Count == 0)
             {
                 Delete(playlistId);
@@ -69,26 +69,33 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
         }
     }
 
+    public IReadOnlyList<string> PickAlbums(IReadOnlyList<string> albumKeys, int count)
+    {
+        ArgumentNullException.ThrowIfNull(albumKeys);
+        return ReadUniqueCovers(albumKeys, count).Select(album => album.Key).ToList();
+    }
+
     public void Delete(long playlistId) => DeleteAllExcept(playlistId, keep: null);
 
     // Singles and editions of one album often share a picture, so covers are compared by content.
-    private List<Cover> ReadUniqueCovers(IReadOnlyList<string> albumKeys)
+    private List<(string Key, Cover Cover)> ReadUniqueCovers(IReadOnlyList<string> albumKeys, int count)
     {
-        var covers = new List<Cover>(MaxCovers);
-        foreach (var path in albumKeys.Select(_thumbnails.GetThumbnailPath).Where(File.Exists))
+        var albums = new List<(string Key, Cover Cover)>(count);
+        foreach (var key in albumKeys)
         {
-            if (TryRead(path) is { } read && covers.TrueForAll(cover => cover.Hash != read.Hash))
+            var path = _thumbnails.GetThumbnailPath(key);
+            if (File.Exists(path) && TryRead(path) is { } read && albums.TrueForAll(album => album.Cover.Hash != read.Hash))
             {
-                covers.Add(read);
+                albums.Add((key, read));
             }
 
-            if (covers.Count == MaxCovers)
+            if (albums.Count == count)
             {
                 break;
             }
         }
 
-        return covers;
+        return albums;
     }
 
     // One broken cover must not cost the playlist all the others.
@@ -117,8 +124,8 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
         var spiral = FibonacciSpiral.Create(images.Count);
 
         // The largest tile is about as large as a thumbnail, so nothing is blown up.
-        var unit = JpegThumbnailStore.ThumbnailWidth / spiral.Size;
-        var side = spiral.Size * unit;
+        var unit = JpegThumbnailStore.ThumbnailWidth / spiral.Height;
+        var side = spiral.Height * unit;
         var stride = side * BytesPerPixel;
         var canvas = new byte[stride * side];
         for (var i = 0; i < images.Count; i++)

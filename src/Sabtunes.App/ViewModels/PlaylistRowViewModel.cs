@@ -9,7 +9,7 @@ namespace Sabtunes.App.ViewModels;
 /// <summary>
 /// One song in the open playlist.
 /// </summary>
-public sealed partial class PlaylistRowViewModel : ObservableObject
+public sealed partial class PlaylistRowViewModel : ObservableObject, IKeyedRow
 {
     private readonly IThumbnailStore _thumbnails;
 
@@ -29,6 +29,8 @@ public sealed partial class PlaylistRowViewModel : ObservableObject
             ? "Never played"
             : string.Create(CultureInfo.CurrentCulture, $"Played {stats.PlayCount} times, last on {stats.LastPlayedUtc.ToLocalTime():d}");
     }
+
+    public required PlaylistRowKey Key { get; init; }
 
     /// <summary>Gets the row number shown (1 = first).</summary>
     public string Number { get; }

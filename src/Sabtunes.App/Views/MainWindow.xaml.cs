@@ -43,6 +43,7 @@ public partial class MainWindow : ChromeWindow
         _gridPosition = new AlbumGridPosition(AlbumGrid, viewModel);
         AlbumPeek = new AlbumPeek(this, AlbumGrid, viewModel.AlbumDetails);
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
+        _ = new PagePush(this, AlbumPanel, PlaylistPage);
         PictureSlide = new SoundPictureSlide(
             this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel));
         AlbumArt.SetLoader(this, thumbnailLoader);
@@ -92,15 +93,31 @@ public partial class MainWindow : ChromeWindow
         }
     }
 
-    // A click anywhere else unselects the albums. The grid sees to its own empty space, where a drag draws a box, and
-    // the album panel belongs to the album. A pinned album is picked by its button.
+    // A click anywhere else unselects what is selected in a list. Each list sees to its own empty space, where a drag draws
+    // a box. The album panel belongs to the selected album, and a pinned album is picked by its button.
     private void OnPressed(object sender, MouseButtonEventArgs e)
     {
-        if (AlbumGrid.SelectedItem is not null && e.OriginalSource is DependencyObject source
-            && !VisualTreeSearch.IsInside(source, AlbumGrid) && !VisualTreeSearch.IsInside(source, AlbumPanel)
+        if (e.OriginalSource is not DependencyObject source)
+        {
+            return;
+        }
+
+        if (!VisualTreeSearch.IsInside(source, AlbumPanel)
             && !(VisualTreeSearch.IsInside(source, PinBar) && source is FrameworkElement { DataContext: AlbumTileViewModel }))
         {
-            DragItems.ClearSelection(AlbumGrid);
+            UnselectIfOutside(AlbumGrid, source);
+        }
+
+        UnselectIfOutside(AlbumTrackList, source);
+        UnselectIfOutside(PlaylistTrackList, source);
+        UnselectIfOutside(QueueList, source);
+    }
+
+    private static void UnselectIfOutside(ListBox list, DependencyObject pressed)
+    {
+        if (list.SelectedItem is not null && !VisualTreeSearch.IsInside(pressed, list))
+        {
+            DragItems.ClearSelection(list);
         }
     }
 
@@ -286,6 +303,14 @@ public partial class MainWindow : ChromeWindow
         if (sender is MenuItem { DataContext: PlaylistItemViewModel playlist } item && PickedItems(item) is { Length: > 0 } items)
         {
             _viewModel.Playlists.AddToPlaylistCommand.Execute(new PlaylistAddition(playlist, items));
+        }
+    }
+
+    private void OnRateClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: Choice<int> stars } item && PickedItems(item) is { Length: > 0 } items)
+        {
+            _viewModel.Tools.Ratings.RateCommand.Execute(new SongRatingPick(items, stars.Value));
         }
     }
 

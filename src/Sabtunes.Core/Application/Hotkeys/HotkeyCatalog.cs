@@ -27,6 +27,7 @@ public static class HotkeyCatalog
         Define(HotkeyAction.Mute, Song, "Mute", "Ctrl+M", "Ctrl+Alt+End"),
         Define(HotkeyAction.Shuffle, Song, "Shuffle", "Ctrl+S", "Ctrl+Alt+Shift+PageUp"),
         Define(HotkeyAction.Repeat, Song, "Repeat", "Ctrl+R", "Ctrl+Alt+Shift+PageDown"),
+        Define(HotkeyAction.Like, Song, "Like or unlike the song that plays", "F", null),
         Define(HotkeyAction.GoToSearch, GoTo, "Search", "Ctrl+F", null),
         Define(HotkeyAction.GoToAlbums, GoTo, "Albums", "A", null),
         Define(HotkeyAction.GoToPlaylists, GoTo, "Playlists", "Ctrl+D2", null),

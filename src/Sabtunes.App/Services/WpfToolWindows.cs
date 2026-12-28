@@ -1,4 +1,5 @@
 using System.Windows;
+using Sabtunes.App.ViewModels;
 using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.ViewModels.Tags;
 using Sabtunes.App.Views.Settings;
@@ -14,14 +15,21 @@ internal sealed class WpfToolWindows : IToolWindows
 {
     private readonly Func<TagEditorViewModel> _createTagEditor;
     private readonly Func<SettingsViewModel> _getSettings;
+    private readonly Func<ListeningViewModel> _getListening;
     private readonly ThemeStudioLauncher _themeStudio;
     private TagEditorWindow? _tagEditor;
     private SettingsWindow? _settings;
+    private ScanQuestionWindow? _scanQuestion;
 
-    public WpfToolWindows(Func<TagEditorViewModel> createTagEditor, Func<SettingsViewModel> getSettings, ThemeStudioLauncher themeStudio)
+    public WpfToolWindows(
+        Func<TagEditorViewModel> createTagEditor,
+        Func<SettingsViewModel> getSettings,
+        Func<ListeningViewModel> getListening,
+        ThemeStudioLauncher themeStudio)
     {
         _createTagEditor = createTagEditor;
         _getSettings = getSettings;
+        _getListening = getListening;
         _themeStudio = themeStudio;
     }
 
@@ -67,6 +75,20 @@ internal sealed class WpfToolWindows : IToolWindows
         _settings = new SettingsWindow(_getSettings()) { Owner = Application.Current.MainWindow };
         _settings.Closed += (_, _) => _settings = null;
         _settings.Show();
+    }
+
+    public void ShowScanQuestion()
+    {
+        if (_scanQuestion is { } open)
+        {
+            open.BringForward();
+            return;
+        }
+
+        // Over the settings when they are open, where the scan button is.
+        _scanQuestion = new ScanQuestionWindow(_getListening()) { Owner = _settings ?? Application.Current.MainWindow };
+        _scanQuestion.Closed += (_, _) => _scanQuestion = null;
+        _scanQuestion.Show();
     }
 
     public void ShowThemeStudio() => _themeStudio.Show(Application.Current.MainWindow);

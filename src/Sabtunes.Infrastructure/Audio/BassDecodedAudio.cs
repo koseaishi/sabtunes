@@ -41,6 +41,18 @@ internal sealed partial class BassDecodedAudio : IDecodedAudio
 
     public bool HasFailed { get; private set; }
 
+    public bool TrySeek(TimeSpan position)
+    {
+        if (Bass.ChannelSetPosition(_handle, Bass.ChannelSeconds2Bytes(_handle, position.TotalSeconds)))
+        {
+            return true;
+        }
+
+        HasFailed = true;
+        LogStoppedEarly(_path, Bass.LastError);
+        return false;
+    }
+
     public int Read(Span<float> stereo)
     {
         var wanted = stereo.Length / StereoChannels * _channels;

@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:Sabtunes.App.Controls"
+             xmlns:playlists="clr-namespace:Sabtunes.Core.Application.Playlists;assembly=Sabtunes.Core"
              xmlns:views="clr-namespace:Sabtunes.App.Views"
              xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
              mc:Ignorable="d"
@@ -23,6 +24,15 @@
             <ContextMenu>
               <MenuItem Header="New playlist" Command="{Binding NewPlaylistCommand}" />
               <MenuItem Header="New auto-playlist" Command="{Binding NewAutoPlaylistCommand}" />
+              <MenuItem Header="Ready-made playlists" ItemsSource="{x:Static playlists:AutoPlaylistPreset.All}">
+                <MenuItem.ItemContainerStyle>
+                  <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding Name}" />
+                    <Setter Property="Command" Value="{Binding DataContext.NewFromPresetCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                    <Setter Property="CommandParameter" Value="{Binding}" />
+                  </Style>
+                </MenuItem.ItemContainerStyle>
+              </MenuItem>
               <Separator />
               <MenuItem Header="Import playlists…" Command="{Binding ImportCommand}" />
               <Separator />

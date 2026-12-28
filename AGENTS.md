@@ -6,6 +6,9 @@ After cloning, run `tools/Get-BassLibraries.ps1` once. It downloads the BASS nat
 gitignored because the BASS license does not allow redistributing them. The App build fails with a clear message until
 they are there.
 
+`tools/Get-TaggingModels.ps1` is optional. It downloads the models that hear styles, moods and instruments into
+`lib/tagging/`, gitignored for the same reason (CC BY-NC-SA). Without them moods go by genre and measured sound.
+
 ## What to read
 
 This file holds what needs judgement in every change. Before working in one of these areas, read its document too:

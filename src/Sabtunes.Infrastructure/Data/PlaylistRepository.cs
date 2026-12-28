@@ -36,6 +36,12 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
 
     private const string InsertEntrySql = "INSERT INTO playlist_entries (playlist_id, position, path) VALUES ($id, $position, $path);";
 
+    private const string SelectRemovedSql = "SELECT path FROM playlist_removed_songs WHERE playlist_id = $id;";
+
+    private const string InsertRemovedSql = "INSERT OR IGNORE INTO playlist_removed_songs (playlist_id, path) VALUES ($id, $path);";
+
+    private const string DeleteRemovedSql = "DELETE FROM playlist_removed_songs WHERE playlist_id = $id;";
+
     private const string RecordPlaySql = """
         INSERT INTO play_stats (path, play_count, last_played_ticks) VALUES ($path, 1, $ticks)
         ON CONFLICT (path) DO UPDATE SET play_count = play_count + 1, last_played_ticks = excluded.last_played_ticks;
@@ -115,7 +121,7 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
         transaction.Commit();
     }
 
-    // Entries go with it (ON DELETE CASCADE).
+    // Entries and removed songs go with it (ON DELETE CASCADE).
     public void Delete(long id) => Execute(DeletePlaylistSql, ("$id", id));
 
     public IReadOnlyList<string> GetEntryPaths(long id)
@@ -124,16 +130,21 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
         using var command = connection.CreateCommand();
         command.CommandText = SelectEntriesSql;
         command.Parameters.AddWithValue("$id", id);
-        using var reader = command.ExecuteReader();
-
-        var paths = new List<string>();
-        while (reader.Read())
-        {
-            paths.Add(reader.GetString(0));
-        }
-
-        return paths;
+        return ReadPaths(command);
     }
+
+    public IReadOnlyList<string> GetRemovedPaths(long id)
+    {
+        using var connection = _connectionFactory.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SelectRemovedSql;
+        command.Parameters.AddWithValue("$id", id);
+        return ReadPaths(command);
+    }
+
+    public void AddRemovedPath(long id, string path) => Execute(InsertRemovedSql, ("$id", id), ("$path", path));
+
+    public void ClearRemovedPaths(long id) => Execute(DeleteRemovedSql, ("$id", id));
 
     public void SetEntryPaths(long id, IReadOnlyList<string> paths)
     {
@@ -186,6 +197,18 @@ internal sealed class PlaylistRepository : IPlaylistRepository, IPlayStatsReposi
         }
 
         return stats;
+    }
+
+    private static List<string> ReadPaths(SqliteCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        var paths = new List<string>();
+        while (reader.Read())
+        {
+            paths.Add(reader.GetString(0));
+        }
+
+        return paths;
     }
 
     // A rule written by a newer version, or edited by hand into nonsense, falls back to "everything".

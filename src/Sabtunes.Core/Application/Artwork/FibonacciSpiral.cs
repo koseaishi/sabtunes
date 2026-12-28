@@ -1,21 +1,20 @@
 namespace Sabtunes.Core.Application.Artwork;
 
-
 /// <summary>
-/// Tiles with the sides of the Fibonacci sequence (1, 1, 2, 3, 5, …), winding inwards and filling a square.
+/// Tiles with the sides of the Fibonacci sequence (1, 1, 2, 3, 5, …), winding inwards.
 /// </summary>
-/// <remarks>
-/// Whole squares would fill a wide rectangle. The largest one is made narrower to leave a square; the others keep
-/// their shape.
-/// </remarks>
-/// <param name="Size">The side of the square they fill.</param>
+/// <param name="Width">The width they fill together.</param>
+/// <param name="Height">The height they fill together.</param>
 /// <param name="Tiles">The tiles, winding inwards from the largest of the sequence.</param>
-public sealed record FibonacciSpiral(int Size, IReadOnlyList<SpiralTile> Tiles)
+public sealed record FibonacciSpiral(int Width, int Height, IReadOnlyList<SpiralTile> Tiles)
 {
     // Left, top, right, bottom, and around again.
     private const int Sides = 4;
 
-    /// <summary>Lays out a number of tiles.</summary>
+    /// <summary>
+    /// Lays out a number of tiles in a square. Whole squares would fill a wide rectangle, so the largest one is made
+    /// narrower; the others keep their shape.
+    /// </summary>
     /// <param name="count">How many; at least one.</param>
     /// <returns>The layout, with the smallest tiles one unit wide.</returns>
     public static FibonacciSpiral Create(int count)
@@ -25,10 +24,29 @@ public sealed record FibonacciSpiral(int Size, IReadOnlyList<SpiralTile> Tiles)
         // Two equal squares: making only one narrower would leave nothing of it.
         return count switch
         {
-            1 => new FibonacciSpiral(1, [new SpiralTile(0, 0, 1, 1)]),
-            2 => new FibonacciSpiral(2, [new SpiralTile(0, 0, 1, 2), new SpiralTile(1, 0, 1, 2)]),
+            1 => new FibonacciSpiral(1, 1, [new SpiralTile(0, 0, 1, 1)]),
+            2 => new FibonacciSpiral(2, 2, [new SpiralTile(0, 0, 1, 2), new SpiralTile(1, 0, 1, 2)]),
             _ => Wind(count),
         };
+    }
+
+    /// <summary>Lays out a number of tiles in a wide rectangle, all of them square.</summary>
+    /// <param name="count">How many; at least one.</param>
+    /// <returns>The layout, with the smallest tiles one unit wide.</returns>
+    public static FibonacciSpiral CreateWide(int count)
+    {
+        if (count == 2)
+        {
+            return new FibonacciSpiral(2, 1, [new SpiralTile(0, 0, 1, 1), new SpiralTile(1, 0, 1, 1)]);
+        }
+
+        var square = Create(count);
+        var first = square.Tiles[0];
+        var cut = square.Height - first.Width;
+        return new FibonacciSpiral(
+            square.Width + cut,
+            square.Height,
+            [first with { Width = square.Height }, .. square.Tiles.Skip(1).Select(tile => tile with { X = tile.X + cut })]);
     }
 
     private static FibonacciSpiral Wind(int count)
@@ -70,6 +88,6 @@ public sealed record FibonacciSpiral(int Size, IReadOnlyList<SpiralTile> Tiles)
             }
         }
 
-        return new FibonacciSpiral(side, tiles);
+        return new FibonacciSpiral(side, side, tiles);
     }
 }
