@@ -223,6 +223,45 @@ public sealed class LibraryRepositoryTests : IDisposable
         Assert.Single(_repository.GetAlbumsNeedingArtwork());
     }
 
+    [Fact]
+    public void Formats_AreKeptForTracks_AndPutTogetherForAlbums()
+    {
+        _repository.UpsertTracks(
+        [
+            CreateTrack(@"C:\M\01.flac") with { Format = AudioFormats.Flac16 },
+            CreateTrack(@"C:\M\02.flac", trackNumber: 2) with { Format = AudioFormats.Flac16 },
+            CreateTrack(@"C:\M\03.mp3", trackNumber: 3) with { Format = AudioFormats.Mp3 },
+        ]);
+        _repository.RebuildAlbums(Now);
+
+        var album = Assert.Single(_repository.GetAlbums());
+        Assert.Equal(AudioFormats.Flac16 | AudioFormats.Mp3, album.Formats);
+        AudioFormats[] expected = [AudioFormats.Flac16, AudioFormats.Flac16, AudioFormats.Mp3];
+        Assert.Equal(expected, _repository.GetAlbumTracks(album.Id).Select(track => track.Format));
+        Assert.Equal(expected, _repository.GetAllTracks().OrderBy(track => track.TrackNumber).Select(track => track.Format));
+        Assert.Equal(AudioFormats.Mp3, Assert.Single(_repository.GetTracksByPath([@"C:\M\03.mp3"])).Format);
+    }
+
+    [Fact]
+    public void GetFileStamps_TrackFromBeforeFormatsWereKept_MatchesNoFile_UntilItIsReadAgain()
+    {
+        var track = CreateTrack(@"C:\M\01.flac");
+        _repository.UpsertTracks([track]);
+        using (var connection = new SqliteConnectionFactory(new StoragePaths(_directory.Path)).Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "UPDATE tracks SET format = NULL;";
+            command.ExecuteNonQuery();
+        }
+
+        Assert.NotEqual(track.SizeBytes, _repository.GetFileStamps()[track.Path].SizeBytes);
+        Assert.Equal(track, Assert.Single(_repository.GetAllTracks()));
+
+        // Also when its format turns out to be unknown: it must not be read by every scan.
+        _repository.UpsertTracks([track]);
+        Assert.Equal(new FileStamp(track.SizeBytes, track.ModifiedUtc), _repository.GetFileStamps()[track.Path]);
+    }
+
     private static Track CreateTrack(
         string path,
         string album = "Album",

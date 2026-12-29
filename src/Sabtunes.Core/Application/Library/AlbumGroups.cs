@@ -39,6 +39,7 @@ public static class AlbumGroups
         {
             AlbumSortOrder.YearNewest or AlbumSortOrder.YearOldest =>
                 album.Year > 0 ? album.Year.ToString(CultureInfo.InvariantCulture) : UnknownYear,
+            AlbumSortOrder.Format => AudioFormatNames.Of(album.Formats),
             _ => IndexOf(AlbumQuery.ArtistSortKey(album)),
         };
     }

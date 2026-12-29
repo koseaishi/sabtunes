@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using Sabtunes.App.ViewModels.Scrobbling;
 
 namespace Sabtunes.App.Views.Settings;
 
@@ -11,4 +12,7 @@ public partial class LastFmPage : UserControl
     {
         InitializeComponent();
     }
+
+    private void OnModePicked(object sender, SelectionChangedEventArgs e) =>
+        (DataContext as LastFmViewModel)?.PickModeCommand.Execute(ModeBox.SelectedItem);
 }

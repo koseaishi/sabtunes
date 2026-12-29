@@ -56,10 +56,18 @@ public sealed partial class ToListenService : IDisposable
         return ChangeAsync(() => _songs.Remove(FindAlbumPaths(tracks)));
     }
 
-    /// <summary>Takes off every album that was played.</summary>
+    /// <summary>Takes off those of some albums that were played.</summary>
+    /// <param name="albumKeys">The keys of the albums. Others stay, also when they were played.</param>
     /// <returns>A task that completes once that is stored.</returns>
-    public Task RemovePlayedAlbumsAsync() => ChangeAsync(() =>
-        _songs.Remove(ReadAlbums().Where(IsPlayed).SelectMany(album => album).Select(song => song.Path).ToList()));
+    public Task RemovePlayedAlbumsAsync(IReadOnlySet<string> albumKeys)
+    {
+        ArgumentNullException.ThrowIfNull(albumKeys);
+        return ChangeAsync(() => _songs.Remove(ReadAlbums()
+            .Where(album => albumKeys.Contains(album.Key) && IsPlayed(album))
+            .SelectMany(album => album)
+            .Select(song => song.Path)
+            .ToList()));
+    }
 
     /// <summary>Gets the saved albums.</summary>
     /// <returns>Whether each album was played, by its key.</returns>

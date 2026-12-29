@@ -45,6 +45,9 @@ public sealed class StoragePaths
     /// <summary>Gets the folder of the models that tell songs' tags. They come with the app, unlike everything else here.</summary>
     public string TaggingModels { get; init; } = Path.Join(AppContext.BaseDirectory, "tagging");
 
+    /// <summary>Gets the file the setup writes beside the program. It is missing when the app was not installed.</summary>
+    public string InstallationIdPath { get; init; } = Path.Join(AppContext.BaseDirectory, "installation-id.txt");
+
     /// <summary>Gets the user settings file path.</summary>
     public string SettingsPath { get; }
 

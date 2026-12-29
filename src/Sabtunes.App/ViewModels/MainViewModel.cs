@@ -274,7 +274,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!Albums.Contains(tile))
         {
             SearchText = "";
-            Pages.ShowEveryAlbum();
+            await Pages.ShowEveryAlbumWithAsync(tile);
             await ApplyFilterAsync();
         }
 
@@ -445,8 +445,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await _catalog.LoadAsync();
 
-        // The artist may be gone, or have another name now.
-        if (await ApplyFilterAsync() && Albums.Count == 0)
+        // The artist may be gone, or have another name now. Not when only their formats are hidden.
+        if (await ApplyFilterAsync() && Albums.Count == 0 && !await _catalog.HasArtistAsync(Pages.ShownArtist))
         {
             Pages.ShownArtist = "";
         }

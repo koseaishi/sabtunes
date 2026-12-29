@@ -4,10 +4,10 @@ Based on the un4seen BASS / BASSmix documentation and ManagedBass API docs. When
 
 ## Ownership
 
-- All BASS calls live in `Sabtunes.Infrastructure/Audio`, behind `IPlayer` (and smaller interfaces if needed, e.g. `IOutputDeviceProvider`).
-- `Core` never sees BASS types, handles or error codes. Map them to domain types (`PlaybackState`, `PlaybackError`).
-- One class owns BASS global lifetime: `Bass.Init` at startup, plugin loading (`Bass.PluginLoad` for bassflac, bassopus, bass_aac/bassalac, bassape ...), and `Bass.Free` on shutdown. It is a DI singleton.
-- Native DLLs (`bass.dll`, `bassmix.dll`, plugins) ship in the output folder, x64 only. Note the BASS license: free for non-commercial use.
+- All BASS calls live in `Sabtunes.Infrastructure/Audio`, behind `IAudioEngine`, `IOutputDevices` and `IAudioDecoder`.
+- `Core` never sees BASS types, handles or error codes. Map them to its own types (`PlayerState`, `OutputProblem`).
+- `BassRuntime` owns the global lifetime: `Bass.Init` for the no-sound device, the format plugins, and `Bass.Free` at the end. It is a DI singleton. Decoding streams and pulled mixers belong to the no-sound device, so they outlive any real one. The current device is per thread: call `BassRuntime.UseForDecoding()` before creating a stream.
+- Native DLLs (`bass.dll`, `bassmix.dll`, `basswasapi.dll`, `bassasio.dll`, plugins) ship in the output folder, x64 only. Note the BASS license: free for non-commercial use.
 
 ## Error handling
 
@@ -24,28 +24,35 @@ Based on the un4seen BASS / BASSmix documentation and ManagedBass API docs. When
 
 ## Gapless playback
 
-- Use a BASSmix mixer stream (`BassMix.CreateMixerStream`) as the single output channel. Tracks are decoding streams (`BassFlags.Decode | BassFlags.Float`) added as mixer sources.
-- Before the current source ends, have the next track's decoding stream opened and ready (pre-open on a background thread a few seconds before the end).
-- Use a mixer sync on the current source (`BassMix.ChannelSetSync` with `SyncFlags.End | SyncFlags.Mixtime`; mixer syncs are not automatically mixtime, so pass the flag explicitly). In the callback, add the pre-opened next source to the mixer (`BassMix.MixerAddChannel`) and signal the player. Nothing else.
-- Use the same output sample rate for the mixer regardless of source; let BASSmix resample.
-- Track change notifications to the UI come from the player worker after the switch, not from the callback.
+- `SourceQueue` is a mixer in queue mode (`BASS_MIXER_QUEUE`) that joins decoding streams at the exact sample. It is itself a source of the output's mixer, which never stops (`MixerNonStop`). The queue must not have `MixerNonStop`: it would put silence between two songs.
+- Do not start the next source from a `Mixtime` end sync instead. It then begins with the block that is being mixed and overlaps the end of the last song by up to a whole block.
+- The next track is opened and queued well before the current one ends. A track that needs another sample rate than the device runs at is not queued: it opens the device again when its turn comes, with a short gap.
+- An end sync without `Mixtime` tells when the end is *heard*. The UI changes tracks then, not when the end was mixed.
+- `BassPulledOutputTests` compares the joined samples with the files bit for bit. Keep it that way.
 
 ## ReplayGain and volume
 
-- Apply ReplayGain as a per-source volume (`ChannelAttribute.Volume` on the mixer source, linear gain = 10^(dB/20)) or a `BassFx` volume effect; clamp to avoid clipping using the stored peak when available.
-- Mode (off / track / album) and preamp come from options.
-- User volume is separate from ReplayGain: set it on the mixer/output, so changing it never touches per-track gain.
-- Fades (pause/stop/seek) use `Bass.ChannelSlideAttribute`, short (30–100 ms) to avoid clicks.
+- ReplayGain is the volume of a source in the queue (linear gain = 10^(dB/20)). The mode (album / track / off) is a user setting and changes what plays at once.
+- The user's volume is separate and belongs to the output. Windows output uses the channel's volume. Pulled outputs use the BASS_FX volume effect, because the other volume attributes do not slide on decoding mixers; at 1 it leaves the samples alone.
+- Fades on pause and resume are short (30–100 ms) to avoid clicks.
+- Untouched sound means: no ReplayGain and volume 1. `PlaybackVolume` holds the volume there, and only muting gets past it.
+- Leaving the Windows mixer can be much louder, because the volume set in Windows no longer counts. `SoundOutputService` raises `LoudnessRisked` before, and the player turns its volume down.
 
 ## Seeking and position
 
-- Seek with `Bass.ChannelSetPosition` on the source in bytes from `ChannelSeconds2Bytes`. For mixer sources use `BassMix.ChannelSetPosition` and reset the mixer buffer to avoid a stale tail.
+- Seek with `BassMix.ChannelSetPosition` on the source, then drop what the output has buffered.
+- Pulled mixers need `BASS_ATTRIB_MIXER_LATENCY` set to the device's latency and `MixerPositionEx`. Positions, levels and end syncs then follow what is heard. The value of the attribute in ManagedBass is out of date; use 0x15000.
 - Position for the UI: poll on a `DispatcherTimer` (100–250 ms). Do not push position from BASS callbacks.
 
 ## Output
 
-- Default: BASS default device output (DirectSound/WASAPI-shared via BASS). Exclusive WASAPI (BASSWASAPI) and ASIO (BASSASIO) are later features behind the same `IPlayer` contract.
-- Device changes (unplugged headphones) are detected and handled: pause, log, let the owner pick a device.
+- `IAudioOutput` is an opened device with a mixer. `SharedOutput` plays through Windows; `PulledOutput` lets a device fetch the samples: `WasapiDevice` (exclusive) and `AsioDevice`. BASS's own callbacks do the fetching, so none of our code runs on the audio thread.
+- Exclusive and ASIO run at the rate of the track. When the device does not take it, `SampleRates.Choose` picks the rate that loses least, and `SignalPath` says so. Never claim untouched sound without going through `SignalPath.GetChanges`.
+- Opening and closing can take seconds and runs on the thread pool, one at a time. Requests that are out of date give up (`BassAudioEngine._version`).
+- An ASIO driver belongs to the thread that loaded it, so BASSASIO gets one of its own, and only one driver is loaded at a time. All of that goes through `AsioDrivers`, which never unloads a driver while its settings window is open.
+- Some ManagedBass property setters (`BassAsio.Rate`, `BassAsio.Unicode`) throw a `BassException` instead of returning `false`.
+- `DeviceWatcher` listens to Windows. A device that is unplugged pauses the music, and nothing goes on through another one until the user presses Play. When the user picks another default device in Windows, the music follows, except with untouched sound: full volume on another device waits for Play.
+- Tests that need real outputs use the no-sound device or a fake `IPullDevice`, never the speakers.
 
 ## What needs the owner's ears
 

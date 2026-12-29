@@ -50,5 +50,14 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+
+    <DockPanel x:Name="DefaultPlayerRow" Margin="0,14,0,0" Visibility="{Binding CanBecomeDefaultPlayer, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
+      <Button DockPanel.Dock="Right" Content="{views:Phrase 'Choose…'}" VerticalAlignment="Top" Margin="16,0,0,0" Command="{Binding ChooseDefaultPlayerCommand}" />
+      <StackPanel>
+        <TextBlock Text="{views:Phrase 'Open music files with Sabtunes'}" FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
+        <TextBlock Text="{views:Phrase 'Only Windows can change that. Its settings open, and you pick Sabtunes there for your music.'}" TextWrapping="Wrap" Margin="0,2,0,0"
+                   Foreground="{DynamicResource SecondaryTextBrush}" />
+      </StackPanel>
+    </DockPanel>
   </StackPanel>
 </UserControl>

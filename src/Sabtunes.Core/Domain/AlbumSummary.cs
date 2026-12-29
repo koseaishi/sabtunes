@@ -14,4 +14,7 @@ public sealed record AlbumSummary(long Id, string Key, string AlbumArtist, strin
 {
     /// <summary>Gets how the artist's name is read, in kana, when it starts with a kanji and that is known.</summary>
     public string? ArtistReading { get; init; }
+
+    /// <summary>Gets the formats of the album's songs.</summary>
+    public AudioFormats Formats { get; init; }
 }

@@ -52,6 +52,14 @@ internal static class NativeMethods
     /// <summary>Makes <see cref="MapVirtualKey"/> give the character a key types.</summary>
     public const uint VirtualKeyToCharacter = 2;
 
+    /// <summary>Lets every process take the foreground from this one.</summary>
+    public const int AnyProcess = -1;
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool AllowSetForegroundWindow(int processId);
+
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]

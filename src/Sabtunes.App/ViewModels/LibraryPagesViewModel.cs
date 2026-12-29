@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -69,6 +70,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         AlbumPageHeaderViewModel header,
         ILogger<LibraryPagesViewModel> logger)
     {
+        ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(playlists);
         ArgumentNullException.ThrowIfNull(viewMenu);
         ArgumentNullException.ThrowIfNull(toListen);
@@ -83,6 +85,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
 
         // All live as long as the app, so the subscriptions are never removed.
         ViewMenu.ViewChanged += (_, _) => FilterChanged?.Invoke(this, EventArgs.Empty);
+        _catalog.Loaded += (_, _) => ViewMenu.OfferFormats(_catalog.Formats);
         _playlists.PropertyChanged += OnPlaylistsPropertyChanged;
         _playlists.LibraryRequested += (_, _) => ShowEveryAlbum();
         _toListen.Changed += OnListenLaterChanged;
@@ -131,6 +134,17 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         LeaveArtists();
         IsOnListenLater = false;
         ShownArtist = "";
+    }
+
+    /// <summary>Goes to the page with all albums, and has it show every format if the album would be missing otherwise.</summary>
+    /// <param name="tile">The album to be found there.</param>
+    /// <returns>A task that completes once the change is stored.</returns>
+    public Task ShowEveryAlbumWithAsync(AlbumTileViewModel tile)
+    {
+        ShowEveryAlbum();
+        return CreateFilter("").HasFormat(tile)
+            ? Task.CompletedTask
+            : _views.ChangeAsync(PageKeys.Albums, view => view with { Formats = AudioFormats.None });
     }
 
     /// <summary>Gets which albums belong in the grid.</summary>
@@ -213,7 +227,9 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(HasPlayed))]
-    private Task RemovePlayedAsync() => _toListen.RemovePlayedAlbumsAsync();
+    private Task RemovePlayedAsync(IReadOnlyList<AlbumTileViewModel>? shown) => shown is null
+        ? Task.CompletedTask
+        : _toListen.RemovePlayedAlbumsAsync(shown.Select(tile => tile.Album.Key).ToHashSet(StringComparer.Ordinal));
 
     private Task<IReadOnlyList<AlbumTileViewModel>?> FindListenLaterAsync() =>
         _catalog.FindAsync(new AlbumFilter(_filter.Search, "", _views.Get(PageKeys.ListenLater)) { IsListenLater = true });

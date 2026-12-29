@@ -104,6 +104,12 @@ public static class AlbumQuery
                 .ThenBy(item => album(item).Year)
                 .ThenBy(item => ArtistSortKey(album(item)), text)
                 .ThenBy(item => album(item).Title, text),
+            AlbumSortOrder.Format => items
+                .OrderBy(item => AudioFormatNames.RankOf(album(item).Formats))
+                .ThenBy(item => ArtistSortKey(album(item)), text)
+                .ThenBy(item => album(item).AlbumArtist, text)
+                .ThenBy(item => album(item).Year)
+                .ThenBy(item => album(item).Title, text),
             _ => items
                 .OrderBy(item => ArtistSortKey(album(item)), text)
                 .ThenBy(item => album(item).AlbumArtist, text)

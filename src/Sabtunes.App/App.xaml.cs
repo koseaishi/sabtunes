@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Hosting;
 using Sabtunes.App.Plugins;
+using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.ViewModels.Settings;
@@ -23,10 +25,12 @@ namespace Sabtunes.App;
 /// <summary>
 /// Composition root: builds the host, wires services and shows the main window.
 /// </summary>
+[SuppressMessage("Reliability", "CA1001", Justification = "WPF never disposes the application; OnExit does it.")]
 public partial class App : Application
 {
     private const string ErrorDialogTitle = "Sabtunes";
 
+    private FileHandover? _handover;
     private IHost? _host;
     private ILogger<App>? _logger;
 
@@ -37,12 +41,22 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        _handover = new FileHandover(FileHandover.NameForUser);
+        var files = e.Args.Where(File.Exists).Select(Path.GetFullPath).ToList();
+        if (files.Count > 0 && _handover.TrySend(files))
+        {
+            Shutdown();
+            return;
+        }
+
         // The host supplies DI, configuration and logging. It is not started because the app has no
         // hosted services yet; start and stop it here once one is added.
         _host = BuildHost();
         _logger = _host.Services.GetRequiredService<ILogger<App>>();
         RegisterGlobalExceptionHandlers();
         LogStarting(_logger, typeof(App).Assembly.GetName().Version?.ToString() ?? "unknown");
+
+        StartTakingFiles(_handover, files);
 
         // Before anything asks for a text.
         var preferences = _host.Services.GetRequiredService<PreferencesService>();
@@ -53,9 +67,10 @@ public partial class App : Application
         _host.Services.GetRequiredService<ThemeApplier>().Attach(Resources);
         _host.Services.GetRequiredService<PreferenceApplier>().Attach(Resources);
         _host.Services.GetRequiredService<ThemeAutoSave>().Start();
-        if (!preferences.AreChosen)
+        var welcome = _host.Services.GetRequiredService<WelcomeService>();
+        if (welcome.IsDue)
         {
-            AskForPreferences(_host.Services.GetRequiredService<GeneralViewModel>());
+            AskForPreferences(_host.Services.GetRequiredService<GeneralViewModel>(), welcome);
         }
 
         _host.Services.GetRequiredService<PlayStatsRecorder>();
@@ -67,6 +82,7 @@ public partial class App : Application
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         window.Show();
+        _ = _host.Services.GetRequiredService<FileOpening>().RunAsync(_handover.Files, window.BringForward);
         _ = _host.Services.GetRequiredService<SoundGraphExpiry>().StartAsync();
         _ = _host.Services.GetRequiredService<SongSoundService>().StartAsync();
     }
@@ -78,6 +94,7 @@ public partial class App : Application
             LogExiting(_logger, e.ApplicationExitCode);
         }
 
+        _handover?.Dispose();
         _host?.Services.GetService<ThemeService>()?.SaveActive();
 
         // Disposing the host flushes and closes the log file.
@@ -98,7 +115,17 @@ public partial class App : Application
         return builder.Build();
     }
 
-    private void AskForPreferences(GeneralViewModel viewModel)
+    // From the start on: files may come in while the user is still at the window of the first start.
+    private void StartTakingFiles(FileHandover handover, List<string> ownFiles)
+    {
+        _ = handover.ReceiveAsync(Logger);
+        if (ownFiles.Count > 0)
+        {
+            handover.Add(ownFiles);
+        }
+    }
+
+    private void AskForPreferences(GeneralViewModel viewModel, WelcomeService welcome)
     {
         // WPF takes the first window for the main one, and closing that ends the app.
         var usualMode = ShutdownMode;
@@ -112,6 +139,7 @@ public partial class App : Application
             try
             {
                 await viewModel.ConfirmAsync();
+                await welcome.FinishAsync();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

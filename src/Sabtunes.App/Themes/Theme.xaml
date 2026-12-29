@@ -57,7 +57,8 @@
     </Setter>
   </Style>
 
-  <!-- Transport buttons: a glyph from the icon font or one of PlayerIcons.xaml, no chrome -->
+  <!-- Transport buttons: a glyph from the icon font or one of PlayerIcons.xaml, no chrome. The icon itself lights up under
+       the pointer. A style based on this one that colours a button that is on keeps that colour, so a click shows at once. -->
   <Style x:Key="IconButtonStyle" TargetType="Button">
     <!-- A screen reader would otherwise read out the glyph or the icon's path data -->
     <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}, TargetNullValue=''}" />
@@ -71,15 +72,12 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Chrome" Background="Transparent" CornerRadius="999">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border x:Name="Chrome" Background="Transparent">
+            <ContentPresenter x:Name="Icon" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
-            </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+              <Setter TargetName="Icon" Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="Chrome" Property="Opacity" Value="0.4" />
@@ -88,6 +86,11 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <Style x:Key="PlayPauseButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">

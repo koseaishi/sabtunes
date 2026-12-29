@@ -10,10 +10,12 @@ public sealed class ScrobbleServiceTests : IDisposable
 {
     private static readonly LastFmException Offline = new(LastFmProblem.Temporary, "offline");
 
+    private static readonly LastFmAccount LiveAccount = FakeLastFm.Account with { IsLive = true };
+
     private readonly FakeAudioEngine _engine = new();
     private readonly PlaybackService _playback;
     private readonly InMemoryPendingScrobbles _pending = new();
-    private readonly FakeLastFm _lastFm = new() { Saved = FakeLastFm.Account };
+    private readonly FakeLastFm _lastFm = new() { Saved = LiveAccount };
     private readonly ManualTimeProvider _time = new();
     private readonly ScrobbleService _service;
 
@@ -46,6 +48,79 @@ public sealed class ScrobbleServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Play_NotLive_IsCollectedForAnHour()
+    {
+        _lastFm.Saved = FakeLastFm.Account;
+        _service.Start();
+        await _service.FlushAsync();
+
+        await PlayThroughAsync("a.flac");
+        await PlayThroughAsync("b.flac");
+        await _service.FlushAsync();
+        Assert.Empty(_lastFm.Batches);
+        Assert.Equal(3, _service.Status.WaitingCount);
+
+        // The timer looks too, but this clock does not run timers; the end of "next" does the same.
+        _time.Advance(TimeSpan.FromHours(1));
+        await _playback.PlayAsync([TestTracks.Create("last.flac")], 0);
+        await _service.FlushAsync();
+
+        Assert.Equal(["a", "next", "b", "next"], Assert.Single(_lastFm.Batches).Select(scrobble => scrobble.Title));
+        Assert.Empty(_lastFm.NowPlaying);
+    }
+
+    [Fact]
+    public async Task Play_NotLiveAfterAFailure_IsSentWithoutWaitingAnHour()
+    {
+        _lastFm.Saved = FakeLastFm.Account;
+        _lastFm.Failure = Offline;
+        _pending.Add(CreateScrobble());
+        _service.Start();
+        await _service.FlushAsync();
+        Assert.Same(Offline, _service.Status.Problem);
+
+        _lastFm.Failure = null;
+        await PlayThroughAsync("a.flac");
+        await _service.FlushAsync();
+
+        Assert.Contains("Song", _lastFm.Batches[0].Select(scrobble => scrobble.Title));
+        Assert.Null(_service.Status.Problem);
+    }
+
+    [Fact]
+    public async Task Play_NotLiveButARequestIsFull_IsSentAtOnce()
+    {
+        _lastFm.Saved = FakeLastFm.Account;
+        _service.Start();
+        await _service.FlushAsync();
+        for (var i = 0; i < ILastFmClient.BatchSize - 1; i++)
+        {
+            _pending.Add(CreateScrobble());
+        }
+
+        await PlayThroughAsync("a.flac");
+        await _service.FlushAsync();
+
+        Assert.Equal(ILastFmClient.BatchSize, _lastFm.Batches[0].Count);
+    }
+
+    [Fact]
+    public async Task SetLiveAsync_On_SendsWhatWasCollectedAndIsKeptWhenConnectingAgain()
+    {
+        _lastFm.Saved = FakeLastFm.Account;
+        _service.Start();
+        await _service.FlushAsync();
+        await PlayThroughAsync("a.flac");
+
+        await _service.SetLiveAsync(true);
+        await _service.ConnectAsync(FakeLastFm.Account with { SessionKey = "new" });
+        await _service.FlushAsync();
+
+        Assert.Equal("a", Assert.Single(Assert.Single(_lastFm.Batches)).Title);
+        Assert.True(_lastFm.Saved?.IsLive);
+    }
+
+    [Fact]
     public async Task Play_SkippedEarly_IsNotSent()
     {
         _service.Start();
@@ -72,7 +147,7 @@ public sealed class ScrobbleServiceTests : IDisposable
         await _service.FlushAsync();
 
         Assert.Equal(["a", "next", "b"], _lastFm.Batches.SelectMany(batch => batch).Select(scrobble => scrobble.Title));
-        Assert.Equal(new ScrobbleStatus(FakeLastFm.Account, WaitingCount: 0, Problem: null), _service.Status);
+        Assert.Equal(new ScrobbleStatus(LiveAccount, WaitingCount: 0, Problem: null), _service.Status);
     }
 
     [Fact]

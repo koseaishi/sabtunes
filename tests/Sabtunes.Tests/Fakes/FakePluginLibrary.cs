@@ -15,7 +15,9 @@ internal sealed class FakePluginLibrary : IPluginLibrary
 
     public List<(string Album, string ImagePath)> ChosenCovers { get; } = [];
 
-    public IReadOnlyList<string> MusicFolders => [];
+    public IReadOnlyList<string> MusicFolders { get; init; } = [];
+
+    public int ScanCount { get; private set; }
 
     public PluginTrack Add(string path, string album, string artist = "Artist")
     {
@@ -38,9 +40,7 @@ internal sealed class FakePluginLibrary : IPluginLibrary
     public Task<IReadOnlyList<PluginTrack>> GetTracksAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PluginTrack>>(Tracks);
 
-    public void RequestScan()
-    {
-    }
+    public void RequestScan() => ScanCount++;
 
     public Task SetAlbumCoverAsync(IReadOnlyList<PluginTrack> tracks, string imagePath)
     {

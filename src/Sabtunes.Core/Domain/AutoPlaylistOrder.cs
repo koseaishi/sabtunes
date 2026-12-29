@@ -28,4 +28,7 @@ public enum AutoPlaylistOrder
 
     /// <summary>Liked last first.</summary>
     RecentlyLiked,
+
+    /// <summary>By file format, the lossless ones first, then by album artist, album and track order.</summary>
+    Format,
 }

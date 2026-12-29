@@ -1,3 +1,4 @@
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Core.Application.Playlists;
@@ -76,6 +77,7 @@ public static class AutoPlaylist
         var artist = rule.Artist.Trim();
         return (rule.YearFrom is not { } from || track.Year >= from)
             && (rule.YearTo is not { } to || (track.Year > 0 && track.Year <= to))
+            && track.Format.IsAnyOf(rule.Formats)
             && (artist.Length == 0
                 || track.Artist.Contains(artist, StringComparison.OrdinalIgnoreCase)
                 || track.AlbumArtist.Contains(artist, StringComparison.OrdinalIgnoreCase))
@@ -104,7 +106,7 @@ public static class AutoPlaylist
     private static IEnumerable<Track> Sorted(IEnumerable<Track> tracks, AutoPlaylistOrder order, AutoPlaylistFacts facts)
     {
         TrackPlayStats? Stats(Track track) => facts.Stats.GetValueOrDefault(track.Path);
-        var albumOrder = StringComparer.OrdinalIgnoreCase;
+        var names = StringComparer.OrdinalIgnoreCase;
         return order switch
         {
             AutoPlaylistOrder.MostPlayed => tracks
@@ -117,12 +119,10 @@ public static class AutoPlaylist
                 .ThenByDescending(track => facts.RatingOf(track).LikedUtc ?? DateTime.MinValue),
             AutoPlaylistOrder.RecentlyLiked => tracks
                 .OrderByDescending(track => facts.RatingOf(track).LikedUtc ?? DateTime.MinValue),
-            AutoPlaylistOrder.Artist => tracks
-                .OrderBy(track => track.AlbumArtist, albumOrder)
-                .ThenBy(track => track.Year)
-                .ThenBy(track => track.Album, albumOrder)
-                .ThenBy(track => track.DiscNumber)
-                .ThenBy(track => track.TrackNumber),
+            AutoPlaylistOrder.Artist => InAlbumOrder(tracks.OrderBy(track => track.AlbumArtist, names)),
+            AutoPlaylistOrder.Format => InAlbumOrder(tracks
+                .OrderBy(track => AudioFormatNames.RankOf(track.Format))
+                .ThenBy(track => track.AlbumArtist, names)),
             _ => tracks
                 .OrderByDescending(track => AddedUtc(track, facts))
                 .ThenBy(track => track.AlbumKey, StringComparer.Ordinal)
@@ -130,6 +130,12 @@ public static class AutoPlaylist
                 .ThenBy(track => track.TrackNumber),
         };
     }
+
+    private static IEnumerable<Track> InAlbumOrder(IOrderedEnumerable<Track> tracks) => tracks
+        .ThenBy(track => track.Year)
+        .ThenBy(track => track.Album, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(track => track.DiscNumber)
+        .ThenBy(track => track.TrackNumber);
 
     private static Track[] Shuffled(IEnumerable<Track> tracks, Random random)
     {

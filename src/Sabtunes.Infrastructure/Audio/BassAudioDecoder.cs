@@ -5,8 +5,7 @@ using Sabtunes.Core.Application.Sound;
 namespace Sabtunes.Infrastructure.Audio;
 
 /// <summary>
-/// Reads music files through BASS, apart from what is playing. <see cref="BassAudioEngine"/> starts BASS and loads
-/// its format plugins, so it has to exist first.
+/// Reads music files through BASS, apart from what is playing.
 /// </summary>
 internal sealed partial class BassAudioDecoder : IAudioDecoder
 {
@@ -15,10 +14,18 @@ internal sealed partial class BassAudioDecoder : IAudioDecoder
 
     private readonly ILogger<BassAudioDecoder> _logger;
 
-    public BassAudioDecoder(ILogger<BassAudioDecoder> logger) => _logger = logger;
+    /// <summary>Initializes a new instance of the <see cref="BassAudioDecoder"/> class.</summary>
+    /// <param name="runtime">Has BASS running, which everything here depends on.</param>
+    /// <param name="logger">The logger.</param>
+    public BassAudioDecoder(BassRuntime runtime, ILogger<BassAudioDecoder> logger)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        _logger = logger;
+    }
 
     public IDecodedAudio? TryOpen(string path)
     {
+        BassRuntime.UseForDecoding();
         var handle = Bass.CreateStream(path, 0, 0, StreamFlags);
         if (handle == 0)
         {

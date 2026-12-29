@@ -1,3 +1,5 @@
+using Sabtunes.Core.Domain;
+
 namespace Sabtunes.Core.Application.Library;
 
 /// <summary>
@@ -31,6 +33,9 @@ public sealed record TrackTags
 
     /// <summary>Gets the audio duration.</summary>
     public TimeSpan Duration { get; init; }
+
+    /// <summary>Gets the file's format, or <see cref="AudioFormats.None"/> when unknown.</summary>
+    public AudioFormats Format { get; init; }
 
     /// <summary>Gets the ReplayGain track gain in dB, when tagged.</summary>
     public double? ReplayGainTrackDb { get; init; }

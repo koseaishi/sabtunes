@@ -36,6 +36,7 @@ public static class TrackFactory
             Year = Math.Max(tags.Year, 0),
             Genre = Clean(tags.Genre),
             Duration = tags.Duration,
+            Format = tags.Format,
             ReplayGainTrackDb = tags.ReplayGainTrackDb,
             ReplayGainAlbumDb = tags.ReplayGainAlbumDb,
         };

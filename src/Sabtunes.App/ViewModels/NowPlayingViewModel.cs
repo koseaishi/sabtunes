@@ -23,6 +23,10 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
     // Bumped per track, so properties read for a track the user already skipped past are dropped.
     private int _loadVersion;
 
+    // Of the track that is shown, once read.
+    private AudioProperties? _properties;
+    private string _output = "";
+
     [ObservableProperty]
     private bool _hasTrack;
 
@@ -61,12 +65,16 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         _logger = logger;
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
         _playback.TrackDetailsChanged += OnCurrentTrackChanged;
+        _playback.StateChanged += OnSignalChanged;
+        _playback.Volume.Changed += OnSignalChanged;
     }
 
     public void Dispose()
     {
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
         _playback.TrackDetailsChanged -= OnCurrentTrackChanged;
+        _playback.StateChanged -= OnSignalChanged;
+        _playback.Volume.Changed -= OnSignalChanged;
     }
 
     internal static string FormatQuality(string path, AudioProperties? properties)
@@ -82,7 +90,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         return string.Join(" · ", parts.Where(part => part.Length > 0));
     }
 
-    internal static IReadOnlyList<DetailRow> BuildDetails(Track track, AudioProperties? properties)
+    internal static IReadOnlyList<DetailRow> BuildDetails(Track track, AudioProperties? properties, string output = "")
     {
         var rows = new List<DetailRow>();
         void Add(string label, string value)
@@ -108,6 +116,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
             Add(Phrase.Of("Channels"), FormatChannels(properties.Channels));
         }
 
+        Add(Phrase.Of("Output"), output);
         Add(Phrase.Of("File size"), string.Create(CultureInfo.InvariantCulture, $"{track.SizeBytes / BytesPerMegabyte:0.0} MB"));
         Add(Phrase.Of("Track gain"), FormatGain(track.ReplayGainTrackDb));
         Add(Phrase.Of("Album gain"), FormatGain(track.ReplayGainAlbumDb));
@@ -164,6 +173,28 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
     }
 
+    // The volume changes many times while it is dragged, but seldom what there is to say about it.
+    private void OnSignalChanged(object? sender, EventArgs e)
+    {
+        var output = DescribeOutput();
+        if (_playback is { CurrentTrack: { } track, Signal: not null } && output != _output)
+        {
+            _output = output;
+            Details = BuildDetails(track, _properties, output);
+        }
+    }
+
+    private string DescribeOutput()
+    {
+        if (_playback.Signal is not { } signal)
+        {
+            return "";
+        }
+
+        var changes = SignalText.DescribeChanges(signal, _playback.Volume.Applied);
+        return changes.Length == 0 ? SignalText.DescribeOutput(signal) : $"{SignalText.DescribeOutput(signal)} ({changes})";
+    }
+
     private async Task ShowAsync(Track? track)
     {
         var version = ++_loadVersion;
@@ -187,13 +218,16 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
         // Tags are known already; show them now and fill in the stream details once read.
         Quality = FormatQuality(track.Path, null);
-        Details = BuildDetails(track, null);
+        _properties = null;
+        _output = DescribeOutput();
+        Details = BuildDetails(track, null, _output);
 
         var properties = await Task.Run(() => _propertiesReader.TryRead(track.Path));
         if (version == _loadVersion)
         {
+            _properties = properties;
             Quality = FormatQuality(track.Path, properties);
-            Details = BuildDetails(track, properties);
+            Details = BuildDetails(track, properties, _output);
         }
     }
 

@@ -1,8 +1,11 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Sabtunes.App.ViewModels;
+using Sabtunes.App.ViewModels.Plugins;
 
 namespace Sabtunes.App.Views;
 
@@ -14,6 +17,13 @@ public partial class LibraryPanel : UserControl
     /// <summary>Identifies the <see cref="IsGrid"/> property.</summary>
     public static readonly DependencyProperty IsGridProperty = DependencyProperty.Register(
         nameof(IsGrid), typeof(bool), typeof(LibraryPanel), new PropertyMetadata(false, OnIsGridChanged));
+
+    /// <summary>Identifies the <see cref="PluginEntries"/> property.</summary>
+    public static readonly DependencyProperty PluginEntriesProperty = DependencyProperty.Register(
+        nameof(PluginEntries),
+        typeof(ObservableCollection<PluginMenuEntryViewModel>),
+        typeof(LibraryPanel),
+        new PropertyMetadata(OnPluginEntriesChanged));
 
     private readonly PlaylistMorph _morph;
 
@@ -29,6 +39,18 @@ public partial class LibraryPanel : UserControl
         get => (bool)GetValue(IsGridProperty);
         set => SetValue(IsGridProperty, value);
     }
+
+    /// <summary>Gets or sets what plugins added to the menu of a playlist.</summary>
+    [SuppressMessage("Usage", "CA2227", Justification = "A property set by a binding needs a setter.")]
+    public ObservableCollection<PluginMenuEntryViewModel>? PluginEntries
+    {
+        get => (ObservableCollection<PluginMenuEntryViewModel>?)GetValue(PluginEntriesProperty);
+        set => SetValue(PluginEntriesProperty, value);
+    }
+
+    // The menu is never null: the XAML gives the list one.
+    private static void OnPluginEntriesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        PluginMenuSection.SetEntries(((LibraryPanel)d).PlaylistList.ContextMenu!, (ObservableCollection<PluginMenuEntryViewModel>?)e.NewValue);
 
     // Comes before the triggers that are bound to the property, so the old rows are still there.
     private static void OnIsGridChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((LibraryPanel)d)._morph?.Begin();

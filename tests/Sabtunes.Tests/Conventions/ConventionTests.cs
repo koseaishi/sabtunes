@@ -5,6 +5,7 @@ using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Infrastructure;
 using Sabtunes.Plugins;
+using Sabtunes.Plugins.Converter;
 using Sabtunes.Plugins.CoverSearch;
 
 namespace Sabtunes.Tests.Conventions;
@@ -19,8 +20,7 @@ public sealed partial class ConventionTests
     // Older than the limit. They may only get shorter: lower the number when one does, and never add one.
     private static readonly Dictionary<string, int> LongFiles = new()
     {
-        ["src/Sabtunes.Core/Application/Playback/PlaybackService.cs"] = 783,
-        ["src/Sabtunes.Infrastructure/Audio/BassAudioEngine.cs"] = 645,
+        ["src/Sabtunes.Core/Application/Playback/PlaybackService.cs"] = 779,
         ["tests/Sabtunes.Tests/App/MainWindowTests.cs"] = 586,
         ["tests/Sabtunes.Tests/App/SoundPictureWindowTests.cs"] = 583,
         ["tests/Sabtunes.Tests/Core/PlaybackServiceTests.cs"] = 636,
@@ -30,6 +30,7 @@ public sealed partial class ConventionTests
     [
         typeof(PlaybackService).Assembly, typeof(InfrastructureServiceCollectionExtensions).Assembly,
         typeof(MainWindow).Assembly, typeof(IPlugin).Assembly, typeof(CoverSearchViewModel).Assembly,
+        typeof(ConverterViewModel).Assembly,
     ];
 
     private static readonly string Root = FindRoot();

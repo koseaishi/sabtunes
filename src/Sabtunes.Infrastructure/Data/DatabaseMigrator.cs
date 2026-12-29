@@ -169,6 +169,12 @@ internal static class DatabaseMigrator
         DELETE FROM playlists WHERE is_to_listen = 1;
         ALTER TABLE playlists DROP COLUMN is_to_listen;
         """,
+
+        // 12 -> 13: file formats. A track without one is read again by the next scan.
+        """
+        ALTER TABLE tracks ADD COLUMN format INTEGER;
+        ALTER TABLE albums ADD COLUMN formats INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

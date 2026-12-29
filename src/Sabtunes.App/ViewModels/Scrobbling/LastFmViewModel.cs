@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Services;
+using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Scrobbling;
 
@@ -42,6 +43,9 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
     private bool _isScrobbling;
 
     [ObservableProperty]
+    private SettingChoice<bool> _mode;
+
+    [ObservableProperty]
     private bool _isAwaitingApproval;
 
     [ObservableProperty]
@@ -55,9 +59,23 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
         _scrobbling = scrobbling;
         _client = client;
         _shell = shell;
+        Modes =
+        [
+            new SettingChoice<bool>(
+                false, Phrase.Of("Batch mode"), Phrase.Of("Songs are sent together, about once an hour. Your profile does not show what is playing.")),
+            new SettingChoice<bool>(
+                true, Phrase.Of("Now playing mode"), Phrase.Of("Your profile shows what is playing, and each song is sent as soon as it counts.")),
+        ];
+        _mode = Modes[0];
         _scrobbling.StatusChanged += OnStatusChanged;
         ShowStatus();
     }
+
+    /// <summary>Gets a value indicating whether the user has to bring an API key.</summary>
+    public bool NeedsKey => _client.BuiltInApp is null;
+
+    /// <summary>Gets the ways to send plays; the value tells whether it is live.</summary>
+    public IReadOnlyList<SettingChoice<bool>> Modes { get; }
 
     public bool IsConnected => UserName is not null;
 
@@ -85,6 +103,7 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
         var status = _scrobbling.Status;
         UserName = status.Account?.UserName;
         IsScrobbling = status.Account?.IsEnabled ?? false;
+        Mode = ModeFor(status.Account?.IsLive ?? false);
         NeedsReconnect = status.Problem?.Problem == LastFmProblem.Disconnected;
 
         // The connection steps have their own messages.
@@ -100,10 +119,12 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void GetKey() => ShowPage(KeyPage);
 
-    private bool CanConnect() => !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(Secret);
+    private bool CanConnect() => !NeedsKey || HasKey();
+
+    private bool HasKey() => !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(Secret);
 
     [RelayCommand(CanExecute = nameof(CanConnect))]
-    private Task ConnectAsync() => AskForAccessAsync(new LastFmApp(ApiKey.Trim(), Secret.Trim()));
+    private Task ConnectAsync() => AskForAccessAsync(_client.BuiltInApp ?? new LastFmApp(ApiKey.Trim(), Secret.Trim()));
 
     [RelayCommand]
     private Task ReconnectAsync() => _scrobbling.Status.Account is { } account ? AskForAccessAsync(account.App) : Task.CompletedTask;
@@ -157,6 +178,21 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private Task ToggleScrobblingAsync() => _scrobbling.SetEnabledAsync(IsScrobbling);
+
+    [RelayCommand]
+    private Task PickModeAsync(SettingChoice<bool>? mode)
+    {
+        if (mode is null || mode == Mode)
+        {
+            return Task.CompletedTask;
+        }
+
+        // At once, because saving waits for a request that is under way, and the user may pick again until then.
+        Mode = mode;
+        return _scrobbling.SetLiveAsync(mode.Value);
+    }
+
+    private SettingChoice<bool> ModeFor(bool isLive) => Modes.First(mode => mode.Value == isLive);
 
     private void ShowPage(Uri page)
     {

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Settings;
 
@@ -12,6 +13,7 @@ namespace Sabtunes.App.ViewModels.Settings;
 public sealed partial class GeneralViewModel : ObservableObject
 {
     private readonly PreferencesService _preferences;
+    private readonly IDefaultPlayer _defaultPlayer;
     private readonly ILogger<GeneralViewModel> _logger;
 
     // What the texts are in, which only changes with a restart once the main window is open.
@@ -23,10 +25,12 @@ public sealed partial class GeneralViewModel : ObservableObject
 
     /// <summary>Initializes a new instance of the <see cref="GeneralViewModel"/> class.</summary>
     /// <param name="preferences">Keeps the choices.</param>
+    /// <param name="defaultPlayer">Whether music files open with Sabtunes.</param>
     /// <param name="logger">The logger.</param>
-    public GeneralViewModel(PreferencesService preferences, ILogger<GeneralViewModel> logger)
+    public GeneralViewModel(PreferencesService preferences, IDefaultPlayer defaultPlayer, ILogger<GeneralViewModel> logger)
     {
         _preferences = preferences;
+        _defaultPlayer = defaultPlayer;
         _logger = logger;
         Switches = CreateSwitches();
     }
@@ -39,6 +43,9 @@ public sealed partial class GeneralViewModel : ObservableObject
     public AppLanguage Language => AppLanguage.Find(_preferences.Current.Language);
 
     public bool NeedsRestart => Language != _shownLanguage;
+
+    /// <summary>Gets a value indicating whether to offer <see cref="ChooseDefaultPlayerCommand"/>.</summary>
+    public bool CanBecomeDefaultPlayer => _defaultPlayer.CanBecome;
 
     public IReadOnlyList<PreferenceSwitch> Switches { get; private set; }
 
@@ -55,6 +62,9 @@ public sealed partial class GeneralViewModel : ObservableObject
     /// <returns>A task that completes once they are stored.</returns>
     public Task ConfirmAsync() =>
         _preferences.ChangeAsync(preferences => preferences with { Language = AppLanguage.Find(preferences.Language).Code });
+
+    [RelayCommand]
+    private void ChooseDefaultPlayer() => _defaultPlayer.OpenWindowsSettings();
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task PickLanguageAsync(AppLanguage? language)

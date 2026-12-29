@@ -64,6 +64,12 @@ From Microsoft's Microsoft.Data.Sqlite docs (bulk insert, async, transactions):
 - Missing artwork: store nothing; the UI shows the placeholder. Do not write empty files.
 - Never block the UI on thumbnail generation; it runs in a background service, lowest priority, after the scan commits.
 
+## The Last.fm key
+
+- The API account of Sabtunes is in `lib/lastfm/app.json`: `{ "apiKey": "…", "secret": "…" }`. It is gitignored and must never be committed: the repository is public.
+- When the file is there, the build puts it into `Sabtunes.Infrastructure.dll` and users only press Connect. Without it they enter an API key of their own. After removing the file, build once with `--no-incremental`.
+- It can be read out of the built app, so treat it as an identification, not as a secret that protects anything.
+
 ## Files in general
 
 - Use `Path.Combine` / `Path.Join`, never string concatenation for paths.

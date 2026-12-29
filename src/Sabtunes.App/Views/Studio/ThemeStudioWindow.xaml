@@ -216,24 +216,7 @@
                   Command="{Binding DataContext.UseThemeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                   CommandParameter="{Binding}" ToolTip="{views:Phrase 'Use this theme'}">
             <StackPanel>
-              <Border Height="58" CornerRadius="8" Background="{Binding Background, Converter={StaticResource ColorToBrush}}" Padding="12,8">
-                <StackPanel>
-                  <TextBlock Text="Aa  Sabtunes" FontSize="17" FontWeight="Bold" Foreground="{Binding Foreground, Converter={StaticResource ColorToBrush}}" />
-                  <Border Height="4" Width="46" CornerRadius="2" Margin="0,6,0,0" HorizontalAlignment="Left" Background="{Binding Accent, Converter={StaticResource ColorToBrush}}" />
-                </StackPanel>
-              </Border>
-              <ItemsControl ItemsSource="{Binding Swatches}" Margin="0,8,0,0">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate>
-                    <UniformGrid Rows="1" />
-                  </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Border Height="10" Margin="0,0,3,0" CornerRadius="3" Background="{Binding Converter={StaticResource ColorToBrush}}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <views:ThemePreview />
               <TextBlock Text="{Binding Name}" Margin="0,8,0,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
             </StackPanel>
           </Button>

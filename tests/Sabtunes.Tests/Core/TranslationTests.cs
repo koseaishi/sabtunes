@@ -6,6 +6,7 @@ using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Application.Hotkeys;
 using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Plugins.Converter;
 using Sabtunes.Plugins.CoverSearch;
 
 namespace Sabtunes.Tests.Core;
@@ -15,25 +16,52 @@ namespace Sabtunes.Tests.Core;
 /// </summary>
 public sealed partial class TranslationTests
 {
-    private const string PluginFolder = "Sabtunes.Plugins.CoverSearch";
+    private const string CoverSearchFolder = "Sabtunes.Plugins.CoverSearch";
+    private const string ConverterFolder = "Sabtunes.Plugins.Converter";
+    private const string SetupFolder = "Sabtunes.Setup";
     private const int RussianFormCount = 3;
 
     private static readonly string[] ShownManifestParts = ["name", "description"];
 
     // Names, which stay as they are.
-    private static readonly HashSet<string> Untranslated = ["Sabtunes", "Aa  Sabtunes", "MusicBee"];
+    private static readonly HashSet<string> Untranslated =
+    [
+        "Sabtunes", "Aa  Sabtunes", "MusicBee",
+        "FLAC", "ALAC", "WAV", "AIFF", "DSD", "APE", "WavPack", "WMA Lossless", "MP3", "AAC", "Ogg Vorbis", "Opus", "WMA",
+    ];
 
     public static TheoryData<string> Languages => new(AppLanguage.All.Except([AppLanguage.English]).Select(language => language.Code));
 
     [Theory]
     [MemberData(nameof(Languages))]
     public void App_IsTranslated(string language) => AssertComplete(
-        Phrase.Book.GetAll(language), FindPhrases(path => !path.Contains(PluginFolder, StringComparison.Ordinal)).Concat(CatalogPhrases()), language);
+        Phrase.Book.GetAll(language), FindPhrases(IsOfApp).Concat(CatalogPhrases()), language);
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Setup_IsTranslated(string language)
+    {
+        var translations = JsonSerializer.Deserialize<Dictionary<string, string>>(
+            File.ReadAllText(Path.Join(FindSource(), SetupFolder, $"phrases.{language}.json")))!;
+
+        AssertComplete(
+            translations.ToDictionary(pair => pair.Key, pair => new[] { pair.Value }),
+            FindPhrases(path => path.Contains(SetupFolder, StringComparison.Ordinal)),
+            language);
+    }
 
     [Theory]
     [MemberData(nameof(Languages))]
     public void CoverSearch_IsTranslated(string language) => AssertComplete(
-        CoverPhrase.Book.GetAll(language), FindPhrases(path => path.Contains(PluginFolder, StringComparison.Ordinal)), language);
+        CoverPhrase.Book.GetAll(language), FindPhrases(path => path.Contains(CoverSearchFolder, StringComparison.Ordinal)), language);
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Converter_IsTranslated(string language) => AssertComplete(
+        ConverterPhrase.Book.GetAll(language),
+        FindPhrases(path => path.Contains(ConverterFolder, StringComparison.Ordinal))
+            .Concat(TargetFormat.All.SelectMany(format => new[] { format.EnglishName, format.EnglishDescription })),
+        language);
 
     [Fact]
     public void Views_HaveNoTextWithoutATranslation()
@@ -45,6 +73,9 @@ public sealed partial class TranslationTests
 
         Assert.Empty(bare.ToList());
     }
+
+    private static bool IsOfApp(string path) =>
+        !new[] { CoverSearchFolder, ConverterFolder, SetupFolder }.Any(folder => path.Contains(folder, StringComparison.Ordinal));
 
     private static void AssertComplete(IReadOnlyDictionary<string, string[]> translations, IEnumerable<string> phrases, string language)
     {
@@ -94,18 +125,20 @@ public sealed partial class TranslationTests
         .. ThemeCatalog.Parameters.SelectMany(parameter => parameter.Choices).Select(choice => choice.English),
         .. HotkeyCatalog.All.SelectMany(hotkey => new[] { hotkey.Group, hotkey.Title }),
         .. AutoPlaylistPreset.All.Select(preset => preset.English),
-        .. AlbumSortOption.All.SelectMany(option => new[] { option.AlbumHint, option.ArtistHint }),
+        .. AlbumSortOption.All.SelectMany(option => new[] { option.AlbumHint, option.ArtistHint }).OfType<string>(),
+        .. FormatChoices.All.Select(choice => choice.English),
         .. AutoRuleEditorViewModel.MoodChoices.Select(choice => choice.English),
         .. AutoRuleEditorViewModel.OrderChoices.Select(choice => choice.English),
         .. AutoRuleEditorViewModel.PlayChoices.Select(choice => choice.English),
         .. AutoRuleEditorViewModel.StarChoices.Concat(SongRatingsViewModel.StarChoices).Where(choice => choice.Value == 0).Select(choice => choice.English),
         "Title", "Artist", "Album artist", "Album", "Genre", "Year", "Track number", "Disc number",
-        .. DescribePlugin(),
+        .. DescribePlugin(CoverSearchFolder),
+        .. DescribePlugin(ConverterFolder),
     ];
 
-    private static List<string> DescribePlugin()
+    private static List<string> DescribePlugin(string folder)
     {
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Join(FindSource(), PluginFolder, "plugin.json")));
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Join(FindSource(), folder, "plugin.json")));
         return ShownManifestParts.Select(name => manifest.RootElement.GetProperty(name).GetString() ?? "").ToList();
     }
 

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Tags;
-using Sabtunes.Infrastructure.Audio;
 using Sabtunes.Infrastructure.Tags;
 
 namespace Sabtunes.Tests.Infrastructure;
@@ -11,8 +11,6 @@ namespace Sabtunes.Tests.Infrastructure;
 [Collection(BassTests.Name)]
 public sealed class TagLibTagStoreTests : IDisposable
 {
-    private const int NoSoundDevice = 0;
-
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 4, 5];
 
@@ -185,10 +183,11 @@ public sealed class TagLibTagStoreTests : IDisposable
     [Fact]
     public async Task Write_WhileTheSongPlays_PlaybackCarriesOn()
     {
-        using var engine = new BassAudioEngine(NullLogger<BassAudioEngine>.Instance, NoSoundDevice);
+        using var bass = new BassTestEngine();
+        var engine = bass.Engine;
         var path = WriteSong("song.wav");
         Assert.True(engine.TryOpen(path, 0, out var track, out _));
-        Assert.True(engine.Play(track, TimeSpan.Zero));
+        Assert.Equal(PlayOutcome.Started, await engine.PlayAsync(track, TimeSpan.Zero));
 
         _store.Write(path, Edit(TagField.Title, "Other"));
 

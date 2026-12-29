@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Scrobbling;
 
@@ -13,28 +14,33 @@ namespace Sabtunes.Infrastructure.Scrobbling;
 /// <summary>
 /// <see cref="ILastFmClient"/> over the Last.fm web API 2.0.
 /// </summary>
-internal sealed class LastFmClient : ILastFmClient, IDisposable
+internal sealed partial class LastFmClient : ILastFmClient, IDisposable
 {
+    private const string BuiltInAppName = "lastfm-app.json";
     private const string UserAgent = "Sabtunes/1.0";
     private const string ErrorProperty = "error";
     private const string UnreachableMessage = "Last.fm cannot be reached right now.";
 
+    private static readonly JsonSerializerOptions AppFileOptions = new(JsonSerializerDefaults.Web);
     private static readonly Uri Endpoint = new("https://ws.audioscrobbler.com/2.0/");
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ConnectionLifetime = TimeSpan.FromMinutes(10);
 
     private readonly HttpClient _http;
 
-    public LastFmClient()
-        : this(new SocketsHttpHandler { PooledConnectionLifetime = ConnectionLifetime })
+    public LastFmClient(ILogger<LastFmClient> logger)
+        : this(new SocketsHttpHandler { PooledConnectionLifetime = ConnectionLifetime }, logger)
     {
     }
 
-    internal LastFmClient(HttpMessageHandler handler)
+    internal LastFmClient(HttpMessageHandler handler, ILogger<LastFmClient> logger)
     {
+        BuiltInApp = ReadBuiltInApp(logger);
         _http = new HttpClient(handler) { Timeout = RequestTimeout };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
     }
+
+    public LastFmApp? BuiltInApp { get; }
 
     public void Dispose() => _http.Dispose();
 
@@ -83,6 +89,27 @@ internal sealed class LastFmClient : ILastFmClient, IDisposable
         return ReadIgnoredCount(answer.RootElement);
     }
 
+    /// <summary>Reads an API account from its file.</summary>
+    /// <param name="file">JSON with "apiKey" and "secret".</param>
+    /// <param name="logger">Told when the file is damaged.</param>
+    /// <returns>The account, or <see langword="null"/> when the file is damaged or one of the two is empty.</returns>
+    internal static LastFmApp? ReadApp(Stream file, ILogger<LastFmClient> logger)
+    {
+        try
+        {
+            var app = JsonSerializer.Deserialize<LastFmApp>(file, AppFileOptions);
+            return string.IsNullOrWhiteSpace(app?.ApiKey) || string.IsNullOrWhiteSpace(app.Secret)
+                ? null
+                : new LastFmApp(app.ApiKey.Trim(), app.Secret.Trim());
+        }
+        catch (JsonException)
+        {
+            // Without details, which could quote the secret.
+            LogBuiltInAppDamaged(logger);
+            return null;
+        }
+    }
+
     /// <summary>Signs a request: every parameter in byte order of its name, then the secret, hashed.</summary>
     /// <param name="parameters">The parameters, without "format".</param>
     /// <param name="secret">The shared secret.</param>
@@ -97,6 +124,12 @@ internal sealed class LastFmClient : ILastFmClient, IDisposable
         }
 
         return Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(text.Append(secret).ToString()))).ToLowerInvariant();
+    }
+
+    private static LastFmApp? ReadBuiltInApp(ILogger<LastFmClient> logger)
+    {
+        using var file = typeof(LastFmClient).Assembly.GetManifestResourceStream(BuiltInAppName);
+        return file is null ? null : ReadApp(file, logger);
     }
 
     private static Dictionary<string, string> Describe(Scrobble scrobble, string suffix)
@@ -210,6 +243,9 @@ internal sealed class LastFmClient : ILastFmClient, IDisposable
 
     private static string ReadText(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text ? text : throw NotUnderstood();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The built-in Last.fm account is damaged; users need an API key of their own")]
+    private static partial void LogBuiltInAppDamaged(ILogger logger);
 
     private static LastFmException NotUnderstood() => new(LastFmProblem.Temporary, Phrase.Of("Last.fm gave an answer Sabtunes does not understand."));
 }

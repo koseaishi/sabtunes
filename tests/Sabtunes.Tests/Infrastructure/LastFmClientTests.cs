@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http;
+using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
 using Sabtunes.Core.Application.Scrobbling;
 using Sabtunes.Infrastructure.Scrobbling;
 using Sabtunes.Tests.Fakes;
@@ -13,7 +15,7 @@ public sealed class LastFmClientTests : IDisposable
 
     public LastFmClientTests()
     {
-        _client = new LastFmClient(_handler);
+        _client = new LastFmClient(_handler, NullLogger<LastFmClient>.Instance);
     }
 
     public void Dispose()
@@ -29,6 +31,19 @@ public sealed class LastFmClientTests : IDisposable
 
         // MD5 of "api_keykmethodmtrackésecret".
         Assert.Equal("50bb5cb9a762682cfafc73a912038401", signature);
+    }
+
+    [Theory]
+    [InlineData("""{ "apiKey": "key", "secret": "secret" }""", true)]
+    [InlineData("""{ "apiKey": " key ", "secret": "secret\n" }""", true)]
+    [InlineData("""{ "apiKey": "", "secret": "secret" }""", false)]
+    [InlineData("""{ "apiKey": "key", "secret": "secret", }""", false)]
+    [InlineData("", false)]
+    public void ReadApp_File_CountsOnlyWhenComplete(string json, bool isComplete)
+    {
+        using var file = new MemoryStream(Encoding.UTF8.GetBytes(json));
+
+        Assert.Equal(isComplete ? FakeLastFm.App : null, LastFmClient.ReadApp(file, NullLogger<LastFmClient>.Instance));
     }
 
     [Fact]

@@ -26,6 +26,8 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<IFolderPicker, WpfFolderPicker>();
         services.AddSingleton<ICoverFilePicker, WpfCoverFilePicker>();
         services.AddSingleton<IShell, WindowsShell>();
+        services.AddSingleton<IDefaultPlayer, WindowsDefaultPlayer>();
+        services.AddSingleton<FileOpening>();
         services.AddSingleton<INameReader, WindowsNameReader>();
         services.AddSingleton<ThumbnailImageLoader>();
         services.AddSingleton<SoundViewModel>();
@@ -71,6 +73,7 @@ internal static class ViewServiceCollectionExtensions
     private static IServiceCollection AddSettingsPages(this IServiceCollection services)
     {
         services.AddSingleton<GeneralViewModel>();
+        services.AddSingleton<SoundOutputViewModel>();
         services.AddSingleton<ImportViewModel>();
         services.AddSingleton<AppearanceViewModel>();
         services.AddSingleton<HotkeysViewModel>();

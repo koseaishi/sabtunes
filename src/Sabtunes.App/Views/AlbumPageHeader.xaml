@@ -30,7 +30,7 @@
         </Button.Style>
       </Button>
       <Button x:Name="RemovePlayedButton" Style="{StaticResource IconButtonStyle}" Content="&#xE73E;" ToolTip="{views:Phrase 'Remove the albums you have played'}" ToolTipService.ShowOnDisabled="True"
-              Command="{Binding Pages.RemovePlayedCommand}"
+              Command="{Binding Pages.RemovePlayedCommand}" CommandParameter="{Binding Albums}"
               Visibility="{Binding Pages.IsOnListenLater, Converter={StaticResource BoolToVisibility}}" />
       <views:ViewMenuButton x:Name="ViewMenu" DataContext="{Binding Pages.ViewMenu}" />
       <Button x:Name="CloseButton" Content="&#xE711;" FontSize="11" ToolTip="{views:Phrase 'Show all albums'}" Command="{Binding Playlists.ShowLibraryCommand}">
@@ -59,6 +59,7 @@
                   <Condition Binding="{Binding Pages.IsOnListenLater}" Value="True" />
                   <Condition Binding="{Binding Albums.Count}" Value="0" />
                   <Condition Binding="{Binding SearchText}" Value="" />
+                  <Condition Binding="{Binding Pages.ViewMenu.IsFiltered}" Value="False" />
                 </MultiDataTrigger.Conditions>
                 <Setter Property="Text" Value="{views:Phrase 'Nothing saved. Right-click an album and pick Save to listen later.'}" />
               </MultiDataTrigger>

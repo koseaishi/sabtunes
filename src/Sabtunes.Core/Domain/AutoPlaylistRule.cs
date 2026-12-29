@@ -23,6 +23,9 @@ public sealed record AutoPlaylistRule
     /// <summary>Gets tags, separated by commas, all of which the song must have; empty for any.</summary>
     public string Tags { get; init; } = "";
 
+    /// <summary>Gets the file formats of which the song must have one; <see cref="AudioFormats.None"/> for any.</summary>
+    public AudioFormats Formats { get; init; }
+
     /// <summary>Gets the mood the songs must have.</summary>
     public SongMood Mood { get; init; } = SongMood.Any;
 

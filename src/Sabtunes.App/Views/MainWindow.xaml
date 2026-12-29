@@ -176,10 +176,75 @@
           <Setter Property="Content" Value="&#xEB52;" />
           <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
         </DataTrigger>
+        <!-- Its filled shape already shows the state -->
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding IsLiked}" Value="True" />
+            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+          </MultiDataTrigger.Conditions>
+          <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
+        </MultiDataTrigger>
       </Style.Triggers>
     </Style>
 
-    <!-- At the end of a song's row: its stars as a number, and its heart. An empty heart shows only under the pointer. -->
+    <!-- The heart in a song's row. An empty one shows only under the pointer. -->
+    <Style x:Key="RowHeartStyle" TargetType="Button" BasedOn="{StaticResource HeartButtonStyle}">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Margin" Value="4,0,0,0" />
+      <Setter Property="Opacity" Value="0" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+          <Setter Property="Opacity" Value="1" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsLiked}" Value="True">
+          <Setter Property="Opacity" Value="1" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A star to click. The content is a StarStep. -->
+    <Style x:Key="StarButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Content" Value="&#xE734;" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsFilled}" Value="True">
+          <Setter Property="Content" Value="&#xE735;" />
+          <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+        <!-- Its filled shape already shows the state -->
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding IsFilled}" Value="True" />
+            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+          </MultiDataTrigger.Conditions>
+          <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
+        </MultiDataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- All five stars, to click. The content is a RatedSongViewModel. -->
+    <DataTemplate x:Key="StarsToClickTemplate" DataType="{x:Type vm:RatedSongViewModel}">
+      <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:StarStep}">
+            <Button Style="{StaticResource StarButtonStyle}" ToolTip="{Binding Tip}"
+                    Command="{Binding DataContext.RateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Number}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </DataTemplate>
+
+    <!-- At the end of a song's row: its stars as a number, and its heart -->
     <DataTemplate x:Key="RowRatingTemplate" DataType="{x:Type vm:RatedSongViewModel}">
       <StackPanel Orientation="Horizontal">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasStars, Converter={StaticResource BoolToVisibility}}">
@@ -188,15 +253,54 @@
                      Visibility="{DynamicResource StarsVisibility}"
                      Foreground="{DynamicResource SecondaryTextBrush}" />
         </StackPanel>
-        <Button x:Name="Heart" Style="{StaticResource HeartButtonStyle}" Width="26" Height="26" FontSize="13" Margin="4,0,0,0" Opacity="0" />
+        <Button Style="{StaticResource RowHeartStyle}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <!-- The same in the album panel, where the pointer on the number unfolds all five stars, to the left over the title.
+         A canvas lets them out of their place without changing the row. The short wait is for a pointer that only passes by. -->
+    <DataTemplate x:Key="AlbumRowRatingTemplate" DataType="{x:Type vm:RatedSongViewModel}">
+      <StackPanel Orientation="Horizontal">
+        <Grid x:Name="StarSpot" Width="30" Height="26" Background="Transparent" Visibility="{DynamicResource StarsVisibility}">
+          <StackPanel x:Name="StarCount" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0">
+            <TextBlock Text="{Binding StarsText}" Foreground="{DynamicResource SecondaryTextBrush}"
+                       Visibility="{Binding HasStars, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock x:Name="StarGlyph" Text="&#xE734;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="2,0,0,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+          </StackPanel>
+          <Canvas>
+            <Border x:Name="StarPicker" Canvas.Right="0" Canvas.Top="-2" Padding="4,0" CornerRadius="15" Background="{DynamicResource ControlBackgroundBrush}"
+                    Visibility="Collapsed">
+              <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StarsToClickTemplate}" />
+            </Border>
+          </Canvas>
+        </Grid>
+        <Button Style="{StaticResource RowHeartStyle}" />
       </StackPanel>
       <DataTemplate.Triggers>
         <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-          <Setter TargetName="Heart" Property="Opacity" Value="1" />
+          <Setter TargetName="StarCount" Property="Opacity" Value="1" />
         </DataTrigger>
-        <DataTrigger Binding="{Binding IsLiked}" Value="True">
-          <Setter TargetName="Heart" Property="Opacity" Value="1" />
+        <DataTrigger Binding="{Binding HasStars}" Value="True">
+          <Setter TargetName="StarCount" Property="Opacity" Value="1" />
+          <Setter TargetName="StarGlyph" Property="Text" Value="&#xE735;" />
         </DataTrigger>
+        <Trigger SourceName="StarSpot" Property="IsMouseOver" Value="True">
+          <Trigger.EnterActions>
+            <BeginStoryboard x:Name="UnfoldStars">
+              <Storyboard>
+                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="StarPicker" Storyboard.TargetProperty="Visibility">
+                  <DiscreteObjectKeyFrame KeyTime="0:0:0.25" Value="{x:Static Visibility.Visible}" />
+                </ObjectAnimationUsingKeyFrames>
+                <DoubleAnimation Storyboard.TargetName="StarPicker" Storyboard.TargetProperty="Opacity" From="0" To="1"
+                                 BeginTime="0:0:0.25" Duration="0:0:0.18" />
+              </Storyboard>
+            </BeginStoryboard>
+          </Trigger.EnterActions>
+          <Trigger.ExitActions>
+            <RemoveStoryboard BeginStoryboardName="UnfoldStars" />
+          </Trigger.ExitActions>
+        </Trigger>
       </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -204,32 +308,7 @@
     <DataTemplate x:Key="NowPlayingRatingTemplate" DataType="{x:Type vm:RatedSongViewModel}">
       <StackPanel Orientation="Horizontal">
         <Button Style="{StaticResource HeartButtonStyle}" Width="30" Height="30" FontSize="16" Margin="0,0,8,0" />
-        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" Visibility="{DynamicResource StarsVisibility}">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" />
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate DataType="{x:Type vm:StarStep}">
-              <Button Width="24" Height="30" FontSize="14" ToolTip="{Binding Tip}"
-                      Command="{Binding DataContext.RateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Number}">
-                <Button.Style>
-                  <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
-                    <Setter Property="Content" Value="&#xE734;" />
-                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsFilled}" Value="True">
-                        <Setter Property="Content" Value="&#xE735;" />
-                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Button.Style>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource StarsToClickTemplate}" Visibility="{DynamicResource StarsVisibility}" />
       </StackPanel>
     </DataTemplate>
 
@@ -316,6 +395,22 @@
                    Foreground="{DynamicResource SecondaryTextBrush}" />
         <TextBlock DockPanel.Dock="Right" Text="&#xE895;" FontFamily="{StaticResource IconFont}" Margin="16,0,6,0" VerticalAlignment="Center"
                    Foreground="{DynamicResource AccentBrush}" Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Why there is no sound. A click opens the settings, where the device can be changed. -->
+        <StackPanel x:Name="OutputNotice" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0">
+          <StackPanel.Style>
+            <Style TargetType="StackPanel">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Player.OutputNotice}" Value="">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </StackPanel.Style>
+          <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+          <TextBlock Text="{Binding Player.OutputNotice}" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"
+                     views:TextLink.Command="{Binding Tools.OpenSettingsCommand}" />
+        </StackPanel>
 
         <!-- Hearing the songs for moods, in the background -->
         <StackPanel x:Name="ListeningStatus" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0" Background="Transparent"
@@ -463,8 +558,9 @@
                               MarkerBrush="{DynamicResource SliderKnobBrush}"
                               Cursor="Hand"
                               Focusable="False"
+                              IsEnabled="{Binding CanChangeVolume}"
                               AutomationProperties.Name="{views:Phrase 'Volume'}"
-                              ToolTip="{views:Phrase 'Volume'}" />
+                              ToolTip="{Binding VolumeHint}" ToolTipService.ShowOnDisabled="True" />
 
         <!-- Shuffle, repeat and the audio picture: in the accent colour when on. Everywhere, a right click on a button that
              goes through states goes the other way; with two states that is the same as a left click. -->
@@ -611,6 +707,7 @@
       <!-- Playlists panel: opened with its button in the toolbar -->
       <views:LibraryPanel x:Name="LibraryPanel" Grid.Column="0" DataContext="{Binding Playlists}"
                           IsGrid="{Binding Data.Layout.IsPlaylistGrid, Source={StaticResource Root}}"
+                          PluginEntries="{Binding Data.Tools.Plugins.PlaylistEntries, Source={StaticResource Root}}"
                           Width="{DynamicResource LibraryPanelWidth}"
                           Visibility="{DynamicResource LibraryPanelVisibility}" />
 
@@ -759,7 +856,7 @@
                     </StackPanel>
 
                     <views:RatedSong Grid.Column="2" Margin="8,0,0,0" Path="{Binding Track.Path, Mode=OneTime}" Ratings="{Binding Data.Tools.Ratings, Source={StaticResource Root}}"
-                                     ContentTemplate="{StaticResource RowRatingTemplate}" VerticalAlignment="Center" />
+                                     ContentTemplate="{StaticResource AlbumRowRatingTemplate}" VerticalAlignment="Center" ClipToBounds="False" />
 
                     <TextBlock Grid.Column="3" Text="{Binding Duration, Mode=OneTime}" Margin="12,0,0,0"
                                Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
@@ -984,6 +1081,11 @@
                   <TextBlock Text="{views:Phrase 'Tags (all of them, with commas)'}" Style="{StaticResource RuleLabelStyle}" />
                   <TextBox HorizontalAlignment="Left" Width="190" Text="{Binding RuleEditor.Tags, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="{views:Phrase 'Styles, moods and instruments Sabtunes hears in the songs, such as: piano, relaxing'}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource RuleFieldStyle}">
+                  <TextBlock Text="{views:Phrase 'Format'}" Style="{StaticResource RuleLabelStyle}" />
+                  <ComboBox x:Name="RuleFormats" HorizontalAlignment="Left" Width="140" ItemsSource="{x:Static vm:FormatChoices.All}" DisplayMemberPath="Label"
+                            SelectedItem="{Binding RuleEditor.Formats}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
                   <TextBlock Text="{views:Phrase 'Mood'}" Style="{StaticResource RuleLabelStyle}" />

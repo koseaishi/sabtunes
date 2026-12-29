@@ -42,4 +42,8 @@ public sealed class TrackFactoryTests
         Assert.Equal(File.Stamp.SizeBytes, track.SizeBytes);
         Assert.Equal(File.Stamp.ModifiedUtc, track.ModifiedUtc);
     }
+
+    [Fact]
+    public void Create_CopiesTheFormat() =>
+        Assert.Equal(AudioFormats.Alac, TrackFactory.Create(File, new TrackTags { Format = AudioFormats.Alac }).Format);
 }

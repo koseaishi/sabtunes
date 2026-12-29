@@ -22,6 +22,9 @@ public sealed class PluginMenus
     /// <summary>Gets the entries for right-clicked songs.</summary>
     public ObservableCollection<PluginMenuEntryViewModel> TrackEntries { get; } = [];
 
+    /// <summary>Gets the entries for a right-clicked playlist.</summary>
+    public ObservableCollection<PluginMenuEntryViewModel> PlaylistEntries { get; } = [];
+
     /// <summary>Gets the buttons on the plugins page.</summary>
     public ObservableCollection<PluginMenuEntryViewModel> PageEntries { get; } = [];
 
@@ -37,7 +40,7 @@ public sealed class PluginMenus
     /// <param name="pluginId">The plugin.</param>
     public void RemoveAll(string pluginId)
     {
-        foreach (var entries in new[] { AlbumEntries, TrackEntries, PageEntries })
+        foreach (var entries in new[] { AlbumEntries, TrackEntries, PlaylistEntries, PageEntries })
         {
             foreach (var entry in entries.Where(entry => entry.PluginId == pluginId).ToList())
             {
@@ -50,6 +53,7 @@ public sealed class PluginMenus
     {
         PluginMenu.Albums => AlbumEntries,
         PluginMenu.Tracks => TrackEntries,
+        PluginMenu.Playlists => PlaylistEntries,
         PluginMenu.Plugin => PageEntries,
         _ => throw new ArgumentOutOfRangeException(nameof(menu), menu, "There is no such menu."),
     };

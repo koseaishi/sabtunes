@@ -13,4 +13,7 @@ public enum PluginMenu
 
     /// <summary>As a button beside the plugin on the plugins page, for what concerns no particular song.</summary>
     Plugin,
+
+    /// <summary>When right-clicking a playlist; the plugin gets all its songs.</summary>
+    Playlists,
 }

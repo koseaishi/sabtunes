@@ -1,5 +1,5 @@
 <!--
-  The icons of the player bar and the album panel: outlines on a 24 x 24 grid, filled with the button's text colour by PlayerIconTemplate.
+  The icons of the player bar and the album panel: outlines on a 24 x 24 grid, filled with the text colour around them by PlayerIconTemplate.
   One side of every upright and level line is on whole pixels at the default sizes: 24 for play and pause, 20 for the rest.
   Each is centred on the grid, except play: a triangle's weight is on its flat side, so it sits a little to the right.
 -->
@@ -23,7 +23,7 @@
     <Viewbox Width="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}"
              Height="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Button}}">
       <Canvas Width="24" Height="24">
-        <Path Data="{Binding}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+        <Path Data="{Binding}" Fill="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
       </Canvas>
     </Viewbox>
   </DataTemplate>

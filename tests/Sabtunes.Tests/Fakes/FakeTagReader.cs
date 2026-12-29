@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Tests.Fakes;
 
@@ -15,6 +16,9 @@ internal sealed class FakeTagReader : ITagReader
     /// <summary>Gets the tags to return for a path instead of the default ones.</summary>
     public ConcurrentDictionary<string, TrackTags> Tags { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Gets or sets what tells the format of a file.</summary>
+    public Func<string, AudioFormats> FormatOf { get; set; } = _ => AudioFormats.None;
+
     public TrackTags Read(string path)
     {
         ReadPaths.Add(path);
@@ -28,11 +32,12 @@ internal sealed class FakeTagReader : ITagReader
             throw new FormatException("damaged frame");
         }
 
-        return Tags.TryGetValue(path, out var tags) ? tags : new TrackTags
+        var tags = Tags.TryGetValue(path, out var known) ? known : new TrackTags
         {
             Title = Path.GetFileNameWithoutExtension(path),
             Artist = "Artist",
             Album = "Album",
         };
+        return tags with { Format = FormatOf(path) };
     }
 }

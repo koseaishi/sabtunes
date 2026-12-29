@@ -14,6 +14,9 @@ public sealed record UserSettings
     /// <summary>Gets what the user was asked at the first start, or <see langword="null"/> before that.</summary>
     public Preferences? Preferences { get; init; }
 
+    /// <summary>Gets the installations whose first start this user has seen; see <see cref="WelcomeService"/>.</summary>
+    public IReadOnlyList<string> WelcomedInstallations { get; init; } = [];
+
     /// <summary>Gets the library folders.</summary>
     public IReadOnlyList<string> MusicFolders { get; init; } = [];
 
@@ -22,6 +25,9 @@ public sealed record UserSettings
 
     /// <summary>Gets the volume, from 0 to 1.</summary>
     public double Volume { get; init; } = DefaultVolume;
+
+    /// <summary>Gets the output device and what may change the sound.</summary>
+    public SoundSettings Sound { get; init; } = new();
 
     /// <summary>Gets what plays once a track or the queue ends.</summary>
     public RepeatMode Repeat { get; init; }

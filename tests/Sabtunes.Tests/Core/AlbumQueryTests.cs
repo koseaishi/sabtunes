@@ -92,6 +92,24 @@ public sealed class AlbumQueryTests
         Assert.Equal([Kid], Apply("kid", index: index));
     }
 
+    [Fact]
+    public void SortByFormat_PutsLosslessFirst_AndMixedAndUnknownLast()
+    {
+        var mp3 = Kid with { Formats = AudioFormats.Mp3 };
+        var flac = Utada with { Formats = AudioFormats.Flac16 };
+        var bothFlacs = Bjork with { Formats = AudioFormats.Flac };
+        var flac24 = NoYear with { Formats = AudioFormats.Flac24 };
+        var mixed = Abbey with { Formats = AudioFormats.Flac16 | AudioFormats.Mp3 };
+        var unknown = Abbey with { Id = 6 };
+
+        var sorted = AlbumQuery.Apply([unknown, mixed, mp3, flac, bothFlacs, flac24], album => album, "", AlbumSortOrder.Format);
+
+        Assert.Equal([flac24, bothFlacs, flac, mp3, mixed, unknown], sorted);
+        Assert.Equal(
+            ["FLAC 24-bit", "FLAC", "FLAC", "MP3", "Several formats", "Unknown format"],
+            sorted.Select(album => AlbumGroups.Of(album, AlbumSortOrder.Format)));
+    }
+
     private static IReadOnlyList<AlbumSummary> Apply(
         string search,
         AlbumSortOrder order = AlbumSortOrder.Artist,

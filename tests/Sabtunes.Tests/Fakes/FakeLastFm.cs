@@ -17,6 +17,8 @@ internal sealed class FakeLastFm : ILastFmClient, ILastFmAccountStore
     /// <summary>Gets or sets the song whose plays are not accepted.</summary>
     public string? RefusedTitle { get; set; }
 
+    public LastFmApp? BuiltInApp { get; set; }
+
     public LastFmAccount? Saved { get; set; }
 
     public List<IReadOnlyList<Scrobble>> Batches { get; } = [];

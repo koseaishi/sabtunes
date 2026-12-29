@@ -1,0 +1,134 @@
+<Window x:Class="Sabtunes.Setup.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:setup="clr-namespace:Sabtunes.Setup"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=setup:SetupViewModel}"
+        Title="Sabtunes" Width="460" Height="380" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBackgroundBrush}" Foreground="{StaticResource PrimaryTextBrush}"
+        BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="1"
+        FontFamily="Yu Gothic UI" FontSize="13" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="34" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <Style x:Key="QuietStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Height="34" Background="{StaticResource TitleBarBrush}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Style="{StaticResource CaptionButtonStyle}" Content="&#xE921;" AutomationProperties.Name="{setup:Phrase 'Minimize'}" Click="OnMinimize" />
+          <Button Style="{StaticResource CaptionButtonStyle}" Background="{StaticResource CloseHoverBrush}" Content="&#xE8BB;"
+                  AutomationProperties.Name="{setup:Phrase 'Close'}" Click="OnClose" />
+        </StackPanel>
+        <TextBlock Text="Sabtunes" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
+      </DockPanel>
+    </Border>
+
+    <DockPanel Margin="24,18,24,20">
+      <DockPanel DockPanel.Dock="Bottom" LastChildFill="False">
+        <TextBlock Text="{Binding Version, Mode=OneTime}" Style="{StaticResource QuietStyle}" VerticalAlignment="Center" />
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="SwitchButton" Content="{Binding SwitchText}" Command="{Binding SwitchCommand}" Margin="0,0,8,0"
+                  Visibility="{Binding CanSwitch, Converter={StaticResource BoolToVisibility}}" />
+          <Button x:Name="StartButton" Content="{Binding StartText}" Command="{Binding StartCommand}" IsDefault="True">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource MainButtonStyle}">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Step}" Value="{x:Static setup:SetupStep.Choosing}">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button x:Name="CloseButton" Content="{setup:Phrase 'Close'}" Command="{Binding CloseCommand}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Step}" Value="{x:Static setup:SetupStep.Done}">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button x:Name="OpenButton" Content="{setup:Phrase 'Open Sabtunes'}" Command="{Binding OpenCommand}" Margin="8,0,0,0" Style="{StaticResource MainButtonStyle}"
+                  Visibility="{Binding CanOpen, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+      </DockPanel>
+
+      <StackPanel>
+        <TextBlock Text="{Binding Heading}" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16" />
+
+        <StackPanel>
+          <StackPanel.Style>
+            <Style TargetType="StackPanel">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Step}" Value="{x:Static setup:SetupStep.Choosing}">
+                  <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </StackPanel.Style>
+          <StackPanel Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVisibility}}">
+            <RadioButton x:Name="ForMe" GroupName="Scope" IsChecked="{Binding IsForMe}" IsEnabled="{Binding CanChooseScope, Mode=OneTime}" ToolTip="{Binding FolderForMe, Mode=OneTime}">
+              <StackPanel>
+                <TextBlock Text="{setup:Phrase 'Only for me'}" FontWeight="SemiBold" />
+                <TextBlock Text="{setup:Phrase 'No administrator rights needed'}" Style="{StaticResource QuietStyle}" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton x:Name="ForEveryone" GroupName="Scope" IsChecked="{Binding IsForEveryone}" IsEnabled="{Binding CanChooseScope, Mode=OneTime}" ToolTip="{Binding FolderForEveryone, Mode=OneTime}">
+              <StackPanel>
+                <TextBlock Text="{setup:Phrase 'For everyone on this PC'}" FontWeight="SemiBold" />
+                <TextBlock Text="{setup:Phrase 'Windows asks for permission'}" Style="{StaticResource QuietStyle}" />
+              </StackPanel>
+            </RadioButton>
+            <DockPanel Margin="0,8,0,0">
+              <CheckBox x:Name="DesktopSwitch" DockPanel.Dock="Right" IsChecked="{Binding HasDesktopShortcut}"
+                        AutomationProperties.Name="{setup:Phrase 'Shortcut on the desktop'}" MouseRightButtonUp="OnSwitchRightClicked" />
+              <TextBlock Text="{setup:Phrase 'Shortcut on the desktop'}" VerticalAlignment="Center" />
+            </DockPanel>
+          </StackPanel>
+          <TextBlock Text="{setup:Phrase 'Your playlists, likes and settings stay on this PC, in case you come back.'}" Style="{StaticResource QuietStyle}">
+            <TextBlock.Visibility>
+              <Binding Path="IsUninstalling" Converter="{StaticResource BoolToVisibility}" />
+            </TextBlock.Visibility>
+          </TextBlock>
+        </StackPanel>
+
+        <ProgressBar Maximum="1" Value="{Binding Progress, Mode=OneWay}">
+          <ProgressBar.Style>
+            <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+              <Setter Property="Visibility" Value="Collapsed" />
+              <Style.Triggers>
+                <MultiDataTrigger>
+                  <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Step}" Value="{x:Static setup:SetupStep.Working}" />
+                    <Condition Binding="{Binding IsInstalling}" Value="True" />
+                  </MultiDataTrigger.Conditions>
+                  <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+              </Style.Triggers>
+            </Style>
+          </ProgressBar.Style>
+        </ProgressBar>
+
+        <ScrollViewer MaxHeight="80" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
+          <TextBlock x:Name="NoticeText" Text="{Binding Notice}" Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
+        </ScrollViewer>
+      </StackPanel>
+    </DockPanel>
+  </DockPanel>
+</Window>

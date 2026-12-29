@@ -7,10 +7,14 @@ namespace Sabtunes.App.Views;
 /// </summary>
 internal static class MenuSelection
 {
-    /// <summary>Gets the selected items of the list a menu belongs to, in display order.</summary>
+    /// <summary>Gets the one item a menu was opened on, if it says so in its <c>Tag</c>, or else the selected items of the
+    /// list it belongs to, in display order.</summary>
     /// <param name="menu">The menu.</param>
     /// <returns>The items; empty when it does not belong to a list.</returns>
-    public static object[] Of(ContextMenu menu) => menu.PlacementTarget is ListBox list
-        ? list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray()
-        : [];
+    public static object[] Of(ContextMenu menu) => menu switch
+    {
+        { Tag: { } item } => [item],
+        { PlacementTarget: ListBox list } => list.Items.Cast<object>().Where(list.SelectedItems.Contains).ToArray(),
+        _ => [],
+    };
 }

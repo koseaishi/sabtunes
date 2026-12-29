@@ -21,10 +21,12 @@ public sealed class RatedSong : ContentControl
     public static readonly DependencyProperty LeastRoomProperty = DependencyProperty.Register(
         nameof(LeastRoom), typeof(double), typeof(RatedSong), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    // A default rather than a value set in the constructor, which a template could not change.
+    static RatedSong() => ClipToBoundsProperty.OverrideMetadata(typeof(RatedSong), new FrameworkPropertyMetadata(true));
+
     public RatedSong()
     {
         Focusable = false;
-        ClipToBounds = true;
     }
 
     /// <summary>Gets or sets the width it shares with a title. With less than this, the title gets all of it.</summary>

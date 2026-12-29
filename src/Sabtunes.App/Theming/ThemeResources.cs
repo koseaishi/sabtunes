@@ -40,6 +40,9 @@ internal static class ThemeResources
     private const double IconButtonWidth = 36;
     private const double PlayAlbumIconStart = 7.2 / 24;
 
+    // How much of the text colour softens the accent colour of an icon under the pointer.
+    private const float AccentHoverSoftness = 0.35f;
+
     private const double AlbumButtonsGap = 4;
     private const double ThinScrollBarScale = 0.4;
     private const double MinimumThinScrollBar = 3;
@@ -64,6 +67,7 @@ internal static class ThemeResources
         ("PrimaryTextBrush", theme => Brush(theme, ThemeKeys.TextColor)),
         ("SecondaryTextBrush", theme => Brush(theme, ThemeKeys.MutedTextColor)),
         ("AccentBrush", theme => Brush(theme, ThemeKeys.AccentColor)),
+        ("AccentHoverBrush", AccentHoverBrush),
         ("SearchMatchBrush", theme => Brush(theme, ThemeKeys.SearchMatchColor)),
         ("SelectionBoxFillBrush", theme => Brush(theme, ThemeKeys.SelectionBoxFillColor)),
         ("SelectionBoxBorderBrush", theme => Brush(theme, ThemeKeys.SelectionBoxBorderColor)),
@@ -199,6 +203,16 @@ internal static class ThemeResources
     public static Color ToColor(ThemeColor color) => Color.FromArgb(color.A, color.R, color.G, color.B);
 
     private static SolidColorBrush Brush(Theme theme, string key) => ToBrush(theme.GetColor(key));
+
+    private static SolidColorBrush AccentHoverBrush(Theme theme)
+    {
+        var accent = theme.GetColor(ThemeKeys.AccentColor);
+        var text = theme.GetColor(ThemeKeys.TextColor);
+        return ToBrush(new ThemeColor(
+            Soften(accent.A, text.A), Soften(accent.R, text.R), Soften(accent.G, text.G), Soften(accent.B, text.B)));
+
+        static byte Soften(byte accent, byte text) => (byte)Math.Round(float.Lerp(accent, text, AccentHoverSoftness));
+    }
 
     /// <summary>Tells whether the playlists show as a grid: when wanted, and two covers fit next to each other.</summary>
     /// <param name="theme">The theme.</param>

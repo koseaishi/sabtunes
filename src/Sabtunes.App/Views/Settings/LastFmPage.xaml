@@ -26,13 +26,18 @@
           </Style.Triggers>
         </Style>
       </StackPanel.Style>
-      <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                 Text="{views:Phrase 'Songs you play are added to your Last.fm profile. This needs an API key: any name will do, and the callback can stay empty. Last.fm gives new keys to Pro accounts only, but keys made earlier work, and a key goes on working after Pro ends.'}" />
-      <Button Content="{views:Phrase 'Get a key on last.fm…'}" HorizontalAlignment="Left" Command="{Binding GetKeyCommand}" Margin="0,0,0,16" />
-      <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="{views:Phrase 'API key'}" Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged}"
-               AutomationProperties.Name="{views:Phrase 'API key'}" Margin="0,0,0,8" />
-      <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="{views:Phrase 'Shared secret'}" Text="{Binding Secret, UpdateSourceTrigger=PropertyChanged}"
-               AutomationProperties.Name="{views:Phrase 'Shared secret'}" Margin="0,0,0,12" />
+      <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Text="{views:Phrase 'Songs you play are added to your Last.fm profile.'}" />
+      <StackPanel Visibility="{Binding NeedsKey, Converter={StaticResource BoolToVisibility}, Mode=OneTime}">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="{views:Phrase 'This version of Sabtunes needs an API key: any name will do, and the callback can stay empty. Last.fm gives new keys to Pro accounts only, but keys made earlier work, and a key goes on working after Pro ends.'}" />
+        <Button Content="{views:Phrase 'Get a key on last.fm…'}" HorizontalAlignment="Left" Command="{Binding GetKeyCommand}" Margin="0,0,0,8" />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,16" Foreground="{DynamicResource SecondaryTextBrush}"
+                   Text="{views:Phrase 'Copy the shared secret right away: Last.fm shows it only once.'}" />
+        <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="{views:Phrase 'API key'}" Text="{Binding ApiKey, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.Name="{views:Phrase 'API key'}" Margin="0,0,0,8" />
+        <TextBox Style="{StaticResource HintTextBoxStyle}" Tag="{views:Phrase 'Shared secret'}" Text="{Binding Secret, UpdateSourceTrigger=PropertyChanged}"
+                 AutomationProperties.Name="{views:Phrase 'Shared secret'}" Margin="0,0,0,12" />
+      </StackPanel>
       <Button Content="{views:Phrase 'Connect'}" HorizontalAlignment="Right" Padding="20,5" IsDefault="{Binding IsVisible, RelativeSource={RelativeSource Self}}" Command="{Binding ConnectCommand}" />
     </StackPanel>
 
@@ -51,6 +56,14 @@
                   Command="{Binding ToggleScrobblingCommand}" AutomationProperties.Name="{views:Phrase 'Send the songs I play'}" />
         <TextBlock Text="{views:Phrase 'Send the songs I play'}" VerticalAlignment="Center" />
       </DockPanel>
+      <StackPanel Margin="0,12,0,0" IsEnabled="{Binding IsScrobbling}">
+        <DockPanel>
+          <ComboBox x:Name="ModeBox" DockPanel.Dock="Right" Width="200" Margin="16,0,0,0" ItemsSource="{Binding Modes, Mode=OneTime}" DisplayMemberPath="Title"
+                    SelectedItem="{Binding Mode, Mode=OneWay}" SelectionChanged="OnModePicked" AutomationProperties.Name="{views:Phrase 'Mode'}" />
+          <TextBlock Text="{views:Phrase 'Mode'}" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock Text="{Binding Mode.Description}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+      </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
         <Button Content="{views:Phrase 'Connect again'}" Command="{Binding ReconnectCommand}" Margin="0,0,8,0"
                 Visibility="{Binding NeedsReconnect, Converter={StaticResource BoolToVisibility}}" />

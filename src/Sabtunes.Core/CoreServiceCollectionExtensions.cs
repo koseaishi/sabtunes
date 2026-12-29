@@ -34,6 +34,8 @@ public static class CoreServiceCollectionExtensions
         services.AddOptions<PlaybackOptions>();
         services.AddSingleton<PlaybackService>();
         services.AddSingleton<PlaybackSessionService>();
+        services.AddSingleton<OpenedFileService>();
+        services.AddSingleton<SoundOutputService>();
         services.AddSingleton<SoundAnalysisService>();
         services.AddSingleton<SoundGraphExpiry>();
         services.AddSingleton<UpcomingSoundService>();
@@ -51,6 +53,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ThemeService>();
         services.AddSingleton<UserSettingsService>();
         services.AddSingleton<PreferencesService>();
+        services.AddSingleton<WelcomeService>();
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<PluginService>();
         return services;

@@ -4,7 +4,7 @@ using Sabtunes.Core.Application.Appearance;
 namespace Sabtunes.App.ViewModels.Studio;
 
 /// <summary>
-/// A preset or saved theme on the Themes page, with a strip of its main colours.
+/// A preset or saved theme to pick, with a strip of its main colours.
 /// </summary>
 public sealed partial class ThemeCardViewModel : ObservableObject
 {
@@ -21,6 +21,9 @@ public sealed partial class ThemeCardViewModel : ObservableObject
     // Deleting takes two clicks: the first arms the button.
     [ObservableProperty]
     private bool _isConfirmingDelete;
+
+    [ObservableProperty]
+    private bool _isInUse;
 
     public ThemeCardViewModel(Theme theme, bool isBuiltIn)
     {

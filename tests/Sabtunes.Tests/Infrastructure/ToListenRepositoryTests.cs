@@ -43,6 +43,8 @@ public sealed class ToListenRepositoryTests : IDisposable
         using (var command = connection.CreateCommand())
         {
             command.CommandText = """
+                ALTER TABLE tracks DROP COLUMN format;
+                ALTER TABLE albums DROP COLUMN formats;
                 DROP TABLE songs_to_listen;
                 ALTER TABLE playlists ADD COLUMN is_to_listen INTEGER NOT NULL DEFAULT 0;
                 INSERT INTO playlists (id, name, sort_order, is_to_listen) VALUES (1, 'To listen', 1, 1), (2, 'Mine', 2, 0);

@@ -4,6 +4,7 @@ using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Tests.App;
 
@@ -68,7 +69,7 @@ public sealed class ViewMenuTests(WpfApplicationFixture wpf) : IDisposable
         Assert.True(button.Menu.IsOpen);
         Assert.False(window.ArtistGrid.ViewMenu.Menu.IsOpen);
         Assert.False(button.OpenButton.IsHitTestVisible);
-        Assert.Equal(["A–Z", "Z–A", "0–9", "9–0"], button.SortList.Items.OfType<SortChoice>().Select(choice => choice.Label));
+        Assert.Equal(["A–Z", "Z–A", "0–9", "9–0", "Format"], button.SortList.Items.OfType<SortChoice>().Select(choice => choice.Label));
 
         Assert.Equal("Changes count for all pages with albums and artists.", button.OnlyHere.ToolTip);
 
@@ -133,6 +134,78 @@ public sealed class ViewMenuTests(WpfApplicationFixture wpf) : IDisposable
 
         Assert.False(_library.Get<PageViewService>().HasOwn(PageKeys.Playlist(item.Playlist.Id)));
     });
+
+    [Fact]
+    public Task Formats_HideTheOtherAlbums_UntilOneOfThemIsGoneTo() => _library.RunAsync(
+        async (window, viewModel) =>
+        {
+            var menu = viewModel.Pages.ViewMenu;
+            var button = window.PageHeader.ViewMenu;
+            button.OpenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            OffScreen.Flush(window);
+            Assert.Equal(
+                ["Any format", "Lossless", "Lossy", "FLAC", "MP3"],
+                button.FormatList.Items.OfType<FormatChoice>().Select(choice => choice.Label));
+            Assert.False(menu.IsFiltered);
+
+            await PickFormatAsync(menu, "Lossy");
+            await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 1);
+            Assert.True(menu.IsFiltered);
+            Assert.Equal("Lossy", menu.FormatChoices.Single(choice => choice.IsPicked).Label);
+
+            // Artists too, and Beta's page is empty instead of being left for all albums.
+            window.ArtistsTab.Command.Execute(null);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.Pages.Artists.Count == 1);
+            Assert.Equal(("Alpha", "1 album"), (viewModel.Pages.Artists[0].Name, viewModel.Pages.Artists[0].AlbumCount));
+            await viewModel.ShowArtistCommand.ExecuteAsync("Beta");
+            await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 0);
+            await RescanWithoutAsync(viewModel, "Alpha 02");
+            Assert.Equal("Beta", viewModel.Pages.ShownArtist);
+
+            // An artist who is gone has no page to stay on.
+            viewModel.Pages.ShownArtist = "Gone";
+            await RescanWithoutAsync(viewModel, "Alpha 03");
+            Assert.Equal("", viewModel.Pages.ShownArtist);
+
+            var hidden = _library.Get<ILibraryRepository>().GetAlbums().First(album => album.AlbumArtist == "Beta");
+            await viewModel.ShowAlbumCommand.ExecuteAsync(hidden.Key);
+            Assert.Equal(hidden.Key, viewModel.SelectedAlbum?.Album.Key);
+            Assert.Equal(26, viewModel.Albums.Count);
+            Assert.False(menu.IsFiltered);
+        },
+        AddFormats);
+
+    [Fact]
+    public Task FormatOrder_NamesTheFormats_AndLeavesArtistsByName() => _library.RunAsync(
+        async (window, viewModel) =>
+        {
+            var menu = viewModel.Pages.ViewMenu;
+
+            await SortAsync(menu, "Format");
+            await LibraryWindow.WaitUntilAsync(() => Groups(viewModel).SequenceEqual(["FLAC", "MP3"]));
+
+            window.ArtistsTab.Command.Execute(null);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.Pages.Artists.Count == 2);
+            Assert.Equal(["Alpha", "Beta"], viewModel.Pages.Artists.Select(artist => artist.Name));
+            Assert.Equal("A–Z", Picked(menu));
+            Assert.DoesNotContain(menu.SortChoices, choice => choice.Label == "Format");
+        },
+        AddFormats);
+
+    // One album is MP3, all others are FLAC.
+    private static void AddFormats(LibraryWindow library)
+    {
+        library.Tags.FormatOf = path => path.Contains("Alpha 01", StringComparison.Ordinal) ? AudioFormats.Mp3 : AudioFormats.Flac16;
+    }
+
+    private Task RescanWithoutAsync(MainViewModel viewModel, string albumFolder)
+    {
+        _library.Files.RemoveFile(LibraryWindow.MusicFolder, Path.Join(LibraryWindow.MusicFolder, albumFolder, "1.flac"));
+        return viewModel.RescanCommand.ExecuteAsync(null);
+    }
+
+    private static Task PickFormatAsync(ViewMenuViewModel menu, string label) =>
+        menu.PickFormatsCommand.ExecuteAsync(menu.FormatChoices.Single(choice => choice.Label == label));
 
     private static List<string> Groups(MainViewModel viewModel) => viewModel.Albums.Select(album => album.GroupName).Distinct().ToList();
 

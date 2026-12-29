@@ -8,7 +8,9 @@
 
   <ItemGroup>
     <PackageReference Include="ManagedBass" Version="3.*" />
+    <PackageReference Include="ManagedBass.Asio" Version="3.*" />
     <PackageReference Include="ManagedBass.Mix" Version="3.*" />
+    <PackageReference Include="ManagedBass.Wasapi" Version="3.*" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.*" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.*" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.*" />
@@ -19,6 +21,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sabtunes.Core\Sabtunes.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Not in the repository. Without it, users enter an API key of their own; see docs/data-and-io.md. -->
+    <EmbeddedResource Include="..\..\lib\lastfm\app.json" LogicalName="lastfm-app.json" Condition="Exists('..\..\lib\lastfm\app.json')" />
   </ItemGroup>
 
   <ItemGroup>

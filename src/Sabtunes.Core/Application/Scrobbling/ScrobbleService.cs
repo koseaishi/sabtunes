@@ -16,6 +16,9 @@ public sealed partial class ScrobbleService : IDisposable
     // How often plays that could not be sent are tried again. The next song that counts also tries.
     private static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(5);
 
+    // How long plays are collected when the profile is not live, unless they fill a request sooner.
+    private static readonly TimeSpan CollectingTime = TimeSpan.FromHours(1);
+
     private readonly PlaybackService _playback;
     private readonly IPendingScrobbles _pending;
     private readonly ILastFmClient _client;
@@ -30,6 +33,7 @@ public sealed partial class ScrobbleService : IDisposable
 
     // Used by the background loop only.
     private LastFmAccount? _account;
+    private long _lastSendingAt;
 
     // Used on the UI thread only.
     private DateTime _startedUtc;
@@ -78,7 +82,7 @@ public sealed partial class ScrobbleService : IDisposable
             return Task.CompletedTask;
         });
         PostSend();
-        _retryTimer = _time.CreateTimer(_ => PostSend(), state: null, RetryInterval, RetryInterval);
+        _retryTimer = _time.CreateTimer(_ => PostSendWhenDue(), state: null, RetryInterval, RetryInterval);
     }
 
     /// <summary>Sends plays to a profile from now on.</summary>
@@ -90,7 +94,9 @@ public sealed partial class ScrobbleService : IDisposable
         return ChangeAccountAsync(previous =>
         {
             // Connecting again keeps what is waiting; another profile must not get it.
-            return (account, IsForAnother: previous?.UserName != account.UserName);
+            return previous?.UserName == account.UserName
+                ? (account with { IsLive = previous.IsLive }, IsForAnother: false)
+                : (account, IsForAnother: true);
         });
     }
 
@@ -103,6 +109,12 @@ public sealed partial class ScrobbleService : IDisposable
     /// <returns>A task that completes once it is saved.</returns>
     public Task SetEnabledAsync(bool isEnabled) =>
         ChangeAccountAsync(account => (account is null ? null : account with { IsEnabled = isEnabled }, IsForAnother: false));
+
+    /// <summary>Chooses between keeping the profile up to date song by song and sending several plays together.</summary>
+    /// <param name="isLive">Whether to show what plays now and send each play at once.</param>
+    /// <returns>A task that completes once it is saved.</returns>
+    public Task SetLiveAsync(bool isLive) =>
+        ChangeAccountAsync(account => (account is null ? null : account with { IsLive = isLive }, IsForAnother: false));
 
     /// <inheritdoc/>
     public void Dispose()
@@ -158,7 +170,7 @@ public sealed partial class ScrobbleService : IDisposable
         try
         {
             await Task.Run(() => _pending.Add(scrobble)).ConfigureAwait(false);
-            PostSend();
+            PostSendWhenDue();
         }
         catch (Exception ex)
         {
@@ -167,8 +179,24 @@ public sealed partial class ScrobbleService : IDisposable
         }
     }
 
+    private Task SendWhenDueAsync(CancellationToken cancellationToken)
+    {
+        var isDue = _account is { IsLive: true }
+            || Status.Problem is not null
+            || _pending.Count() >= ILastFmClient.BatchSize
+            || _time.GetElapsedTime(_lastSendingAt) >= CollectingTime;
+        if (isDue)
+        {
+            return SendWaitingAsync(cancellationToken);
+        }
+
+        UpdateStatus(Status.Problem);
+        return Task.CompletedTask;
+    }
+
     private async Task SendWaitingAsync(CancellationToken cancellationToken)
     {
+        _lastSendingAt = _time.GetTimestamp();
         LastFmException? problem = null;
         if (_account is { IsEnabled: true } account)
         {
@@ -218,7 +246,7 @@ public sealed partial class ScrobbleService : IDisposable
     // Best effort: it is out of date by the next song anyway.
     private async Task ShowPlayingAsync(Scrobble playing, CancellationToken cancellationToken)
     {
-        if (_account is not { IsEnabled: true } account)
+        if (_account is not { IsEnabled: true, IsLive: true } account)
         {
             return;
         }
@@ -259,6 +287,8 @@ public sealed partial class ScrobbleService : IDisposable
     }
 
     private void PostSend() => Post(SendWaitingAsync);
+
+    private void PostSendWhenDue() => Post(SendWhenDueAsync);
 
     // Refused only once the service is stopping.
     private bool Post(Func<CancellationToken, Task> work) => _work.Writer.TryWrite(work);

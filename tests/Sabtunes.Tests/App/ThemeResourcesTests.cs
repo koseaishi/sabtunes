@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Media;
 using Sabtunes.App.Theming;
 using Sabtunes.Core.Application.Appearance;
 
@@ -21,6 +22,21 @@ public sealed partial class ThemeResourcesTests
                 Assert.NotNull(create(theme));
             }
         }
+    }
+
+    [Fact]
+    public void AccentHover_BuiltInThemes_StandsOutFromTheTextAndTheAccent()
+    {
+        var create = ThemeResources.All.Single(resource => resource.Key == "AccentHoverBrush").Create;
+        foreach (var theme in BuiltInThemes.All)
+        {
+            var hover = ((SolidColorBrush)create(theme)).Color;
+
+            Assert.True(Distance(hover, ThemeResources.ToColor(theme.GetColor(ThemeKeys.TextColor))) > 40, theme.Name);
+            Assert.True(Distance(hover, ThemeResources.ToColor(theme.GetColor(ThemeKeys.AccentColor))) > 20, theme.Name);
+        }
+
+        static int Distance(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
     }
 
     [Theory]
@@ -91,6 +107,7 @@ public sealed partial class ThemeResourcesTests
     [InlineData("Views/Settings/LastFmPage.xaml")]
     [InlineData("Views/Settings/HotkeysPage.xaml")]
     [InlineData("Views/Settings/AppearancePage.xaml")]
+    [InlineData("Views/ThemePreview.xaml")]
     [InlineData("Views/Settings/GeneralPage.xaml")]
     [InlineData("Views/Settings/SetupPage.xaml")]
     [InlineData("Views/Settings/SetupWindow.xaml")]

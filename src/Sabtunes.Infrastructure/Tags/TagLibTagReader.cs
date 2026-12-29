@@ -27,6 +27,7 @@ internal sealed class TagLibTagReader : ITagReader
                 Year = (int)tag.Year,
                 Genre = TagText.Join(tag.Genres),
                 Duration = file.Properties?.Duration ?? TimeSpan.Zero,
+                Format = AudioFormatReader.Read(file),
                 ReplayGainTrackDb = ToGain(tag.ReplayGainTrackGain),
                 ReplayGainAlbumDb = ToGain(tag.ReplayGainAlbumGain),
             };

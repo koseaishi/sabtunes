@@ -11,7 +11,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 
-$packages = @('bass24', 'bassmix24', 'bassflac24', 'bassopus24', 'basswv24', 'bassape24', 'bassalac24')
+$packages = @('bass24', 'bassmix24', 'bassflac24', 'bassopus24', 'basswv24', 'bassape24', 'bassalac24', 'basswasapi24', 'bassasio14')
 $target = Join-Path $PSScriptRoot '..\lib\bass'
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("sabtunes-bass-" + [guid]::NewGuid().ToString('N'))
 

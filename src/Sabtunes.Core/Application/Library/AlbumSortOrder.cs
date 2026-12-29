@@ -16,4 +16,7 @@ public enum AlbumSortOrder
 
     /// <summary>Oldest release first; albums without a year last.</summary>
     YearOldest,
+
+    /// <summary>By file format, the lossless ones first, then by artist.</summary>
+    Format,
 }

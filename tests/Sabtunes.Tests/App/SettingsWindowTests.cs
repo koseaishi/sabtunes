@@ -1,9 +1,12 @@
 using System.Windows.Controls;
+using Microsoft.Extensions.Logging.Abstractions;
 using Sabtunes.App.Services;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.Views.Settings;
+using Sabtunes.Core.Application.Appearance;
 using Sabtunes.Core.Domain;
+using Sabtunes.Tests.Fakes;
 
 namespace Sabtunes.Tests.App;
 
@@ -56,9 +59,46 @@ public sealed class SettingsWindowTests(WpfApplicationFixture wpf) : IDisposable
     {
         var windows = new RecordingWindows();
 
-        new AppearanceViewModel(windows).OpenThemeStudioCommand.Execute(null);
+        using var appearance = new AppearanceViewModel(windows, CreateThemes());
+        appearance.OpenThemeStudioCommand.Execute(null);
 
         Assert.Equal(1, windows.ThemeStudioCount);
+    }
+
+    [Fact]
+    public void Appearance_PickedTheme_IsUsedAndMarked()
+    {
+        var themes = CreateThemes();
+        using var appearance = new AppearanceViewModel(new RecordingWindows(), themes);
+        Assert.Equal(Theme.Default.Name, appearance.ThemeCards.Single(card => card.IsInUse).Name);
+
+        appearance.UseThemeCommand.Execute(appearance.ThemeCards[1]);
+
+        Assert.Same(BuiltInThemes.All[1], themes.Current);
+        Assert.Same(appearance.ThemeCards[1], appearance.ThemeCards.Single(card => card.IsInUse));
+        Assert.False(appearance.IsUnsaved);
+    }
+
+    [Fact]
+    public void Appearance_EditedTheme_IsUnsavedUntilItIsInTheList()
+    {
+        var themes = CreateThemes();
+        using var appearance = new AppearanceViewModel(new RecordingWindows(), themes);
+
+        themes.Set(ThemeKeys.AccentColor, "#112233");
+        Assert.True(appearance.IsUnsaved);
+
+        themes.SaveAs("Mine");
+        Assert.False(appearance.IsUnsaved);
+        Assert.Equal("Mine", appearance.ThemeCards.Single(card => card.IsInUse).Name);
+
+        themes.Set(ThemeKeys.AccentColor, "#445566");
+        themes.SaveAs("Mine");
+        Assert.False(appearance.IsUnsaved);
+
+        themes.DeleteSaved("Mine");
+        Assert.True(appearance.IsUnsaved);
+        Assert.Equal(BuiltInThemes.All.Count, appearance.ThemeCards.Count);
     }
 
     [Fact]
@@ -73,6 +113,9 @@ public sealed class SettingsWindowTests(WpfApplicationFixture wpf) : IDisposable
         Assert.Same(settings.Sections[1], settings.SelectedSection);
         return Task.CompletedTask;
     });
+
+    private static ThemeService CreateThemes() =>
+        new(new InMemoryThemeStore(), TimeProvider.System, NullLogger<ThemeService>.Instance);
 
     private Task RunAsync(Func<SettingsWindow, SettingsViewModel, MainViewModel, Task> test) => _library.RunAsync(async (_, library) =>
     {

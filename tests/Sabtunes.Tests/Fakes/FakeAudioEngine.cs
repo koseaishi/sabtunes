@@ -15,6 +15,9 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     private int _openCount;
 
+    // Of the start whose device is still opening.
+    private TaskCompletionSource<PlayOutcome>? _opening;
+
     public event EventHandler<AudioTrackEventArgs>? TrackAdvanced
     {
         add { }
@@ -26,6 +29,28 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
         add { }
         remove { }
     }
+
+    public event EventHandler<OutputInterruptedEventArgs>? OutputInterrupted
+    {
+        add { }
+        remove { }
+    }
+
+    public OutputChoice Output { get; private set; } = new();
+
+    /// <summary>Gets how often an output was chosen, which lets go of the device each time.</summary>
+    public int OutputUses { get; private set; }
+
+    /// <summary>Gets or sets what keeps every track from starting.</summary>
+    public OutputProblem? OutputProblem { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the device takes until <see cref="FinishOpening"/> to open.</summary>
+    public bool IsSlowToStart { get; set; }
+
+    public SignalPath? Signal { get; set; }
+
+    /// <summary>Gets the gains last given to the current and the queued track.</summary>
+    public (double Current, double Next) Gains { get; private set; }
 
     public HashSet<string> UnplayablePaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -82,13 +107,58 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     public TimeSpan LastStartAt { get; private set; }
 
-    public bool Play(IAudioTrack track, TimeSpan startAt)
+    public void UseOutput(OutputChoice output)
     {
+        Output = output;
+        OutputUses++;
+        Stop();
+        Position = TimeSpan.Zero;
+    }
+
+    public void ChangeGain(double currentDb, double nextDb) => Gains = (currentDb, nextDb);
+
+    public async Task<PlayOutcome> PlayAsync(IAudioTrack track, TimeSpan startAt)
+    {
+        if (IsSlowToStart)
+        {
+            Stop();
+            _opening = new TaskCompletionSource<PlayOutcome>();
+            if (await _opening.Task.ConfigureAwait(true) == PlayOutcome.Superseded)
+            {
+                return PlayOutcome.Superseded;
+            }
+        }
+
+        if (OutputProblem is not null)
+        {
+            Stop();
+            return PlayOutcome.OutputFailed;
+        }
+
         DropNext();
         LastStartAt = startAt;
         Played.Add((FakeAudioTrack)track);
         State = PlayerState.Playing;
-        return true;
+        return PlayOutcome.Started;
+    }
+
+    /// <summary>Waits until a track is held back by its device.</summary>
+    /// <returns>A task that completes then.</returns>
+    public async Task WaitForOpeningAsync()
+    {
+        var deadline = DateTime.UtcNow + GateTimeout;
+        while (_opening is null or { Task.IsCompleted: true })
+        {
+            Assert.True(DateTime.UtcNow < deadline, "Nothing came to open the device.");
+            await Task.Delay(1);
+        }
+    }
+
+    /// <summary>Has the device open, so that the held back track starts.</summary>
+    public void FinishOpening()
+    {
+        IsSlowToStart = false;
+        _opening?.TrySetResult(PlayOutcome.Started);
     }
 
     public bool TryQueueNext(IAudioTrack track)
@@ -121,6 +191,7 @@ internal sealed class FakeAudioEngine : IAudioEngine, IDisposable
 
     public void Stop()
     {
+        _opening?.TrySetResult(PlayOutcome.Superseded);
         DropNext();
         State = PlayerState.Stopped;
     }

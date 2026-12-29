@@ -8,6 +8,9 @@ public interface ILastFmClient
     /// <summary>The most plays one request can carry.</summary>
     const int BatchSize = 50;
 
+    /// <summary>Gets the API account of Sabtunes itself, or <see langword="null"/> when this build came without one.</summary>
+    LastFmApp? BuiltInApp { get; }
+
     /// <summary>Starts connecting a profile.</summary>
     /// <param name="app">The API account.</param>
     /// <param name="cancellationToken">Stops the request.</param>

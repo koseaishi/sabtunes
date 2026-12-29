@@ -75,10 +75,24 @@ public sealed class ToListenServiceTests : IDisposable
         await PlayToTheEndAsync(played[0]);
         await PlayToTheEndAsync(half[0]);
 
-        await _toListen.RemovePlayedAlbumsAsync();
+        await _toListen.RemovePlayedAlbumsAsync(new HashSet<string> { played[0].AlbumKey, half[0].AlbumKey });
 
         Assert.Equal([(half[0].AlbumKey, false)], (await _toListen.GetAlbumsAsync()).Select(album => (album.Key, album.Value)));
         Assert.True(_store.GetSongs()["b"]);
+    }
+
+    [Fact]
+    public async Task RemovePlayed_KeepsPlayedAlbumsThatAreNotAmongThoseGiven()
+    {
+        var shown = AddAlbum("Shown", "a");
+        var hidden = AddAlbum("Hidden", "b");
+        await _toListen.SaveAlbumsAsync([shown[0], hidden[0]]);
+        await PlayToTheEndAsync(shown[0]);
+        await PlayToTheEndAsync(hidden[0]);
+
+        await _toListen.RemovePlayedAlbumsAsync(new HashSet<string> { shown[0].AlbumKey });
+
+        Assert.Equal([hidden[0].AlbumKey], (await _toListen.GetAlbumsAsync()).Keys);
     }
 
     [Fact]

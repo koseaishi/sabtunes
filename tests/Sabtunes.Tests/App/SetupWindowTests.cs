@@ -71,6 +71,24 @@ public sealed class SetupWindowTests(WpfApplicationFixture wpf)
         Assert.True(preferences.AreChosen);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task DefaultPlayer_IsOfferedOnlyWhilePossible(bool isPossible) => wpf.RunAsync(() =>
+    {
+        var defaultPlayer = new FakeDefaultPlayer { CanBecome = isPossible };
+        var viewModel = Create(TestPreferences.Create(), defaultPlayer);
+        var window = new SetupWindow(viewModel);
+        OffScreen.Show(window);
+        OffScreen.Flush(window);
+
+        Assert.Equal(isPossible, ((SetupPage)window.Body.Content).Choices.DefaultPlayerRow.IsVisible);
+        viewModel.ChooseDefaultPlayerCommand.Execute(null);
+        Assert.Equal(1, defaultPlayer.SettingsCount);
+        window.Close();
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task LanguagePickedInTheSettings_AsksForARestart() => wpf.RunAsync(async () =>
     {
@@ -138,7 +156,10 @@ public sealed class SetupWindowTests(WpfApplicationFixture wpf)
         }
     });
 
-    private static GeneralViewModel Create(PreferencesService preferences) => new(preferences, NullLogger<GeneralViewModel>.Instance);
+    private static GeneralViewModel Create(PreferencesService preferences) => Create(preferences, new FakeDefaultPlayer());
+
+    private static GeneralViewModel Create(PreferencesService preferences, FakeDefaultPlayer defaultPlayer) =>
+        new(preferences, defaultPlayer, NullLogger<GeneralViewModel>.Instance);
 
     private static string LibraryWord(int count) => Phrase.Count("{0:N0} song", "{0:N0} songs", count);
 

@@ -489,3 +489,6 @@ $RECYCLE.BIN/
 lib/bass/
 lib/tagging/
 
+
+# The Last.fm API account of Sabtunes. The repository is public, so it must never be committed.
+lib/lastfm/

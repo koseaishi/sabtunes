@@ -28,4 +28,15 @@ public sealed class AutoRuleEditorViewModelTests
 
         Assert.Equal(rule, _editor.ToRule());
     }
+
+    [Fact]
+    public void Formats_LoadAndComeBack()
+    {
+        var rule = new AutoPlaylistRule { Formats = AudioFormats.Flac24, Order = AutoPlaylistOrder.Format };
+
+        _editor.Load(rule);
+
+        Assert.Equal("FLAC 24-bit", _editor.Formats.Label);
+        Assert.Equal(rule, _editor.ToRule());
+    }
 }

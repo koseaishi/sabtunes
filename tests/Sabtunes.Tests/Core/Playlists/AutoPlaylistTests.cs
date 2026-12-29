@@ -79,6 +79,22 @@ public sealed class AutoPlaylistTests
         Assert.Equal(3, Evaluate(new AutoPlaylistRule { Order = AutoPlaylistOrder.Random }).Count);
     }
 
+    [Fact]
+    public void Formats_FilterAndOrder()
+    {
+        var mp3 = Old with { Format = AudioFormats.Mp3 };
+        var flac = Mid with { Format = AudioFormats.Flac16 };
+        var flac24 = New with { Format = AudioFormats.Flac24 };
+        var unknown = Old with { Path = "unknown" };
+        IReadOnlyList<Track> Find(AutoPlaylistRule rule) =>
+            AutoPlaylist.Evaluate(rule, [unknown, mp3, flac, flac24], new AutoPlaylistFacts { NowUtc = Now }, new Random(1));
+
+        Assert.Equal([mp3], Find(new AutoPlaylistRule { Formats = AudioFormats.Lossy }));
+        Assert.Equal([flac24], Find(new AutoPlaylistRule { Formats = AudioFormats.Flac24 }));
+        Assert.Equal([flac24, flac], Find(new AutoPlaylistRule { Formats = AudioFormats.Flac, Order = AutoPlaylistOrder.Format }));
+        Assert.Equal([flac24, flac, mp3, unknown], Find(new AutoPlaylistRule { Order = AutoPlaylistOrder.Format }));
+    }
+
     private static IReadOnlyList<Track> Evaluate(AutoPlaylistRule rule) =>
         AutoPlaylist.Evaluate(
             rule,

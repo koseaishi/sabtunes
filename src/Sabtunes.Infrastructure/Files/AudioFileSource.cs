@@ -8,7 +8,7 @@ namespace Sabtunes.Infrastructure.Files;
 /// </summary>
 internal sealed class AudioFileSource : IAudioFileSource
 {
-    private static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly IReadOnlySet<string> AudioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".mp3", ".flac", ".m4a", ".mp4", ".aac", ".ogg", ".oga", ".opus",
         ".wav", ".wma", ".ape", ".wv", ".aif", ".aiff", ".dsf",

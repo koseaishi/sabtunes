@@ -38,6 +38,10 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
 
     public FakeAudioDecoder Decoder { get; } = new();
 
+    public FakeAudioEngine Engine { get; } = new();
+
+    public FakeOutputDevices Outputs { get; } = new();
+
     public FakeNameReader Names { get; } = new();
 
     public FakeSoundGraphStore SoundGraphs { get; } = new();
@@ -133,7 +137,8 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSabtunesInfrastructure(paths);
         services.AddSabtunesViews();
         services.AddSingleton<IMessenger>(Messenger);
-        services.AddSingleton<IAudioEngine>(new FakeAudioEngine());
+        services.AddSingleton<IAudioEngine>(Engine);
+        services.AddSingleton<IOutputDevices>(Outputs);
         services.AddSingleton<IAudioDecoder>(Decoder);
         services.AddSingleton<ISoundGraphStore>(SoundGraphs);
         services.AddSingleton<IMusicBeePlaylists>(MusicBee);

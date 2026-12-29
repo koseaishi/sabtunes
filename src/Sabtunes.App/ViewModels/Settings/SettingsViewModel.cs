@@ -12,6 +12,7 @@ namespace Sabtunes.App.ViewModels.Settings;
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private const string GeneralIcon = "\uE713";
+    private const string PlaybackIcon = "\uE767";
     private const string LibraryIcon = "\uE8F1";
     private const string ImportIcon = "\uE8B5";
     private const string HotkeysIcon = "\uE765";
@@ -24,6 +25,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Initializes a new instance of the <see cref="SettingsViewModel"/> class.</summary>
     /// <param name="general">The language and the choices of the first start.</param>
+    /// <param name="output">The device and what may change the sound.</param>
     /// <param name="lastFm">The Last.fm page.</param>
     /// <param name="library">Holds the music folders and scans them.</param>
     /// <param name="import">Brings over playlists.</param>
@@ -32,6 +34,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <param name="plugins">The plugins page.</param>
     public SettingsViewModel(
         GeneralViewModel general,
+        SoundOutputViewModel output,
         LastFmViewModel lastFm,
         MainViewModel library,
         ImportViewModel import,
@@ -42,6 +45,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Sections =
         [
             new SettingsSection(Phrase.Of("General"), GeneralIcon, general),
+            new SettingsSection(Phrase.Of("Playback"), PlaybackIcon, output),
             new SettingsSection(Phrase.Of("Library"), LibraryIcon, library),
             new SettingsSection(Phrase.Of("Import"), ImportIcon, import),
             new SettingsSection(Phrase.Of("Hotkeys"), HotkeysIcon, hotkeys),

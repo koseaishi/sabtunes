@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Settings;
@@ -20,6 +21,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     // For unmuting when the volume was dragged to nothing: loud enough to hear, not enough to startle.
     private const double QuietVolumePercent = 30;
 
+    // The most that is left when the volume set in Windows stops holding the sound back.
+    private const double CarefulVolumePercent = 20;
+
     // Smooth enough for a seek bar and clock, cheap enough to ignore.
     private static readonly TimeSpan PositionRefreshInterval = TimeSpan.FromMilliseconds(200);
 
@@ -27,6 +31,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan SeekEndMargin = TimeSpan.FromSeconds(1);
 
     private readonly PlaybackService _playback;
+    private readonly SoundOutputService _output;
     private readonly ILibraryRepository _repository;
     private readonly IShell _shell;
     private readonly ILogger<PlayerViewModel> _logger;
@@ -58,6 +63,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private double _volumePercent = MaxVolumePercent;
 
+    // Off while the samples are to reach the device untouched; muting still works then.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VolumeHint))]
+    private bool _canChangeVolume = true;
+
+    // Why there is no sound; empty while all is well.
+    [ObservableProperty]
+    private string _outputNotice = "";
+
     [ObservableProperty]
     private bool _isShuffled;
 
@@ -66,12 +80,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     public PlayerViewModel(
         PlaybackService playback,
+        SoundOutputService output,
         ILibraryRepository repository,
         IShell shell,
         SoundViewModel sound,
         ILogger<PlayerViewModel> logger)
     {
         _playback = playback;
+        _output = output;
         _repository = repository;
         _shell = shell;
         _logger = logger;
@@ -82,6 +98,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         _playback.CurrentTrackChanged += OnCurrentTrackChanged;
         _playback.StateChanged += OnStateChanged;
         _playback.QueueChanged += OnQueueChanged;
+        _output.Changed += OnOutputChanged;
+        _output.LoudnessRisked += OnLoudnessRisked;
         _refreshLoop = RefreshPositionLoopAsync();
     }
 
@@ -90,6 +108,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets how to read the position right now, for what moves too smoothly for <see cref="PositionSeconds"/>.</summary>
     public Func<TimeSpan> ReadPosition { get; }
+
+    public string VolumeHint =>
+        CanChangeVolume ? Phrase.Of("Volume") : Phrase.Of("Always full, for untouched sound. You can change that in the settings.");
 
     /// <summary>Gets the pictures of the current song's sound.</summary>
     public SoundViewModel Sound { get; }
@@ -100,6 +121,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     public async Task RestoreAsync(UserSettings settings)
     {
         VolumePercent = Math.Clamp(settings.Volume, 0, 1) * MaxVolumePercent;
+        await _output.RestoreAsync(settings.Sound);
         Repeat = settings.Repeat;
         await _playback.SetRepeatAsync(Repeat);
         if (settings.IsShuffled)
@@ -123,6 +145,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     /// <param name="percent">How much.</param>
     public void ChangeVolume(double percent)
     {
+        if (!CanChangeVolume)
+        {
+            return;
+        }
+
         var volume = Math.Clamp((_volumeBeforeMute ?? VolumePercent) + percent, 0, MaxVolumePercent);
         _volumeBeforeMute = null;
         VolumePercent = volume;
@@ -203,6 +230,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
         _playback.StateChanged -= OnStateChanged;
         _playback.QueueChanged -= OnQueueChanged;
+        _output.Changed -= OnOutputChanged;
+        _output.LoudnessRisked -= OnLoudnessRisked;
 
         // Ends the refresh loop: WaitForNextTickAsync returns false once the timer is disposed.
         _refreshTimer.Dispose();
@@ -290,20 +319,35 @@ public sealed partial class PlayerViewModel : ObservableObject, IDisposable
     partial void OnVolumePercentChanged(double value)
     {
         _volumeBeforeMute = null;
-        _playback.Volume = value / MaxVolumePercent;
+        _playback.Volume.Level = value / MaxVolumePercent;
     }
 
     private void OnCurrentTrackChanged(object? sender, EventArgs e) => RefreshPosition();
 
     private void OnStateChanged(object? sender, EventArgs e) => RefreshPosition();
 
+    private void OnOutputChanged(object? sender, EventArgs e) => CanChangeVolume = !_output.Current.IsUntouched;
+
+    // What was set while muted counts as well: unmuting must not be loud either.
+    private void OnLoudnessRisked(object? sender, EventArgs e)
+    {
+        if (_volumeBeforeMute is { } volume)
+        {
+            _volumeBeforeMute = Math.Min(volume, CarefulVolumePercent);
+        }
+
+        VolumePercent = Math.Min(VolumePercent, CarefulVolumePercent);
+    }
+
     // A playlist's shuffle button changes it too.
     private void OnQueueChanged(object? sender, EventArgs e) => IsShuffled = _playback.IsShuffled;
 
     private void RefreshPosition()
     {
-        IsPlaying = _playback.State == PlayerState.Playing;
-        if (IsSeeking)
+        // While a device opens nothing plays for a moment. The button and the position must not flicker for that.
+        IsPlaying = _playback.State == PlayerState.Playing || _playback.IsStarting;
+        OutputNotice = SignalText.Describe(_playback.OutputProblem);
+        if (IsSeeking || (_playback.IsStarting && _playback.State == PlayerState.Stopped))
         {
             return;
         }

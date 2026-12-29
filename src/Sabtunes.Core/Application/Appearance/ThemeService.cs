@@ -30,6 +30,9 @@ public sealed partial class ThemeService
     /// <summary>Raised after <see cref="CanUndo"/> or <see cref="CanRedo"/> may have changed.</summary>
     public event EventHandler? HistoryChanged;
 
+    /// <summary>Raised after a theme was saved or deleted.</summary>
+    public event EventHandler? SavedThemesChanged;
+
     /// <summary>Gets the theme in use.</summary>
     public Theme Current { get; private set; } = Theme.Default;
 
@@ -132,6 +135,7 @@ public sealed partial class ThemeService
         if (string.Equals(Current.Name, name, StringComparison.Ordinal))
         {
             _store.Save(Current);
+            SavedThemesChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -140,6 +144,7 @@ public sealed partial class ThemeService
         var named = Current.WithName(name);
         _store.Save(named);
         Replace(named, mergeKey: null);
+        SavedThemesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Uses a saved theme.</summary>
@@ -158,7 +163,11 @@ public sealed partial class ThemeService
 
     /// <summary>Deletes a saved theme. The theme in use stays as it is.</summary>
     /// <param name="name">The saved theme's name.</param>
-    public void DeleteSaved(string name) => _store.Delete(name);
+    public void DeleteSaved(string name)
+    {
+        _store.Delete(name);
+        SavedThemesChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Uses a theme file from anywhere.</summary>
     /// <param name="path">The file path.</param>

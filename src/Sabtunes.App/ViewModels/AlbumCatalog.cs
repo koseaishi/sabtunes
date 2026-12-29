@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -40,12 +41,16 @@ public sealed partial class AlbumCatalog
     /// <summary>Gets every album.</summary>
     public IReadOnlyList<AlbumTileViewModel> All { get; private set; } = [];
 
+    /// <summary>Gets the formats of all songs.</summary>
+    public AudioFormats Formats { get; private set; }
+
     /// <summary>Reads the albums from the library.</summary>
     /// <returns>A task that completes once they are read.</returns>
     public async Task LoadAsync()
     {
         var stopwatch = Stopwatch.StartNew();
         (All, _searchIndex) = await Task.Run(Read);
+        Formats = All.Aggregate(AudioFormats.None, (formats, tile) => formats | tile.Album.Formats);
         LogLoaded(All.Count, stopwatch.ElapsedMilliseconds);
         Loaded?.Invoke(this, EventArgs.Empty);
     }
@@ -72,6 +77,15 @@ public sealed partial class AlbumCatalog
     public AlbumTileViewModel? Find(string? albumKey) =>
         All.FirstOrDefault(tile => string.Equals(tile.Album.Key, albumKey, StringComparison.Ordinal));
 
+    /// <summary>Tells whether an artist is in the library, with albums or only songs.</summary>
+    /// <param name="artist">The artist.</param>
+    /// <returns><see langword="false"/> when none of their songs are there.</returns>
+    public Task<bool> HasArtistAsync(string artist)
+    {
+        var all = All;
+        return Task.Run(() => FindByArtist(all, artist).Count > 0);
+    }
+
     /// <summary>Finds albums, and gives them the names of their groups.</summary>
     /// <param name="filter">Which albums.</param>
     /// <returns>The albums in order, or <see langword="null"/> when others were asked for in the meantime.</returns>
@@ -86,7 +100,7 @@ public sealed partial class AlbumCatalog
         var (tiles, groups) = await Task.Run(() =>
         {
             var candidates = filter.Artist.Length > 0 ? FindByArtist(all, filter.Artist) : all;
-            var sorted = AlbumQuery.Apply(candidates, tile => tile.Album, filter.Search, filter.Order, index);
+            var sorted = AlbumQuery.Apply(candidates.Where(filter.HasFormat), tile => tile.Album, filter.Search, filter.Order, index);
             var hasGroups = filter.View.HasGroups(sorted.Count);
             var names = sorted.Select(tile => hasGroups ? AlbumGroups.Of(tile.Album, filter.Order) : "").ToArray();
             return (sorted, names);
@@ -109,13 +123,14 @@ public sealed partial class AlbumCatalog
     /// <summary>Finds an artist's own albums at once, so that a page can open with them already in it. Searches still
     /// running are given up.</summary>
     /// <param name="filter">Whose albums, and the order.</param>
-    /// <returns>The albums in order; empty for someone who only has songs on others' albums.</returns>
+    /// <returns>The albums in order; empty for someone who only has songs on others' albums,
+    /// or none in the formats that are shown.</returns>
     public IReadOnlyList<AlbumTileViewModel> FindOwnAlbums(AlbumFilter filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
         _findVersion++;
-        var tiles = AlbumQuery.Apply(OwnAlbums(All, filter.Artist), tile => tile.Album, "", filter.Order);
+        var tiles = AlbumQuery.Apply(OwnAlbums(All, filter.Artist).Where(filter.HasFormat), tile => tile.Album, "", filter.Order);
         var hasGroups = filter.View.HasGroups(tiles.Count);
         foreach (var tile in tiles)
         {
@@ -142,16 +157,18 @@ public sealed partial class AlbumCatalog
 
     private static List<ArtistTileViewModel> FindArtists(IReadOnlyList<AlbumTileViewModel> all, AlbumFilter filter, AlbumSearchIndex index)
     {
-        var isByName = filter.Order is AlbumSortOrder.Artist or AlbumSortOrder.ArtistDescending;
-        var nameOrder = isByName ? filter.Order : AlbumSortOrder.Artist;
-        var albumsByArtist = all.ToLookup(tile => tile.Artist, StringComparer.OrdinalIgnoreCase);
-        var found = AlbumQuery.Apply(all, tile => tile.Album, filter.Search, nameOrder, index)
+        var order = filter.View.ArtistOrder;
+        var isByName = order is AlbumSortOrder.Artist or AlbumSortOrder.ArtistDescending;
+        var nameOrder = isByName ? order : AlbumSortOrder.Artist;
+        var shown = all.Where(filter.HasFormat).ToList();
+        var albumsByArtist = shown.ToLookup(tile => tile.Artist, StringComparer.OrdinalIgnoreCase);
+        var found = AlbumQuery.Apply(shown, tile => tile.Album, filter.Search, nameOrder, index)
             .Select(tile => tile.Artist)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(name => albumsByArtist[name].ToList())
             .ToList();
         var hasGroups = filter.View.HasGroups(found.Count);
-        IEnumerable<List<AlbumTileViewModel>> ordered = filter.Order switch
+        IEnumerable<List<AlbumTileViewModel>> ordered = order switch
         {
             AlbumSortOrder.YearOldest => found.OrderBy(albums => albums.Count),
             AlbumSortOrder.YearNewest => found.OrderByDescending(albums => albums.Count),

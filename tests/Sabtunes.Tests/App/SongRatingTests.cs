@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
@@ -58,7 +59,7 @@ public sealed class SongRatingTests(WpfApplicationFixture wpf) : IDisposable
         var heart = VisualTreeSearch.FindDescendants<Button>(row).Single(button => button.Name != "ReplaceButton");
         Assert.Equal(0, heart.Opacity);
 
-        heart.Command.Execute(null);
+        await ((IAsyncRelayCommand)heart.Command).ExecuteAsync(null);
         await _library.Get<SongRatingService>().RateAsync([songs[0].Path], 4);
         OffScreen.Flush(window);
 
@@ -67,6 +68,31 @@ public sealed class SongRatingTests(WpfApplicationFixture wpf) : IDisposable
         var buttons = VisualTreeSearch.FindDescendants<Button>(window.NowPlayingRating).ToList();
         Assert.Equal(1 + SongRating.MostStars, buttons.Count);
         Assert.Equal(5, buttons.Count(button => button.Foreground == (Brush)window.FindResource("AccentBrush")));
+    });
+
+    [Fact]
+    public Task AlbumRow_UnfoldedStars_RateTheSong_AndKeepTheRowAsItIs() => _library.RunAsync(async (window, viewModel) =>
+    {
+        window.Resources[PreferenceApplier.StarsVisibilityKey] = Visibility.Visible;
+        viewModel.SelectedAlbum = viewModel.Albums[0];
+        await LibraryWindow.WaitUntilAsync(() => window.AlbumTrackList.Items.Count == 1);
+        OffScreen.Flush(window);
+        var row = (ListBoxItem)window.AlbumTrackList.ItemContainerGenerator.ContainerFromIndex(0);
+        var height = row.ActualHeight;
+        var picker = OffScreen.Descendants<Border>(row).Single(border => border.Name == "StarPicker");
+        Assert.False(picker.IsVisible);
+
+        picker.Visibility = Visibility.Visible;
+        OffScreen.Flush(window);
+        var stars = VisualTreeSearch.FindDescendants<Button>(picker).ToList();
+        Assert.All(stars, star => Assert.Contains(star, FindAncestors(window.InputHitTest(star.TranslatePoint(new Point(12, 15), window)))));
+        await ((IAsyncRelayCommand)stars[3].Command).ExecuteAsync(stars[3].CommandParameter);
+        OffScreen.Flush(window);
+
+        Assert.Equal(SongRating.MostStars, stars.Count);
+        Assert.Equal(height, row.ActualHeight);
+        Assert.Equal(4, viewModel.Tools.Ratings.For(((TrackRowViewModel)row.DataContext).Track.Path).Rating.Stars);
+        Assert.Contains(VisualTreeSearch.FindDescendants<TextBlock>(row), text => text is { Text: "4", IsVisible: true });
     });
 
     [Fact]
@@ -121,6 +147,14 @@ public sealed class SongRatingTests(WpfApplicationFixture wpf) : IDisposable
             Assert.Equal(preset.Rule, viewModel.Playlists.View.RuleEditor.ToRule());
         }
     });
+
+    private static IEnumerable<DependencyObject> FindAncestors(IInputElement? element)
+    {
+        for (var current = element as DependencyObject; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            yield return current;
+        }
+    }
 
     private async Task<IReadOnlyList<Track>> ResolveSongsAsync(MainViewModel viewModel) =>
         await _library.Get<TrackResolver>().ResolveAsync(viewModel.Albums.Take(SongCount).ToList());

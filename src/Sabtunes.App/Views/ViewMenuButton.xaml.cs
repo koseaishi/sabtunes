@@ -4,7 +4,7 @@ using System.Windows.Controls;
 namespace Sabtunes.App.Views;
 
 /// <summary>
-/// The button that opens the menu with a page's order and headers.
+/// The button that opens the menu with a page's order, formats and headers.
 /// </summary>
 public partial class ViewMenuButton : UserControl
 {

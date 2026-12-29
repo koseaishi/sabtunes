@@ -116,6 +116,7 @@ internal sealed partial class LibraryRepository : ILibraryRepository
                 DateAddedTicks: reader.GetInt64(6))
             {
                 ArtistReading = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Formats = (AudioFormats)reader.GetInt32(8),
             });
         }
 
@@ -300,6 +301,7 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         command.Parameters.Add("$year", SqliteType.Integer);
         command.Parameters.Add("$genre", SqliteType.Text);
         command.Parameters.Add("$duration_ms", SqliteType.Integer);
+        command.Parameters.Add("$format", SqliteType.Integer);
         command.Parameters.Add("$replaygain_track_db", SqliteType.Real);
         command.Parameters.Add("$replaygain_album_db", SqliteType.Real);
         return command;
@@ -321,6 +323,7 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         parameters["$year"].Value = track.Year;
         parameters["$genre"].Value = track.Genre;
         parameters["$duration_ms"].Value = (long)track.Duration.TotalMilliseconds;
+        parameters["$format"].Value = (int)track.Format;
         parameters["$replaygain_track_db"].Value = (object?)track.ReplayGainTrackDb ?? DBNull.Value;
         parameters["$replaygain_album_db"].Value = (object?)track.ReplayGainAlbumDb ?? DBNull.Value;
     }
@@ -343,6 +346,7 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         ReplayGainTrackDb = reader.IsDBNull(12) ? null : reader.GetDouble(12),
         ReplayGainAlbumDb = reader.IsDBNull(13) ? null : reader.GetDouble(13),
         ArtistReading = reader.IsDBNull(14) ? null : reader.GetString(14),
+        Format = (AudioFormats)reader.GetInt32(15),
     };
 
     private static DateTime FromTicks(long ticks) => new(ticks, DateTimeKind.Utc);

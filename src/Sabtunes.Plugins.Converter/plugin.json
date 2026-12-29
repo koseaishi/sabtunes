@@ -1,0 +1,8 @@
+{
+  "id": "converter",
+  "name": "Converter",
+  "description": "Converts songs, albums, playlists and folders to MP3, AAC or 16-bit FLAC with FFmpeg. The originals are never changed.",
+  "version": "1.0",
+  "assembly": "Sabtunes.Plugins.Converter.dll",
+  "apiVersion": 1
+}

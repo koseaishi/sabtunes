@@ -41,6 +41,9 @@ public sealed record Track
     /// <summary>Gets the duration.</summary>
     public required TimeSpan Duration { get; init; }
 
+    /// <summary>Gets the file's format, or <see cref="AudioFormats.None"/> when unknown.</summary>
+    public AudioFormats Format { get; init; }
+
     /// <summary>Gets the ReplayGain track gain in dB, when tagged.</summary>
     public double? ReplayGainTrackDb { get; init; }
 

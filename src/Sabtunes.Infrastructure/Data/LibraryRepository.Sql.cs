@@ -2,15 +2,17 @@
 
 internal sealed partial class LibraryRepository
 {
-    private const string SelectFileStampsSql = "SELECT path, size, modified_ticks FROM tracks;";
+    // Tracks from before formats were kept have none. Their size then matches no file, so the next scan reads them again.
+    private const string SelectFileStampsSql =
+        "SELECT path, CASE WHEN format IS NULL THEN -1 ELSE size END, modified_ticks FROM tracks;";
 
     private const string UpsertTrackSql = """
         INSERT INTO tracks (
             path, size, modified_ticks, album_key, title, artist, album_artist, album,
-            disc_number, track_number, year, genre, duration_ms, replaygain_track_db, replaygain_album_db)
+            disc_number, track_number, year, genre, duration_ms, format, replaygain_track_db, replaygain_album_db)
         VALUES (
             $path, $size, $modified_ticks, $album_key, $title, $artist, $album_artist, $album,
-            $disc_number, $track_number, $year, $genre, $duration_ms, $replaygain_track_db, $replaygain_album_db)
+            $disc_number, $track_number, $year, $genre, $duration_ms, $format, $replaygain_track_db, $replaygain_album_db)
         ON CONFLICT (path) DO UPDATE SET
             size = excluded.size,
             modified_ticks = excluded.modified_ticks,
@@ -24,6 +26,7 @@ internal sealed partial class LibraryRepository
             year = excluded.year,
             genre = excluded.genre,
             duration_ms = excluded.duration_ms,
+            format = excluded.format,
             replaygain_track_db = excluded.replaygain_track_db,
             replaygain_album_db = excluded.replaygain_album_db;
         """;
@@ -32,6 +35,7 @@ internal sealed partial class LibraryRepository
 
     // One row per album key: display values and cover track come from the album's first track
     // (lowest disc, then track number); year and modification time are the album-wide maximum.
+    // Every format is a bit of its own, so the sum of the different ones is all of them.
     // A new album is as old as its oldest track: it can be an old one under a corrected name.
     private const string RebuildAlbumsSql = """
         UPDATE tracks SET date_added_ticks = $now_ticks WHERE date_added_ticks IS NULL;
@@ -49,8 +53,9 @@ internal sealed partial class LibraryRepository
                 MIN(date_added_ticks) OVER (PARTITION BY album_key) AS date_added_ticks
             FROM tracks
         )
-        INSERT INTO albums (key, album_artist, title, year, track_count, cover_track_path, source_modified_ticks, date_added_ticks)
-        SELECT album_key, album_artist, album, album_year, track_count, path, source_modified_ticks, date_added_ticks
+        INSERT INTO albums (key, album_artist, title, year, track_count, cover_track_path, source_modified_ticks, date_added_ticks, formats)
+        SELECT album_key, album_artist, album, album_year, track_count, path, source_modified_ticks, date_added_ticks,
+               (SELECT COALESCE(SUM(DISTINCT format), 0) FROM tracks WHERE tracks.album_key = ranked.album_key)
         FROM ranked
         WHERE album_rank = 1
         ON CONFLICT (key) DO UPDATE SET
@@ -59,13 +64,14 @@ internal sealed partial class LibraryRepository
             year = excluded.year,
             track_count = excluded.track_count,
             cover_track_path = excluded.cover_track_path,
-            source_modified_ticks = excluded.source_modified_ticks;
+            source_modified_ticks = excluded.source_modified_ticks,
+            formats = excluded.formats;
 
         DELETE FROM albums WHERE key NOT IN (SELECT album_key FROM tracks);
         """;
 
     private const string SelectAlbumsSql = """
-        SELECT id, key, album_artist, title, year, track_count, date_added_ticks, reading
+        SELECT id, key, album_artist, title, year, track_count, date_added_ticks, reading, formats
         FROM albums
         LEFT JOIN artist_readings ON artist = album_artist
         ORDER BY album_artist COLLATE NOCASE, year, title COLLATE NOCASE;
@@ -89,7 +95,7 @@ internal sealed partial class LibraryRepository
     private const string SelectAlbumTracksSql = """
         SELECT t.path, t.size, t.modified_ticks, t.title, t.artist, t.album_artist, t.album,
                t.disc_number, t.track_number, t.year, t.genre, t.duration_ms,
-               t.replaygain_track_db, t.replaygain_album_db, r.reading
+               t.replaygain_track_db, t.replaygain_album_db, r.reading, COALESCE(t.format, 0)
         FROM tracks t
         JOIN albums a ON a.key = t.album_key
         LEFT JOIN artist_readings r ON r.artist = t.artist
@@ -101,7 +107,7 @@ internal sealed partial class LibraryRepository
     private const string SelectTracksByPathSql = """
         SELECT path, size, modified_ticks, title, tracks.artist, album_artist, album,
                disc_number, track_number, year, genre, duration_ms,
-               replaygain_track_db, replaygain_album_db, reading
+               replaygain_track_db, replaygain_album_db, reading, COALESCE(format, 0)
         FROM tracks
         LEFT JOIN artist_readings ON artist_readings.artist = tracks.artist
         WHERE path IN (SELECT value FROM json_each($paths));
@@ -110,7 +116,7 @@ internal sealed partial class LibraryRepository
     private const string SelectAllTracksSql = """
         SELECT path, size, modified_ticks, title, tracks.artist, album_artist, album,
                disc_number, track_number, year, genre, duration_ms,
-               replaygain_track_db, replaygain_album_db, reading
+               replaygain_track_db, replaygain_album_db, reading, COALESCE(format, 0)
         FROM tracks
         LEFT JOIN artist_readings ON artist_readings.artist = tracks.artist;
         """;

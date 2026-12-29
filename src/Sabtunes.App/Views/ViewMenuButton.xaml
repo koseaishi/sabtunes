@@ -10,6 +10,16 @@
              IsVisibleChanged="OnIsVisibleChanged">
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <Style x:Key="ChoiceButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Margin" Value="0,0,4,4" />
+      <Setter Property="Padding" Value="8,4" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsPicked, Mode=OneTime}" Value="True">
+          <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+          <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
   </UserControl.Resources>
 
   <Grid>
@@ -17,6 +27,10 @@
       <Button.Style>
         <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
           <Style.Triggers>
+            <!-- Says why albums are missing. -->
+            <DataTrigger Binding="{Binding IsFiltered}" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
             <!-- A click beside the menu closes it. On this button it would open it again. -->
             <DataTrigger Binding="{Binding IsOpen, ElementName=Menu}" Value="True">
               <Setter Property="IsHitTestVisible" Value="False" />
@@ -50,22 +64,28 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SortChoice}">
-                <Button Content="{Binding Label, Mode=OneTime}" ToolTip="{Binding Hint, Mode=OneTime}" Margin="0,0,4,4" Padding="8,4"
-                        Command="{Binding DataContext.SortCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
-                  <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                      <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsPicked, Mode=OneTime}" Value="True">
-                          <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
-                          <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                        </DataTrigger>
-                      </Style.Triggers>
-                    </Style>
-                  </Button.Style>
-                </Button>
+                <Button Content="{Binding Label, Mode=OneTime}" ToolTip="{Binding Hint, Mode=OneTime}" Style="{StaticResource ChoiceButtonStyle}"
+                        Command="{Binding DataContext.SortCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+
+          <StackPanel Margin="0,0,0,8" Visibility="{Binding HasFormatChoices, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{views:Phrase 'Only albums with songs in'}" Margin="0,0,0,8" Foreground="{DynamicResource SecondaryTextBrush}" />
+            <ItemsControl x:Name="FormatList" ItemsSource="{Binding FormatChoices}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:FormatChoice}">
+                  <Button Content="{Binding Label, Mode=OneTime}" Style="{StaticResource ChoiceButtonStyle}"
+                          Command="{Binding DataContext.PickFormatsCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
 
           <DockPanel Margin="0,0,0,10" Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVisibility}}">
             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" Margin="16,0,0,0" VerticalAlignment="Center"

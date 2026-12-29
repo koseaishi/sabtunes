@@ -6,15 +6,15 @@ namespace Sabtunes.Tests.Infrastructure;
 [Collection(BassTests.Name)]
 public sealed class BassAudioDecoderTests : IDisposable
 {
-    private const int SilentDevice = 0;
-
     private readonly TemporaryDirectory _directory = new();
-    private readonly BassAudioEngine _engine = new(NullLogger<BassAudioEngine>.Instance, SilentDevice);
-    private readonly BassAudioDecoder _decoder = new(NullLogger<BassAudioDecoder>.Instance);
+    private readonly BassRuntime _runtime = new(NullLogger<BassRuntime>.Instance);
+    private readonly BassAudioDecoder _decoder;
+
+    public BassAudioDecoderTests() => _decoder = new BassAudioDecoder(_runtime, NullLogger<BassAudioDecoder>.Instance);
 
     public void Dispose()
     {
-        _engine.Dispose();
+        _runtime.Dispose();
         _directory.Dispose();
     }
 

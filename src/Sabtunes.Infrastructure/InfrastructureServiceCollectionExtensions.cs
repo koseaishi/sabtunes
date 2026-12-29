@@ -14,6 +14,7 @@ using Sabtunes.Core.Application.Tags;
 using Sabtunes.Infrastructure.Appearance;
 using Sabtunes.Infrastructure.Artwork;
 using Sabtunes.Infrastructure.Audio;
+using Sabtunes.Infrastructure.Audio.Output;
 using Sabtunes.Infrastructure.Data;
 using Sabtunes.Infrastructure.Files;
 using Sabtunes.Infrastructure.Playlists;
@@ -60,6 +61,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IThumbnailStore, JpegThumbnailStore>();
         services.AddSingleton<IPlaylistCoverStore, PlaylistCoverStore>();
         services.AddSingleton<IUserSettingsStore, JsonUserSettingsStore>();
+        services.AddSingleton<IInstallation, InstallationFile>();
         services.AddSingleton(MusicBeeFolders.CreateDefault());
         services.AddSingleton<IMusicBeePlaylists, MusicBeePlaylists>();
         services.AddSingleton<IThemeStore, JsonThemeStore>();
@@ -68,6 +70,11 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Resolve first on the UI thread: the engine posts its events to the context it was created on.
         services.AddSingleton<IAudioEngine, BassAudioEngine>();
+        services.AddSingleton<BassRuntime>();
+        services.AddSingleton<AsioDrivers>();
+        services.AddSingleton<IDeviceWatcher, DeviceWatcher>();
+        services.AddSingleton<IAudioOutputFactory, BassOutputFactory>();
+        services.AddSingleton<IOutputDevices, BassOutputDevices>();
         services.AddSingleton<IAudioDecoder, BassAudioDecoder>();
         services.AddSingleton<ISoundGraphStore, SoundGraphStore>();
         return services;

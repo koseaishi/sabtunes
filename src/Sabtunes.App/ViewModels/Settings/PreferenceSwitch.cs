@@ -26,6 +26,9 @@ public sealed partial class PreferenceSwitch : ObservableObject
 
     public bool IsOn => _read();
 
+    /// <summary>Shows the state again, after something else changed it.</summary>
+    public void Refresh() => OnPropertyChanged(nameof(IsOn));
+
     // Concurrent: a second click counts while the first is stored.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleAsync()

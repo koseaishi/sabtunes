@@ -28,8 +28,16 @@
     <ProjectReference Include="..\..\src\Sabtunes.Infrastructure\Sabtunes.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.App\Sabtunes.App.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.Plugins.CoverSearch\Sabtunes.Plugins.CoverSearch.csproj" />
+    <ProjectReference Include="..\..\src\Sabtunes.Plugins.Converter\Sabtunes.Plugins.Converter.csproj" />
     <!-- Only built and copied: the tests load it from its folder, as the app does. -->
     <ProjectReference Include="..\Sabtunes.SamplePlugin\Sabtunes.SamplePlugin.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PlatformTarget" />
+  </ItemGroup>
+
+  <!-- The setup is for .NET Framework and cannot be referenced, but what it does to the computer is tested. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Sabtunes.Setup\Install*.cs" LinkBase="Setup" />
+    <Compile Include="..\..\src\Sabtunes.Setup\FileMoves.cs" LinkBase="Setup" />
+    <Compile Include="..\..\src\Sabtunes.Setup\Shortcut.cs" LinkBase="Setup" />
   </ItemGroup>
 
   <Target Name="CopySamplePlugin" AfterTargets="Build">

@@ -5,9 +5,65 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:settings="clr-namespace:Sabtunes.App.ViewModels.Settings"
+             xmlns:studio="clr-namespace:Sabtunes.App.ViewModels.Studio"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=settings:AppearanceViewModel}">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+    <Style x:Key="ThemeButtonStyle" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Chrome" Background="{DynamicResource ControlBackgroundBrush}" CornerRadius="10" Padding="10"
+                    BorderThickness="1" BorderBrush="{DynamicResource ControlBorderBrush}">
+              <ContentPresenter />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBackgroundBrush}" />
+              </Trigger>
+              <DataTrigger Binding="{Binding IsInUse}" Value="True">
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
   <StackPanel>
+    <ItemsControl x:Name="ThemeList" ItemsSource="{Binding ThemeCards}" Focusable="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <WrapPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="{x:Type studio:ThemeCardViewModel}">
+          <Button Width="168" Margin="0,0,10,10" Style="{StaticResource ThemeButtonStyle}" ToolTip="{views:Phrase 'Use this theme'}"
+                  Command="{Binding DataContext.UseThemeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                  AutomationProperties.Name="{Binding Name, Mode=OneTime}">
+            <StackPanel>
+              <views:ThemePreview />
+              <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AccentBrush}" Visibility="{Binding IsInUse, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding Name, Mode=OneTime}" FontWeight="{DynamicResource TitleFontWeight}" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock x:Name="UnsavedHint" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource AccentBrush}"
+               Text="{views:Phrase 'The theme in use is not saved. Picking another one replaces it; Undo in the Theme Studio brings it back.'}"
+               Visibility="{Binding IsUnsaved, Converter={StaticResource BoolToVisibility}}" />
+
     <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
                Text="{views:Phrase 'Colours, fonts, sizes and which panels are shown are set in the Theme Studio. It opens beside the library, so you see each change at once.'}" />
     <Button Content="{views:Phrase 'Open Theme Studio'}" HorizontalAlignment="Left" Command="{Binding OpenThemeStudioCommand}" />

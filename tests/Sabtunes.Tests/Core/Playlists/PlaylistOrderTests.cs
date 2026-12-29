@@ -1,5 +1,6 @@
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Tests.Core.Playlists;
 
@@ -84,5 +85,22 @@ public sealed class PlaylistOrderTests
         var sorted = PlaylistOrder.Apply(songs, song => song, AlbumSortOrder.Artist);
 
         Assert.Equal(["ame", "yuki", "rin"], sorted.Select(song => song.Title));
+    }
+
+    [Fact]
+    public void Format_SortsSongs_AndAlbumsByAllTheirSongs()
+    {
+        var songs = new[]
+        {
+            TestTracks.Create("mp3") with { Album = "Mixed", Format = AudioFormats.Mp3 },
+            TestTracks.Create("flac") with { Album = "Mixed", Format = AudioFormats.Flac16 },
+            TestTracks.Create("wav") with { Album = "Pure", Format = AudioFormats.Wav },
+        };
+
+        var sorted = PlaylistOrder.Apply(songs, song => song, AlbumSortOrder.Format);
+        var albums = PlaylistOrder.FindAlbums(songs, song => song, AlbumSortOrder.Format);
+
+        Assert.Equal(["flac", "wav", "mp3"], sorted.Select(song => song.Title));
+        Assert.Equal(["Pure", "Mixed"], albums.Select(album => album.Summary.Title));
     }
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -64,6 +65,17 @@ public sealed class ScrobbleStorageTests : IDisposable
 
         store.Save(null);
         Assert.Null(store.Load());
+    }
+
+    [Fact]
+    public void AccountStore_FileFromBeforeTheLiveSwitch_LoadsAsNotLive()
+    {
+        var json = """{"App":{"ApiKey":"key","Secret":"secret"},"UserName":"listener","SessionKey":"session","IsEnabled":true}""";
+        File.WriteAllBytes(
+            _paths.LastFmAccountPath,
+            ProtectedData.Protect(Encoding.UTF8.GetBytes(json), optionalEntropy: null, DataProtectionScope.CurrentUser));
+
+        Assert.Equal(FakeLastFm.Account, _services.GetRequiredService<ILastFmAccountStore>().Load());
     }
 
     [Fact]

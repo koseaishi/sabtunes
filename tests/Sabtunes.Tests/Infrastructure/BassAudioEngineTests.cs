@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Infrastructure.Audio;
 
@@ -10,16 +9,18 @@ namespace Sabtunes.Tests.Infrastructure;
 [Collection(BassTests.Name)]
 public sealed class BassAudioEngineTests : IDisposable
 {
-    private const int NoSoundDevice = 0;
     private const int SampleRate = 44100;
     private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(5);
 
     private readonly TemporaryDirectory _directory = new();
-    private readonly BassAudioEngine _engine = new(NullLogger<BassAudioEngine>.Instance, NoSoundDevice);
+    private readonly BassTestEngine _bass = new();
+    private readonly BassAudioEngine _engine;
+
+    public BassAudioEngineTests() => _engine = _bass.Engine;
 
     public void Dispose()
     {
-        _engine.Dispose();
+        _bass.Dispose();
         _directory.Dispose();
     }
 
@@ -55,7 +56,7 @@ public sealed class BassAudioEngineTests : IDisposable
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(600)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromMilliseconds(600)), 0, out var second, out _));
 
-        Assert.True(_engine.Play(first, TimeSpan.Zero));
+        Assert.Equal(PlayOutcome.Started, await _engine.PlayAsync(first, TimeSpan.Zero));
         Assert.True(_engine.TryQueueNext(second));
         Assert.Equal(PlayerState.Playing, _engine.State);
 
@@ -73,13 +74,13 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("short.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("late.wav", TimeSpan.FromSeconds(2)), 0, out var late, out _));
-        _engine.Play(first, TimeSpan.Zero);
+        await _engine.PlayAsync(first, TimeSpan.Zero);
 
         // The track's data is used up but its end is not heard yet: the "last half-second" window.
-        await WaitUntilAsync(() => _engine.IsMixingSourceExhausted);
+        await WaitUntilAsync(() => _engine.HasCurrentRunOut);
         Assert.True(_engine.TryQueueNext(late));
 
-        Assert.True(_engine.IsNextCommitted);
+        Assert.True(_engine.HasCurrentRunOut);
         Assert.Same(late, await advanced.Task.WaitAsync(EventTimeout));
     }
 
@@ -90,10 +91,10 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first, TimeSpan.Zero);
+        await _engine.PlayAsync(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
 
-        await WaitUntilAsync(() => _engine.IsNextCommitted);
+        await WaitUntilAsync(() => _engine.HasCurrentRunOut);
 
         Assert.False(_engine.ClearNext());
         Assert.Same(second, await advanced.Task.WaitAsync(EventTimeout));
@@ -106,13 +107,13 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(1500)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first, TimeSpan.Zero);
+        await _engine.PlayAsync(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
-        await WaitUntilAsync(() => _engine.IsNextCommitted);
+        await WaitUntilAsync(() => _engine.HasCurrentRunOut);
 
         _engine.Seek(TimeSpan.Zero);
 
-        Assert.False(_engine.IsNextCommitted);
+        Assert.False(_engine.HasCurrentRunOut);
         Assert.Same(second, await advanced.Task.WaitAsync(EventTimeout));
     }
 
@@ -123,9 +124,9 @@ public sealed class BassAudioEngineTests : IDisposable
         _engine.TrackAdvanced += (_, e) => advanced.TrySetResult(e.Track);
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(300)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromSeconds(2)), 0, out var second, out _));
-        _engine.Play(first, TimeSpan.Zero);
+        await _engine.PlayAsync(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
-        await WaitUntilAsync(() => _engine.IsNextCommitted);
+        await WaitUntilAsync(() => _engine.HasCurrentRunOut);
 
         _engine.Seek(TimeSpan.Zero);
 
@@ -145,7 +146,7 @@ public sealed class BassAudioEngineTests : IDisposable
 
         Assert.True(_engine.TryOpen(WriteSineWav("first.wav", TimeSpan.FromMilliseconds(800)), 0, out var first, out _));
         Assert.True(_engine.TryOpen(WriteSineWav("second.wav", TimeSpan.FromMilliseconds(800)), 0, out var second, out _));
-        _engine.Play(first, TimeSpan.Zero);
+        await _engine.PlayAsync(first, TimeSpan.Zero);
         _engine.TryQueueNext(second);
 
         Assert.True(_engine.ClearNext());
@@ -160,7 +161,7 @@ public sealed class BassAudioEngineTests : IDisposable
         var ended = new TaskCompletionSource();
         _engine.PlaybackEnded += (_, _) => ended.TrySetResult();
         Assert.True(_engine.TryOpen(WriteSineWav("long.wav", TimeSpan.FromSeconds(30)), 0, out var track, out _));
-        _engine.Play(track, TimeSpan.Zero);
+        await _engine.PlayAsync(track, TimeSpan.Zero);
 
         _engine.Seek(TimeSpan.FromSeconds(29));
 
@@ -173,7 +174,7 @@ public sealed class BassAudioEngineTests : IDisposable
     {
         Assert.True(_engine.TryOpen(WriteSineWav("long.wav", TimeSpan.FromSeconds(3)), 0, out var track, out _));
 
-        _engine.Play(track, TimeSpan.Zero);
+        await _engine.PlayAsync(track, TimeSpan.Zero);
         await Task.Delay(TimeSpan.FromMilliseconds(700));
 
         Assert.True(_engine.Position > TimeSpan.Zero);
@@ -188,7 +189,7 @@ public sealed class BassAudioEngineTests : IDisposable
         Assert.Equal(default, _engine.GetLevel());
         Assert.True(_engine.TryOpen(WriteSineWav("level.wav", TimeSpan.FromSeconds(3)), 0, out var track, out _));
 
-        _engine.Play(track, TimeSpan.Zero);
+        await _engine.PlayAsync(track, TimeSpan.Zero);
         await WaitUntilAsync(() => _engine.GetLevel().Left > SinePeak / 2);
 
         var level = _engine.GetLevel();

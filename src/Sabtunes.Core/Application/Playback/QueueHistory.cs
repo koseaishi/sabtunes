@@ -1,10 +1,25 @@
+using Sabtunes.Core.Domain;
+
 namespace Sabtunes.Core.Application.Playback;
 
 /// <summary>
-/// Keeps apart the queue entries that were played and those a jump went past.
+/// What the queue entries remember: which were played, which a jump went past, and their tags.
 /// </summary>
 internal static class QueueHistory
 {
+    /// <summary>Records what was played before the app was closed.</summary>
+    /// <param name="queue">The queue.</param>
+    /// <param name="currentIndex">The entry that was current.</param>
+    /// <param name="passedOver">The entries that were passed over, by index.</param>
+    public static void MarkRestored(IReadOnlyList<QueueItem> queue, int currentIndex, IReadOnlySet<int> passedOver)
+    {
+        for (var i = 0; i <= currentIndex; i++)
+        {
+            queue[i].IsPassedOver = i < currentIndex && passedOver.Contains(i);
+            queue[i].WasStarted = !queue[i].IsPassedOver;
+        }
+    }
+
     /// <summary>Records that an entry starts playing.</summary>
     /// <param name="queue">The queue.</param>
     /// <param name="previousIndex">The entry played until now, or -1 when it is not in this queue.</param>
@@ -24,5 +39,26 @@ internal static class QueueHistory
         }
 
         queue[startedIndex].WasStarted = true;
+    }
+
+    /// <summary>Gives entries the tags their files have now.</summary>
+    /// <param name="queue">The queue.</param>
+    /// <param name="tracks">The tracks as they are now.</param>
+    /// <returns>Whether any entry changed.</returns>
+    public static bool TakeOver(IReadOnlyList<QueueItem> queue, IEnumerable<Track> tracks)
+    {
+        var byPath = tracks.DistinctBy(track => track.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(track => track.Path, StringComparer.OrdinalIgnoreCase);
+        var hasChanged = false;
+        foreach (var item in queue)
+        {
+            if (byPath.TryGetValue(item.Track.Path, out var track) && track != item.Track)
+            {
+                item.Track = track;
+                hasChanged = true;
+            }
+        }
+
+        return hasChanged;
     }
 }

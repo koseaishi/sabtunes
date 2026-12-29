@@ -8,6 +8,7 @@ using Sabtunes.App.ViewModels.Settings;
 using Sabtunes.App.Views;
 using Sabtunes.App.Views.Settings;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Plugins;
 using Sabtunes.Core.Application.Settings;
 
@@ -65,6 +66,30 @@ public sealed class PluginsTests(WpfApplicationFixture wpf) : IDisposable
         await menus.AlbumEntries.Single().RunCommand.ExecutionTask!;
 
         Assert.Equal("3", ReadCount());
+    });
+
+    [Fact]
+    public Task MenuEntry_ClickedOnAPlaylist_GetsItsSongs() => _library.RunAsync(async (window, _) =>
+    {
+        using var host = _library.Get<IPluginHostFactory>().Create(Manifest);
+        var got = new List<string>();
+        host.AddMenuEntry(Sabtunes.Plugins.PluginMenu.Playlists, "List", tracks =>
+        {
+            got.AddRange(tracks.Select(track => track.Path));
+            return Task.CompletedTask;
+        });
+        var songs = _library.Get<ILibraryRepository>().GetAllTracks().Take(3).ToList();
+        await _library.Playlists.AddAsync(await _library.Playlists.CreateAsync(), songs);
+        OffScreen.Flush(window);
+
+        var list = window.LibraryPanel.PlaylistList;
+        list.ContextMenu!.Tag = list.Items[0];
+        list.ContextMenu.Items.OfType<MenuItem>().Last().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        await _library.Get<PluginMenus>().PlaylistEntries.Single().RunCommand.ExecutionTask!;
+
+        Assert.Equal(songs.Select(song => song.Path), got);
+        host.Dispose();
+        Assert.DoesNotContain(list.ContextMenu.Items.OfType<MenuItem>(), item => item.Header is "List");
     });
 
     [Fact]

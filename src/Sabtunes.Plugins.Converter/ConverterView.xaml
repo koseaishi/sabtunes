@@ -1,0 +1,163 @@
+<UserControl x:Class="Sabtunes.Plugins.Converter.ConverterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:Sabtunes.Plugins.Converter"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=local:ConverterViewModel}">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <Style x:Key="NoteStyle" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Style.Triggers>
+        <Trigger Property="Text" Value="">
+          <Setter Property="Visibility" Value="Collapsed" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="CommandStyle" TargetType="TextBlock" BasedOn="{StaticResource NoteStyle}">
+      <Setter Property="FontFamily" Value="Consolas" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+  </UserControl.Resources>
+
+  <DockPanel Margin="20,16,20,20">
+    <Border x:Name="FfmpegPart" DockPanel.Dock="Top" Margin="0,0,0,14" Padding="14,10" BorderThickness="1" BorderBrush="{DynamicResource AccentBrush}"
+            CornerRadius="{DynamicResource ControlCornerRadius}"
+            Visibility="{Binding IsFfmpegMissing, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock Text="{local:Phrase 'FFmpeg does the converting, and it is not on this computer yet. It is free.'}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding FfmpegNote}" Style="{StaticResource NoteStyle}" Margin="0,4,0,0" />
+        <WrapPanel Margin="0,8,0,0">
+          <Button Content="{local:Phrase 'Get FFmpeg'}" Command="{Binding GetFfmpegCommand}" Padding="12,4" Margin="0,0,8,4" />
+          <Button Content="{local:Phrase 'Choose ffmpeg.exe…'}" Command="{Binding ChooseFfmpegCommand}" Padding="12,4" Margin="0,0,8,4" />
+          <Button Content="{local:Phrase 'Look again'}" Command="{Binding FindFfmpegCommand}" Padding="12,4" Margin="0,0,0,4" />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,12" IsEnabled="{Binding IsIdle}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Text="{local:Phrase 'Convert to'}" VerticalAlignment="Center" Margin="0,0,14,0" />
+      <ComboBox x:Name="FormatBox" Grid.Column="1" HorizontalAlignment="Left" MinWidth="170" ItemsSource="{x:Static local:ConverterViewModel.Formats}"
+                DisplayMemberPath="Name" SelectedItem="{Binding Format}" AutomationProperties.Name="{local:Phrase 'Convert to'}" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Format.Description}" Style="{StaticResource NoteStyle}" Margin="0,6,0,12" />
+      <TextBlock Grid.Row="2" Text="{local:Phrase 'Save in'}" VerticalAlignment="Center" Margin="0,0,14,0" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Destination}" ToolTip="{Binding Destination}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button Grid.Row="2" Grid.Column="2" Content="{local:Phrase 'Choose…'}" Command="{Binding ChooseDestinationCommand}" Padding="12,4" Margin="10,0,0,0" />
+      <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource NoteStyle}" Margin="0,6,0,0"
+                 Text="{local:Phrase 'This folder is part of your library, so the converted songs show up there too.'}"
+                 Visibility="{Binding IsDestinationInLibrary, Converter={StaticResource BoolToVisibility}}" />
+    </Grid>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+        <Button Content="{local:Phrase 'Show folder'}" Command="{Binding ShowDestinationCommand}" Padding="14,5" Margin="0,0,8,0" />
+        <Button Content="{local:Phrase 'Stop'}" Command="{Binding StopCommand}" Padding="16,5" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+        <Button x:Name="ConvertButton" Content="{local:Phrase 'Convert'}" Command="{Binding ConvertCommand}" Padding="16,5"
+                Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}" />
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Bottom">
+        <Button Content="{local:Phrase 'Add folder…'}" Command="{Binding AddFolderCommand}" Padding="14,5" Margin="0,0,8,0" />
+        <Button Content="{local:Phrase 'Clear list'}" Command="{Binding ClearCommand}" Padding="14,5" Margin="0,0,8,0" />
+        <Button Content="{local:Phrase 'Copy commands'}" ToolTip="{local:Phrase 'Copies the FFmpeg commands the songs were converted with'}"
+                Command="{Binding CopyCommandsCommand}" Padding="14,5" Margin="0,0,8,0"
+                Visibility="{Binding HasCommands, Converter={StaticResource BoolToVisibility}}" />
+      </WrapPanel>
+    </DockPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" Style="{StaticResource NoteStyle}" />
+      <ProgressBar Height="4" Margin="0,6,0,0" Maximum="{Binding RunCount, Mode=OneWay}" Value="{Binding DoneCount, Mode=OneWay}"
+                   AutomationProperties.Name="{local:Phrase 'Progress'}"
+                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+        <ProgressBar.Template>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" Background="{DynamicResource ControlBackgroundBrush}" CornerRadius="2" />
+              <Border x:Name="PART_Indicator" Background="{DynamicResource AccentBrush}" CornerRadius="2" HorizontalAlignment="Left" />
+            </Grid>
+          </ControlTemplate>
+        </ProgressBar.Template>
+      </ProgressBar>
+    </StackPanel>
+
+    <Grid>
+      <TextBlock Text="{local:Phrase 'Add a folder here, or right-click songs, albums or playlists in Sabtunes and choose Convert.'}"
+                 HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="420" IsHitTestVisible="False">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock" BasedOn="{StaticResource NoteStyle}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding HasSongs}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+      <ListBox x:Name="SongList" ItemsSource="{Binding Songs}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource PrimaryTextBrush}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding FileName}" />
+            <Setter Property="Template">
+              <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                  <Border Background="Transparent" Padding="0,5,10,5">
+                    <ContentPresenter />
+                  </Border>
+                </ControlTemplate>
+              </Setter.Value>
+            </Setter>
+          </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type local:SongRowViewModel}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <StackPanel>
+                <TextBlock Text="{Binding FileName, Mode=OneTime}" ToolTip="{Binding Song.Path, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding FolderName, Mode=OneTime}" Style="{StaticResource NoteStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <TextBlock x:Name="StateLine" Grid.Column="1" Text="{Binding StateText}" ToolTip="{Binding StateText}" Margin="12,0,0,0"
+                         TextAlignment="Right" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                         Foreground="{DynamicResource SecondaryTextBrush}" />
+              <TextBlock x:Name="CommandLine" Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Command}" Style="{StaticResource CommandStyle}"
+                         TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0">
+                <TextBlock.ToolTip>
+                  <TextBlock Text="{Binding Command}" Style="{StaticResource CommandStyle}" Foreground="{DynamicResource PrimaryTextBrush}" MaxWidth="560" />
+                </TextBlock.ToolTip>
+              </TextBlock>
+            </Grid>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding HasProblem}" Value="True">
+                <Setter TargetName="StateLine" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+              </DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Grid>
+  </DockPanel>
+</UserControl>

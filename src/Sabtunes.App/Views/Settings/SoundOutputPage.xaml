@@ -1,0 +1,91 @@
+<UserControl x:Class="Sabtunes.App.Views.Settings.SoundOutputPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="clr-namespace:Sabtunes.App.Views"
+             xmlns:settings="clr-namespace:Sabtunes.App.ViewModels.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:SoundOutputViewModel}"
+             Loaded="OnLoaded">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <Style x:Key="TitleStyle" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="{DynamicResource TitleFontWeight}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="DescriptionStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style x:Key="AttentionStyle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+      <Style.Triggers>
+        <Trigger Property="Text" Value="">
+          <Setter Property="Visibility" Value="Collapsed" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+      <Setter Property="Width" Value="300" />
+      <Setter Property="Margin" Value="16,0,0,0" />
+    </Style>
+  </UserControl.Resources>
+
+  <StackPanel>
+    <DockPanel>
+      <ComboBox x:Name="WayBox" DockPanel.Dock="Right" ItemsSource="{Binding Ways}" DisplayMemberPath="Title"
+                SelectedItem="{Binding Way, Mode=OneWay}" SelectionChanged="OnWayPicked" AutomationProperties.Name="{views:Phrase 'Output'}" />
+      <TextBlock Text="{views:Phrase 'Output'}" Style="{StaticResource TitleStyle}" />
+    </DockPanel>
+    <TextBlock Text="{Binding Way.Description}" Style="{StaticResource DescriptionStyle}" />
+
+    <DockPanel Margin="0,14,0,0">
+      <ComboBox x:Name="DeviceBox" DockPanel.Dock="Right" ItemsSource="{Binding Devices}" DisplayMemberPath="Title"
+                SelectedItem="{Binding Device, Mode=OneWay}" SelectionChanged="OnDevicePicked" AutomationProperties.Name="{views:Phrase 'Device'}" />
+      <TextBlock Text="{views:Phrase 'Device'}" Style="{StaticResource TitleStyle}" />
+    </DockPanel>
+    <TextBlock x:Name="HintText" Text="{Binding Hint}" Style="{StaticResource AttentionStyle}" />
+
+    <StackPanel x:Name="DriverPanel" Visibility="{Binding HasDriver, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel Margin="0,14,0,0">
+        <ComboBox x:Name="ChannelBox" DockPanel.Dock="Right" ItemsSource="{Binding Channels}" DisplayMemberPath="Title"
+                  SelectedItem="{Binding ChannelPair, Mode=OneWay}" SelectionChanged="OnChannelsPicked" AutomationProperties.Name="{views:Phrase 'Channels'}" />
+        <TextBlock Text="{views:Phrase 'Channels'}" Style="{StaticResource TitleStyle}" />
+      </DockPanel>
+      <Button Content="{views:Phrase 'Driver settings…'}" HorizontalAlignment="Right" Margin="0,8,0,0" Command="{Binding ShowDriverPanelCommand}"
+              ToolTip="{views:Phrase 'Opens the window that the driver brings along, for example to change its buffer'}" />
+    </StackPanel>
+
+    <TextBlock x:Name="ProblemText" Text="{Binding Problem}" Style="{StaticResource AttentionStyle}" />
+    <Button x:Name="RetryButton" Content="{views:Phrase 'Try again'}" HorizontalAlignment="Left" Margin="0,8,0,0" Command="{Binding RetryCommand}"
+            Visibility="{Binding Visibility, ElementName=ProblemText}" />
+    <TextBlock Text="{Binding Notice}" Style="{StaticResource AttentionStyle}" />
+
+    <DockPanel Margin="0,14,0,0" IsEnabled="{Binding CanBeUntouched}">
+      <CheckBox x:Name="UntouchedSwitch" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" VerticalAlignment="Top" Margin="16,0,0,0"
+                IsChecked="{Binding Untouched.IsOn, Mode=OneWay}" Command="{Binding Untouched.ToggleCommand}"
+                views:RightClick.Command="{Binding Untouched.ToggleCommand}" AutomationProperties.Name="{Binding Untouched.Title, Mode=OneTime}"
+                ToolTip="{views:Phrase 'Only with exclusive use or ASIO'}" ToolTipService.ShowOnDisabled="True" />
+      <StackPanel>
+        <TextBlock Text="{Binding Untouched.Title, Mode=OneTime}" Style="{StaticResource TitleStyle}" />
+        <TextBlock Text="{Binding Untouched.Description, Mode=OneTime}" Style="{StaticResource DescriptionStyle}" Margin="0,2,0,0" />
+      </StackPanel>
+    </DockPanel>
+
+    <DockPanel Margin="0,14,0,0">
+      <ComboBox x:Name="GainBox" DockPanel.Dock="Right" ItemsSource="{Binding Gains}" DisplayMemberPath="Title" IsEnabled="{Binding CanPickGain}"
+                SelectedItem="{Binding Gain, Mode=OneWay}" SelectionChanged="OnGainPicked" AutomationProperties.Name="{views:Phrase 'Even loudness'}"
+                ToolTip="{views:Phrase 'Uses the ReplayGain tags in your files. Songs without them play as they are.'}" />
+      <TextBlock Text="{views:Phrase 'Even loudness'}" Style="{StaticResource TitleStyle}" />
+    </DockPanel>
+    <TextBlock Text="{Binding Gain.Description}" Style="{StaticResource DescriptionStyle}" />
+
+    <TextBlock Text="{views:Phrase 'Signal'}" Style="{StaticResource TitleStyle}" Margin="0,20,0,0" />
+    <TextBlock x:Name="SignalLine" Text="{Binding Signal}" Style="{StaticResource AttentionStyle}" Margin="0,4,0,0" />
+    <TextBlock x:Name="ChangesLine" Text="{Binding SignalChanges}" Style="{StaticResource DescriptionStyle}" />
+  </StackPanel>
+</UserControl>

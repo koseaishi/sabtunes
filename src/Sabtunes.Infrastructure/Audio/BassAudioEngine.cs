@@ -1,142 +1,110 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using ManagedBass;
-using ManagedBass.Mix;
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Playback;
+using Sabtunes.Infrastructure.Audio.Output;
 
 namespace Sabtunes.Infrastructure.Audio;
 
 /// <summary>
-/// Gapless playback through one BASSmix mixer: tracks are decoding streams plugged into the mixer, and the next
-/// track waits in the mixer paused until the current one runs out.
+/// Plays tracks without gaps: a <see cref="SourceQueue"/> joins them, and an <see cref="IAudioOutput"/> brings them to
+/// the device. The output is opened by the first track that needs it, and again when the sample rate has to change.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Create on the UI thread: events are posted to the <see cref="SynchronizationContext"/> current at creation.
 /// </para>
 /// <para>
-/// Two threads touch the handoff. The mixtime end sync runs on the BASS mixing thread the instant the mixing
-/// source runs out of data; it must not block, so it only flips <see cref="_nextState"/> with a compare-exchange
-/// and unpauses the next source. Everything else runs on the UI thread under <see cref="_gate"/>. The "heard" end
-/// sync (non-mixtime, delayed by BASSmix until the end is actually audible) posts to the UI thread, which then
-/// makes the next track current and raises the events.
+/// Everything runs on the UI thread except opening and closing outputs, which can take seconds. Those run on the
+/// thread pool one after the other, under <see cref="_opening"/>. Each request to play, stop or change the output bumps
+/// <see cref="_version"/>, and an opening that is out of date gives up.
 /// </para>
 /// </remarks>
 internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
 {
-    private const int DefaultDevice = -1;
-    private const int DefaultSampleRate = 44100;
-    private const int OutputChannelCount = 2;
-
-    // Long enough to avoid a click on pause/resume, short enough to feel instant.
-    private const int FadeMilliseconds = 40;
-
-    // How much audio a level reading looks at: a little over one 60 Hz frame, so no beat falls between two readings.
-    private const float LevelSeconds = 0.02f;
-
-    // What BASS functions returning flags give back on failure.
-    private const int BassFailure = -1;
-
-    // States of the queued next source.
-    private const int NoNext = 0;
-    private const int NextWaiting = 1;
-    private const int NextCommitted = 2;
-
-    // Held by Seek on the UI thread so the mixtime callback cannot commit while the current track is moved.
-    private const int NextParked = 3;
-
     // Prescan reads the whole file once so seeking in VBR files is exact.
     private const BassFlags SourceStreamFlags = BassFlags.Decode | BassFlags.Float | BassFlags.Prescan;
 
-    // NoRampin keeps track joins sample-exact. Position and syncs of mixer sources already account for the
-    // playback buffer, so no MixerChanBuffer is needed.
-    private const BassFlags MixerSourceFlags = BassFlags.MixerChanNoRampin | BassFlags.MixerChanDownMix;
+    // Lets Windows or the driver finish before the device is opened again.
+    private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
 
-    private static readonly string[] PluginFileNames =
-        ["bassflac.dll", "bassopus.dll", "bassape.dll", "basswv.dll", "bassalac.dll"];
-
-    private readonly object _gate = new();
+    private readonly object _opening = new();
     private readonly SynchronizationContext? _eventContext;
+    private readonly IAudioOutputFactory _outputs;
+    private readonly IDeviceWatcher _watcher;
     private readonly ILogger<BassAudioEngine> _logger;
+    private readonly SourceQueue _sources;
 
-    // BASS holds raw pointers to these callbacks; keeping them in fields stops the GC from collecting them.
-    private readonly SyncProcedure _onSourceEndMixtime;
-    private readonly SyncProcedure _onSourceEndHeard;
-    private readonly SyncProcedure _onFadeFinished;
+    // Outputs to be closed; whoever holds _opening next does it.
+    private readonly ConcurrentQueue<IAudioOutput> _retired = new();
 
-    // Reused, as levels are read on every frame.
-    private readonly float[] _levels = new float[OutputChannelCount];
+    // Set under _opening, taken away by the UI thread.
+    private IAudioOutput? _output;
+    private OutputProblem? _outputProblem;
 
-    private readonly int _mixer;
-    private readonly string _unavailableReason;
+    // Kept while the same output is opened again; another choice gets a new one.
+    private DeviceInUse _device = CreateDeviceInUse(new OutputChoice());
 
-    // UI thread only (under _gate): the source the user hears, and the opened track for the queued next source.
-    private int _current;
-    private IAudioTrack? _nextTrack;
+    // Whether whoever closes the retired outputs lets go of the ASIO driver, too.
+    private volatile bool _isDriverReleaseDue;
 
-    // Shared with the mixtime callback; written with Interlocked or Volatile only.
-    private int _nextSource;
-    private int _nextState;
-    private int _mixingSource;
-    private int _exhaustedSource;
-    private int _pauseRequested;
-
+    private int _version;
+    private bool _isOutputWanted;
     private bool _isPaused;
     private double _volume = 1;
 
-    public BassAudioEngine(ILogger<BassAudioEngine> logger)
-        : this(logger, DefaultDevice)
+    /// <summary>Initializes a new instance of the <see cref="BassAudioEngine"/> class.</summary>
+    /// <param name="runtime">Has BASS running, which everything here depends on.</param>
+    /// <param name="outputs">Opens devices.</param>
+    /// <param name="watcher">Reports when a device is unplugged.</param>
+    /// <param name="logger">The logger.</param>
+    public BassAudioEngine(
+        BassRuntime runtime, IAudioOutputFactory outputs, IDeviceWatcher watcher, ILogger<BassAudioEngine> logger)
     {
-    }
-
-    /// <summary>Lets tests use BASS's silent "no sound" device (0), where playback still advances.</summary>
-    internal BassAudioEngine(ILogger<BassAudioEngine> logger, int device)
-    {
-        _logger = logger;
+        ArgumentNullException.ThrowIfNull(runtime);
         _eventContext = SynchronizationContext.Current;
-        _onSourceEndMixtime = OnSourceEndMixtime;
-        _onSourceEndHeard = OnSourceEndHeard;
-        _onFadeFinished = OnFadeFinished;
-
-        _mixer = InitializeOutput(device, out _unavailableReason);
+        _outputs = outputs;
+        _watcher = watcher;
+        _logger = logger;
+        _sources = new SourceQueue(logger);
+        _sources.EndHeard += channel => Post(() => FinishSource(channel));
+        _watcher.Noticed += OnDeviceNoticed;
     }
 
     public event EventHandler<AudioTrackEventArgs>? TrackAdvanced;
 
     public event EventHandler? PlaybackEnded;
 
-    public PlayerState State =>
-        _current == 0 ? PlayerState.Stopped : _isPaused ? PlayerState.Paused : PlayerState.Playing;
+    public event EventHandler<OutputInterruptedEventArgs>? OutputInterrupted;
 
-    public TimeSpan Position
-    {
-        get
-        {
-            var current = _current;
-            if (current == 0)
+    public OutputChoice Output { get; private set; } = new();
+
+    public OutputProblem? OutputProblem => _outputProblem;
+
+    public SignalPath? Signal =>
+        _output is { } output && _sources.CurrentTrack is { } track
+            ? new SignalPath
             {
-                return TimeSpan.Zero;
+                SourceSampleRate = track.SampleRate,
+                SourceBits = track.BitsPerSample,
+                SourceChannels = track.Channels,
+                Kind = output.Choice.Kind,
+                OutputSampleRate = output.SampleRate,
+                OutputBits = output.BitsPerSample,
+                GainDb = track.GainDb,
             }
+            : null;
 
-            var bytes = BassMix.ChannelGetPosition(current, PositionFlags.Bytes);
-            return bytes < 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Bass.ChannelBytes2Seconds(current, bytes));
-        }
-    }
+    public PlayerState State =>
+        _sources.CurrentTrack is null ? PlayerState.Stopped : _isPaused ? PlayerState.Paused : PlayerState.Playing;
 
-    public TimeSpan Duration => _current == 0 ? TimeSpan.Zero : GetLength(_current);
+    public TimeSpan Position => _sources.Position;
 
-    /// <summary>Gets whether the queued next track has started mixing (test seam for handoff timing).</summary>
-    internal bool IsNextCommitted => Volatile.Read(ref _nextState) == NextCommitted;
+    public TimeSpan Duration => _sources.CurrentTrack?.Duration ?? TimeSpan.Zero;
 
-    /// <summary>Gets whether the mixing track ran out with nothing to hand over to (test seam).</summary>
-    internal bool IsMixingSourceExhausted
-    {
-        get
-        {
-            var exhausted = Volatile.Read(ref _exhaustedSource);
-            return exhausted != 0 && exhausted == Volatile.Read(ref _mixingSource);
-        }
-    }
+    /// <summary>Gets whether all of the current track was mixed, though its end is not heard yet (test seam).</summary>
+    internal bool HasCurrentRunOut => _sources.HasCurrentRunOut;
 
     public double Volume
     {
@@ -144,9 +112,9 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
         set
         {
             _volume = Math.Clamp(value, 0, 1);
-            if (_mixer != 0 && !_isPaused)
+            if (!_isPaused)
             {
-                SetMixerVolume(_volume);
+                _output?.SetVolume(_volume);
             }
         }
     }
@@ -158,12 +126,7 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
         [NotNullWhen(false)] out string? error)
     {
         track = null;
-        if (_mixer == 0)
-        {
-            error = _unavailableReason;
-            return false;
-        }
-
+        BassRuntime.UseForDecoding();
         var handle = Bass.CreateStream(path, 0, 0, SourceStreamFlags);
         if (handle == 0)
         {
@@ -171,442 +134,310 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
             return false;
         }
 
-        if (!Bass.ChannelSetAttribute(handle, ChannelAttribute.Volume, GainToVolume(gainDb)))
+        if (!Bass.ChannelGetInfo(handle, out var info) || info.Frequency <= 0)
         {
-            // Plays at full level rather than not at all.
-            LogBassFailure("apply ReplayGain", Bass.LastError);
+            error = $"BASS error {Bass.LastError}";
+            Bass.StreamFree(handle);
+            return false;
         }
 
-        track = new BassAudioTrack(handle, GetLength(handle));
+        var bytes = Bass.ChannelGetLength(handle);
+        var length = bytes < 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Bass.ChannelBytes2Seconds(handle, bytes));
+        var opened = new BassAudioTrack(handle, length, info);
+        _sources.ApplyGain(handle, opened, gainDb);
+        track = opened;
         error = null;
         return true;
     }
 
-    public bool Play(IAudioTrack track, TimeSpan startAt)
+    public void UseOutput(OutputChoice output)
     {
-        var handle = TakeHandle(track);
-        lock (_gate)
+        if (output != Output)
         {
-            ReleaseAllSources();
-
-            // Positioned before it joins the mixer, so nothing from the start of the track is heard.
-            if (startAt > TimeSpan.Zero
-                && !Bass.ChannelSetPosition(handle, Bass.ChannelSeconds2Bytes(handle, startAt.TotalSeconds)))
-            {
-                LogBassFailure("move to the resume position", Bass.LastError);
-            }
-
-            // Pause first so the update thread cannot mix a block of the new track into the old buffer.
-            Bass.ChannelPause(_mixer);
-            if (!AttachSource(handle, startPaused: false))
-            {
-                Bass.StreamFree(handle);
-                return false;
-            }
-
-            _current = handle;
-            Volatile.Write(ref _mixingSource, handle);
-            Volatile.Write(ref _exhaustedSource, 0);
-            _isPaused = false;
-            Volatile.Write(ref _pauseRequested, 0);
-            SetMixerVolume(_volume);
-
-            // Restart flushes whatever the previous track left in the mixer's playback buffer.
-            if (!Bass.ChannelPlay(_mixer, Restart: true))
-            {
-                LogBassFailure("start output", Bass.LastError);
-                ReleaseAllSources();
-                return false;
-            }
-
-            return true;
+            _device = CreateDeviceInUse(output);
         }
+
+        Output = output;
+        _outputProblem = null;
+        CloseOutput();
+    }
+
+    public Task<PlayOutcome> PlayAsync(IAudioTrack track, TimeSpan startAt)
+    {
+        var opened = Opened(track);
+        var version = Interlocked.Increment(ref _version);
+        _isOutputWanted = true;
+        return _output is { } output && IsRight(output, opened.SampleRate)
+            ? Task.FromResult(Start(output, opened, startAt))
+            : OpenAndStartAsync(opened, startAt, version);
     }
 
     public bool TryQueueNext(IAudioTrack track)
     {
-        var handle = TakeHandle(track);
-        lock (_gate)
+        var opened = Opened(track);
+        if (_output is { } output && output.Suits(opened.SampleRate))
         {
-            if (_current == 0 || !ClearWaitingNext() || !AttachSource(handle, startPaused: true))
-            {
-                Bass.StreamFree(handle);
-                return false;
-            }
-
-            _nextTrack = track;
-            Volatile.Write(ref _nextSource, handle);
-            return ArmNextSource();
+            return _sources.TryQueueNext(opened);
         }
+
+        opened.Dispose();
+        _sources.ClearNext();
+        return false;
     }
 
-    public bool ClearNext()
-    {
-        lock (_gate)
-        {
-            return ClearWaitingNext();
-        }
-    }
+    public bool ClearNext() => _sources.ClearNext();
 
-    // The mixer's own level leaves out its volume (the user's volume and fades) but has the tracks' ReplayGain in it.
-    // Read on every frame, so a failure only shows as silence; logging it would flood the log.
-    public StereoLevel GetLevel() =>
-        State == PlayerState.Playing && Bass.ChannelGetLevel(_mixer, _levels, LevelSeconds, LevelRetrievalFlags.Stereo)
-            ? new StereoLevel(Math.Clamp(_levels[0], 0, 1), Math.Clamp(_levels[1], 0, 1))
-            : default;
+    public void ChangeGain(double currentDb, double nextDb) => _sources.ChangeGain(currentDb, nextDb);
+
+    public StereoLevel GetLevel() => State == PlayerState.Playing ? _sources.GetLevel() : default;
 
     public void Pause()
     {
-        lock (_gate)
+        if (State == PlayerState.Playing)
         {
-            if (_current == 0 || _isPaused)
-            {
-                return;
-            }
-
             _isPaused = true;
-            Volatile.Write(ref _pauseRequested, 1);
-            if (!Bass.ChannelSlideAttribute(_mixer, ChannelAttribute.Volume, 0, FadeMilliseconds))
-            {
-                // No fade possible: pause hard rather than keep playing.
-                LogBassFailure("fade out", Bass.LastError);
-                Bass.ChannelPause(_mixer);
-            }
+            _output?.Pause();
         }
     }
 
     public void Resume()
     {
-        lock (_gate)
+        if (State == PlayerState.Paused)
         {
-            if (_current == 0 || !_isPaused)
-            {
-                return;
-            }
-
             _isPaused = false;
-            Volatile.Write(ref _pauseRequested, 0);
-            if (!Bass.ChannelPlay(_mixer))
+            if (_output is { } output && !output.Resume(_volume))
             {
-                LogBassFailure("resume output", Bass.LastError);
-            }
-
-            if (!Bass.ChannelSlideAttribute(_mixer, ChannelAttribute.Volume, (float)_volume, FadeMilliseconds))
-            {
-                SetMixerVolume(_volume);
+                ReportStandstill(output);
             }
         }
     }
 
     public void Stop()
     {
-        lock (_gate)
+        if (_output is null or { Choice.Kind: not OutputKind.Shared })
         {
-            ReleaseAllSources();
-            _isPaused = false;
-            if (_mixer != 0)
-            {
-                Bass.ChannelStop(_mixer);
-            }
+            CloseOutput();
+            return;
         }
+
+        Interlocked.Increment(ref _version);
+        _isOutputWanted = false;
+        _sources.ReleaseAll();
+        _isPaused = false;
+        _output.Stop();
     }
 
     public void Seek(TimeSpan position)
     {
-        lock (_gate)
+        if (State != PlayerState.Stopped)
         {
-            if (_current == 0)
+            _sources.Seek(position);
+            if (_output is { } output && !output.Flush())
             {
-                return;
-            }
-
-            // Park the next track so the mixtime sync cannot start it mid-seek; if it already started, hold it back.
-            var hasNext = Volatile.Read(ref _nextState) != NoNext;
-            if (hasNext
-                && Interlocked.Exchange(ref _nextState, NextParked) == NextCommitted
-                && !RewindNextSource())
-            {
-                hasNext = false;
-            }
-
-            // From here a re-exhaustion of the current track (seeking into its last moments) is recorded.
-            Volatile.Write(ref _mixingSource, _current);
-            Interlocked.Exchange(ref _exhaustedSource, 0);
-
-            var bytes = Bass.ChannelSeconds2Bytes(_current, Math.Max(position.TotalSeconds, 0));
-            if (!BassMix.ChannelSetPosition(_current, bytes, PositionFlags.Bytes | PositionFlags.MixerReset))
-            {
-                LogBassFailure("seek", Bass.LastError);
-            }
-
-            if (hasNext)
-            {
-                ArmNextSource();
+                ReportStandstill(output);
             }
         }
     }
 
     public void Dispose()
     {
-        lock (_gate)
+        _watcher.Noticed -= OnDeviceNoticed;
+        Interlocked.Increment(ref _version);
+        _sources.Dispose();
+        lock (_opening)
         {
-            ReleaseAllSources();
-            if (_mixer != 0)
+            RetireOutput();
+            _isDriverReleaseDue = true;
+            CloseRetired();
+        }
+    }
+
+    private static BassAudioTrack Opened(IAudioTrack track) =>
+        track as BassAudioTrack ?? throw new ArgumentException("The track was not opened by this engine.", nameof(track));
+
+    private static DeviceInUse CreateDeviceInUse(OutputChoice choice) =>
+        new(choice.Kind != OutputKind.Asio && choice.DeviceId.Length == 0, TimeProvider.System);
+
+    private bool IsRight(IAudioOutput output, int sampleRate) => output.Choice == Output && output.Suits(sampleRate);
+
+    private PlayOutcome Start(IAudioOutput output, BassAudioTrack track, TimeSpan startAt)
+    {
+        _isPaused = false;
+
+        output.Hold();
+        if (!_sources.Connect(output.Mixer, output.SampleRate) || !_sources.Start(track, startAt))
+        {
+            track.Dispose();
+            return PlayOutcome.TrackFailed;
+        }
+
+        if (output.Start(_volume))
+        {
+            return PlayOutcome.Started;
+        }
+
+        _outputProblem = new OutputProblem(OutputProblemKind.Failed, output.DeviceName);
+        CloseOutput();
+        return PlayOutcome.OutputFailed;
+    }
+
+    private async Task<PlayOutcome> OpenAndStartAsync(BassAudioTrack track, TimeSpan startAt, int version)
+    {
+        _sources.Disconnect();
+        RetireOutput();
+        var choice = Output;
+        var device = _device;
+        await Task.Run(() => OpenOutput(choice, device, track.SampleRate, version)).ConfigureAwait(true);
+        if (version != Volatile.Read(ref _version))
+        {
+            track.Dispose();
+            if (!_isOutputWanted)
             {
-                Bass.StreamFree(_mixer);
-                Bass.Free();
+                CloseOutput();
             }
+
+            return PlayOutcome.Superseded;
         }
+
+        if (_output is { } output)
+        {
+            return Start(output, track, startAt);
+        }
+
+        track.Dispose();
+        return PlayOutcome.OutputFailed;
     }
 
-    // Converts dB to a linear volume. Capped at 1: boosting quiet tracks would clip without peak data.
-    private static float GainToVolume(double gainDb) => (float)Math.Min(Math.Pow(10, gainDb / 20), 1);
-
-    private static int TakeHandle(IAudioTrack track) =>
-        track is BassAudioTrack bassTrack
-            ? bassTrack.TakeHandle()
-            : throw new ArgumentException("The track was not opened by this engine.", nameof(track));
-
-    private static TimeSpan GetLength(int handle)
+    private void OpenOutput(OutputChoice choice, DeviceInUse device, int sampleRate, int version)
     {
-        var bytes = Bass.ChannelGetLength(handle);
-        return bytes < 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Bass.ChannelBytes2Seconds(handle, bytes));
-    }
-
-    private static void FreeSource(int handle)
-    {
-        if (handle != 0)
+        lock (_opening)
         {
-            Bass.StreamFree(handle);
-        }
-    }
-
-    // True when the decoder has run out of data, i.e. a heard end sync for it is current rather than stale
-    // (seeked back after the end was mixed). Judged by decoder state, not by length, because files whose header
-    // claims more audio than they hold (truncated downloads) end early.
-    private static bool HasRunOut(int handle) =>
-        Bass.ChannelIsActive(handle) == ManagedBass.PlaybackState.Stopped;
-
-    private int InitializeOutput(int device, out string unavailableReason)
-    {
-        if (!Bass.Init(device, DefaultSampleRate, DeviceInitFlags.Default, IntPtr.Zero, IntPtr.Zero)
-            && Bass.LastError != Errors.Already)
-        {
-            unavailableReason = $"No audio output (BASS error {Bass.LastError})";
-            LogOutputUnavailable(Bass.LastError);
-            return 0;
-        }
-
-        LoadPlugins();
-
-        var sampleRate = Bass.GetInfo(out var info) && info.SampleRate > 0 ? info.SampleRate : DefaultSampleRate;
-        var mixer = BassMix.CreateMixerStream(sampleRate, OutputChannelCount, BassFlags.Float | BassFlags.MixerNonStop);
-        if (mixer == 0)
-        {
-            unavailableReason = $"Could not create the mixer (BASS error {Bass.LastError})";
-            LogOutputUnavailable(Bass.LastError);
-            return 0;
-        }
-
-        if (Bass.ChannelSetSync(mixer, SyncFlags.Slided, 0, _onFadeFinished, IntPtr.Zero) == 0)
-        {
-            // Without it a fade-out would never pause the mixer; the track would run on silently.
-            LogBassFailure("set fade sync", Bass.LastError);
-        }
-
-        LogOutputReady(sampleRate);
-        unavailableReason = "";
-        return mixer;
-    }
-
-    private void LoadPlugins()
-    {
-        foreach (var fileName in PluginFileNames)
-        {
-            var path = Path.Join(AppContext.BaseDirectory, fileName);
-            if (File.Exists(path) && Bass.PluginLoad(path) == 0)
-            {
-                LogPluginFailed(fileName, Bass.LastError);
-            }
-        }
-    }
-
-    // A 0 ms slide replaces a fade still in progress; a plain attribute set is not documented to.
-    private void SetMixerVolume(double volume)
-    {
-        if (!Bass.ChannelSlideAttribute(_mixer, ChannelAttribute.Volume, (float)volume, 0))
-        {
-            LogBassFailure("set volume", Bass.LastError);
-        }
-    }
-
-    private bool AttachSource(int handle, bool startPaused)
-    {
-        var flags = startPaused ? MixerSourceFlags | BassFlags.MixerChanPause : MixerSourceFlags;
-        if (!BassMix.MixerAddChannel(_mixer, handle, flags))
-        {
-            LogBassFailure("add track to mixer", Bass.LastError);
-            return false;
-        }
-
-        // Syncs can only be set once the stream is a mixer source.
-        if (BassMix.ChannelSetSync(handle, SyncFlags.End | SyncFlags.Mixtime, 0, _onSourceEndMixtime, IntPtr.Zero) == 0
-            || BassMix.ChannelSetSync(handle, SyncFlags.End, 0, _onSourceEndHeard, IntPtr.Zero) == 0)
-        {
-            LogBassFailure("set end sync", Bass.LastError);
-            BassMix.MixerRemoveChannel(handle);
-            return false;
-        }
-
-        return true;
-    }
-
-    // Frees a queued next source that has not started. False if it already started (committed).
-    private bool ClearWaitingNext()
-    {
-        var state = Interlocked.CompareExchange(ref _nextState, NoNext, NextWaiting);
-        if (state == NextCommitted)
-        {
-            return false;
-        }
-
-        if (state == NextWaiting)
-        {
-            FreeSource(Interlocked.Exchange(ref _nextSource, 0));
-        }
-
-        _nextTrack = null;
-        return true;
-    }
-
-    // Makes the attached, paused _nextSource wait for the mixing source to run out. If it already has, starts
-    // the next source now: the mixtime callback records an exhausted source before trying to commit, and we
-    // publish NextWaiting before reading it, so a source that just ran out is caught by one side or the other.
-    private bool ArmNextSource()
-    {
-        Interlocked.Exchange(ref _nextState, NextWaiting);
-        if (Volatile.Read(ref _exhaustedSource) != Volatile.Read(ref _mixingSource)
-            || Interlocked.CompareExchange(ref _nextState, NextCommitted, NextWaiting) != NextWaiting
-            || StartNextSource(Volatile.Read(ref _nextSource)))
-        {
-            return true;
-        }
-
-        // Committed but stuck paused would mean silence with no end; give the track back instead.
-        LogBassFailure("start the next track", Bass.LastError);
-        DropNextSource();
-        return false;
-    }
-
-    // The next track already started mixing (seek in the current track's last moments): pause and rewind it so it
-    // can wait for the current track's new end. False if it could not be held back and was dropped instead.
-    private bool RewindNextSource()
-    {
-        var next = Volatile.Read(ref _nextSource);
-        if ((int)BassMix.ChannelFlags(next, BassFlags.MixerChanPause, BassFlags.MixerChanPause) == BassFailure)
-        {
-            // Dropping it beats playing two tracks at once.
-            LogBassFailure("re-pause the next track", Bass.LastError);
-            DropNextSource();
-            return false;
-        }
-
-        if (!BassMix.ChannelSetPosition(next, 0, PositionFlags.Bytes | PositionFlags.MixerReset))
-        {
-            LogBassFailure("rewind the next track", Bass.LastError);
-        }
-
-        return true;
-    }
-
-    private void DropNextSource()
-    {
-        Volatile.Write(ref _mixingSource, _current);
-        Interlocked.Exchange(ref _nextState, NoNext);
-        FreeSource(Interlocked.Exchange(ref _nextSource, 0));
-        _nextTrack = null;
-    }
-
-    // Also called from the mixtime callback, so it must not log; callers on the UI thread check the result.
-    private bool StartNextSource(int handle)
-    {
-        Volatile.Write(ref _mixingSource, handle);
-        return (int)BassMix.ChannelFlags(handle, BassFlags.Default, BassFlags.MixerChanPause) != BassFailure;
-    }
-
-    private void ReleaseAllSources()
-    {
-        // Leave the state first so a mixtime callback in flight cannot start a source being freed.
-        Interlocked.Exchange(ref _nextState, NoNext);
-        FreeSource(Interlocked.Exchange(ref _nextSource, 0));
-        _nextTrack = null;
-        FreeSource(_current);
-        _current = 0;
-        Volatile.Write(ref _mixingSource, 0);
-        Volatile.Write(ref _exhaustedSource, 0);
-    }
-
-    // Mixtime: runs on the BASS mixing thread the instant the mixing source's data runs out.
-    // No locks, logging, allocation or UI access here: only start the waiting track.
-    private void OnSourceEndMixtime(int sync, int channel, int data, IntPtr user)
-    {
-        if (channel != Volatile.Read(ref _mixingSource))
-        {
-            return;
-        }
-
-        // Recorded before trying to commit; see TryQueueNext for why the order matters.
-        Interlocked.Exchange(ref _exhaustedSource, channel);
-        if (Interlocked.CompareExchange(ref _nextState, NextCommitted, NextWaiting) == NextWaiting)
-        {
-            StartNextSource(Volatile.Read(ref _nextSource));
-        }
-    }
-
-    // Runs on the BASS sync thread once the end of the track is actually heard; hands over to the UI thread.
-    private void OnSourceEndHeard(int sync, int channel, int data, IntPtr user) =>
-        Post(() => HandleSourceFinished(channel));
-
-    private void OnFadeFinished(int sync, int channel, int data, IntPtr user)
-    {
-        if (Volatile.Read(ref _pauseRequested) == 0)
-        {
-            return;
-        }
-
-        Bass.ChannelPause(_mixer);
-
-        // Resume may have run between the check and the pause; undo the pause if so.
-        if (Volatile.Read(ref _pauseRequested) == 0)
-        {
-            Bass.ChannelPlay(_mixer);
-        }
-    }
-
-    private void HandleSourceFinished(int channel)
-    {
-        IAudioTrack? advancedTo = null;
-        lock (_gate)
-        {
-            // Replaced by Play or Stop, or seeked back after its end was mixed.
-            if (channel != _current || !HasRunOut(channel))
+            CloseRetired();
+            if (version != Volatile.Read(ref _version))
             {
                 return;
             }
 
-            Bass.StreamFree(channel);
-            if (Volatile.Read(ref _nextState) == NextCommitted)
+            // Left by an opening that is out of date.
+            if (_output is { } ready)
             {
-                _current = Interlocked.Exchange(ref _nextSource, 0);
-                advancedTo = _nextTrack;
-                _nextTrack = null;
-                Interlocked.Exchange(ref _nextState, NoNext);
+                if (ready.Choice == choice && ready.Suits(sampleRate))
+                {
+                    return;
+                }
+
+                RetireOutput();
+                CloseRetired();
             }
-            else
+
+            if (_outputs.TryOpen(choice, sampleRate, out var opened, out _outputProblem))
             {
-                _current = 0;
-                ReleaseAllSources();
+                opened.ReopenNeeded += () => _ = AskToReopenAsync(opened, OutputInterruption.ReopenNeeded);
+                device.Use(opened.EndpointId);
+                _output = opened;
             }
+        }
+    }
+
+    private void CloseOutput()
+    {
+        Interlocked.Increment(ref _version);
+        _isOutputWanted = false;
+        _isPaused = false;
+        _sources.Disconnect();
+        RetireOutput();
+        _isDriverReleaseDue = true;
+        _ = Task.Run(CloseInBackground);
+    }
+
+    private void CloseInBackground()
+    {
+        try
+        {
+            lock (_opening)
+            {
+                CloseRetired();
+            }
+        }
+        catch (Exception ex)
+        {
+            // The top of this background work: the next output still has to open.
+            LogNotClosed(ex);
+        }
+    }
+
+    private void RetireOutput()
+    {
+        if (Interlocked.Exchange(ref _output, null) is { } output)
+        {
+            _retired.Enqueue(output);
+        }
+    }
+
+    private void CloseRetired()
+    {
+        while (_retired.TryDequeue(out var output))
+        {
+            output.Dispose();
+        }
+
+        if (_isDriverReleaseDue)
+        {
+            _isDriverReleaseDue = false;
+            _outputs.ReleaseDriver();
+        }
+    }
+
+    // On the watcher's thread: whatever plays through a lost device must not be heard on the next one Windows picks.
+    private void OnDeviceNoticed(DeviceNotice notice)
+    {
+        var device = _device;
+        var output = _output;
+        var fate = device.Take(notice);
+        if (fate == DeviceFate.Lost)
+        {
+            output?.Stop();
+            LogDeviceLost(notice.DeviceName);
+            Post(() => ReportLoss(device, notice.DeviceName));
+        }
+        else if (fate == DeviceFate.Moved && output is { Choice.Kind: not OutputKind.Shared })
+        {
+            _ = AskToReopenAsync(output, OutputInterruption.DeviceMoved);
+        }
+    }
+
+    // Also when nothing plays right now: a track or the device may be opening, and must not go on elsewhere.
+    private void ReportLoss(DeviceInUse device, string deviceName)
+    {
+        if (_device == device)
+        {
+            OutputInterrupted?.Invoke(this, new OutputInterruptedEventArgs(OutputInterruption.DeviceLost, deviceName));
+        }
+    }
+
+    private async Task AskToReopenAsync(IAudioOutput output, OutputInterruption reason)
+    {
+        await Task.Delay(ReopenDelay).ConfigureAwait(false);
+        Post(() => Interrupt(output, reason));
+    }
+
+    // The device does not go on, for example after the computer slept. Opening it again helps or tells why not.
+    private void ReportStandstill(IAudioOutput output) => Post(() => Interrupt(output, OutputInterruption.ReopenNeeded));
+
+    private void Interrupt(IAudioOutput output, OutputInterruption reason)
+    {
+        // Not when it was closed or replaced since.
+        if (_output == output)
+        {
+            OutputInterrupted?.Invoke(this, new OutputInterruptedEventArgs(reason, output.DeviceName));
+        }
+    }
+
+    private void FinishSource(int channel)
+    {
+        if (!_sources.Finish(channel, out var advancedTo))
+        {
+            return;
         }
 
         if (advancedTo is not null)
@@ -631,15 +462,9 @@ internal sealed partial class BassAudioEngine : IAudioEngine, IDisposable
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Audio output ready at {SampleRate} Hz")]
-    private partial void LogOutputReady(int sampleRate);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Could not close an output")]
+    private partial void LogNotClosed(Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Audio output unavailable: BASS error {Error}")]
-    private partial void LogOutputUnavailable(Errors error);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not load BASS plugin {FileName}: {Error}")]
-    private partial void LogPluginFailed(string fileName, Errors error);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "BASS failed to {Operation}: {Error}")]
-    private partial void LogBassFailure(string operation, Errors error);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Device} is gone while it was in use")]
+    private partial void LogDeviceLost(string device);
 }

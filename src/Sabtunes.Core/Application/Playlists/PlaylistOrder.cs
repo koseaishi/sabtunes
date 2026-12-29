@@ -46,7 +46,7 @@ public static class PlaylistOrder
         return order is { } sorting ? AlbumQuery.Apply(albums, album => album.Summary, "", sorting) : albums;
     }
 
-    /// <summary>Sorts songs by the artist shown with them or by year, and what is equal then by album.</summary>
+    /// <summary>Sorts songs by the artist shown with them, by year or by format, and what is equal then by album.</summary>
     /// <typeparam name="T">What holds the songs.</typeparam>
     /// <param name="items">The songs, in the playlist's own order.</param>
     /// <param name="track">Gets the song.</param>
@@ -66,6 +66,7 @@ public static class PlaylistOrder
             AlbumSortOrder.ArtistDescending => items.OrderByDescending(Name, text).ThenBy(Year),
             AlbumSortOrder.YearOldest => items.OrderBy(HasNoYear).ThenBy(Year),
             AlbumSortOrder.YearNewest => items.OrderBy(HasNoYear).ThenByDescending(Year),
+            AlbumSortOrder.Format => items.OrderBy(item => AudioFormatNames.RankOf(track(item).Format)).ThenBy(Name, text).ThenBy(Year),
             _ => null,
         };
         return sorted?
@@ -82,6 +83,7 @@ public static class PlaylistOrder
         return new AlbumSummary(Id: 0, key, first.AlbumArtist, first.Album, songs.Max(song => song.Year), songs.Count)
         {
             ArtistReading = readings.GetValueOrDefault(first.AlbumArtist),
+            Formats = songs.Aggregate(AudioFormats.None, (formats, song) => formats | song.Format),
         };
     }
 }

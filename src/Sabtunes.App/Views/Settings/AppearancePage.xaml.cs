@@ -3,7 +3,7 @@ using System.Windows.Controls;
 namespace Sabtunes.App.Views.Settings;
 
 /// <summary>
-/// Leads to the Theme Studio.
+/// The themes to pick from, and below them the button that opens the Theme Studio.
 /// </summary>
 public partial class AppearancePage : UserControl
 {
