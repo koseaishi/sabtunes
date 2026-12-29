@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Artwork;
 using Sabtunes.Core.Application.Library;
+using Sabtunes.Core.Application.Playlists;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -13,17 +14,23 @@ public sealed partial class AlbumCatalog
     private readonly ILibraryRepository _repository;
     private readonly IThumbnailStore _thumbnails;
     private readonly ArtistReadingService _readings;
+    private readonly ToListenService _toListen;
     private readonly ILogger<AlbumCatalog> _logger;
     private AlbumSearchIndex _searchIndex = AlbumSearchIndex.Empty;
     private int _findVersion;
     private int _findArtistsVersion;
 
     public AlbumCatalog(
-        ILibraryRepository repository, IThumbnailStore thumbnails, ArtistReadingService readings, ILogger<AlbumCatalog> logger)
+        ILibraryRepository repository,
+        IThumbnailStore thumbnails,
+        ArtistReadingService readings,
+        ToListenService toListen,
+        ILogger<AlbumCatalog> logger)
     {
         _repository = repository;
         _thumbnails = thumbnails;
         _readings = readings;
+        _toListen = toListen;
         _logger = logger;
     }
 
@@ -73,13 +80,15 @@ public sealed partial class AlbumCatalog
         ArgumentNullException.ThrowIfNull(filter);
 
         var version = ++_findVersion;
-        var all = All;
+        var saved = filter.IsListenLater ? await _toListen.GetAlbumsAsync() : null;
+        var all = saved is null ? All : All.Where(tile => saved.ContainsKey(tile.Album.Key)).ToList();
         var index = _searchIndex;
         var (tiles, groups) = await Task.Run(() =>
         {
             var candidates = filter.Artist.Length > 0 ? FindByArtist(all, filter.Artist) : all;
             var sorted = AlbumQuery.Apply(candidates, tile => tile.Album, filter.Search, filter.Order, index);
-            var names = sorted.Select(tile => filter.ShowGroups ? AlbumGroups.Of(tile.Album, filter.Order) : "").ToArray();
+            var hasGroups = filter.View.HasGroups(sorted.Count);
+            var names = sorted.Select(tile => hasGroups ? AlbumGroups.Of(tile.Album, filter.Order) : "").ToArray();
             return (sorted, names);
         });
         if (version != _findVersion)
@@ -87,10 +96,11 @@ public sealed partial class AlbumCatalog
             return null;
         }
 
-        // Tiles are shared between lists, so group names are only written for the list actually shown.
+        // Tiles are shared between lists, so group names and marks are only written for the list actually shown.
         for (var i = 0; i < tiles.Count; i++)
         {
             tiles[i].GroupName = groups[i];
+            tiles[i].IsPlayed = saved is not null && saved[tiles[i].Album.Key];
         }
 
         return tiles;
@@ -106,9 +116,11 @@ public sealed partial class AlbumCatalog
 
         _findVersion++;
         var tiles = AlbumQuery.Apply(OwnAlbums(All, filter.Artist), tile => tile.Album, "", filter.Order);
+        var hasGroups = filter.View.HasGroups(tiles.Count);
         foreach (var tile in tiles)
         {
-            tile.GroupName = filter.ShowGroups ? AlbumGroups.Of(tile.Album, filter.Order) : "";
+            tile.GroupName = hasGroups ? AlbumGroups.Of(tile.Album, filter.Order) : "";
+            tile.IsPlayed = false;
         }
 
         return tiles;
@@ -136,14 +148,16 @@ public sealed partial class AlbumCatalog
         var found = AlbumQuery.Apply(all, tile => tile.Album, filter.Search, nameOrder, index)
             .Select(tile => tile.Artist)
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(name => albumsByArtist[name].ToList());
-        var ordered = filter.Order switch
+            .Select(name => albumsByArtist[name].ToList())
+            .ToList();
+        var hasGroups = filter.View.HasGroups(found.Count);
+        IEnumerable<List<AlbumTileViewModel>> ordered = filter.Order switch
         {
             AlbumSortOrder.YearOldest => found.OrderBy(albums => albums.Count),
             AlbumSortOrder.YearNewest => found.OrderByDescending(albums => albums.Count),
             _ => found,
         };
-        return ordered.Select(albums => CreateArtist(albums, isByName, filter.ShowGroups)).ToList();
+        return ordered.Select(albums => CreateArtist(albums, isByName, hasGroups)).ToList();
     }
 
     private static ArtistTileViewModel CreateArtist(List<AlbumTileViewModel> albums, bool isByName, bool showGroups)

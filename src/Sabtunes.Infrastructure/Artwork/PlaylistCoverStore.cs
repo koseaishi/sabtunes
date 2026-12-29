@@ -20,7 +20,7 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
     internal const int MaxCovers = 7;
 
     // Part of the file name's hash. Raise it when covers are drawn differently, so old files are not used again.
-    private const byte DrawingVersion = 2;
+    private const byte DrawingVersion = 3;
 
     private const int JpegQuality = 90;
     private const int HashHexLength = 32;
@@ -147,11 +147,17 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
         picture.CopyPixels(middle, canvas, stride, (place.Y * stride) + (place.X * BytesPerPixel));
     }
 
-    // Decodes to the smallest size that covers the wanted one.
-    private static BitmapImage DecodeToFill(byte[] bytes, int width, int height)
+    // Decodes to the smallest size that covers the wanted one, the right way up.
+    private static BitmapSource DecodeToFill(byte[] bytes, int width, int height)
     {
         using var probe = new MemoryStream(bytes, writable: false);
         var original = BitmapFrame.Create(probe, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+        var orientation = PictureOrientation.Read(original);
+        if (PictureOrientation.IsOnItsSide(orientation))
+        {
+            (width, height) = (height, width);
+        }
+
         var isWider = (long)original.PixelWidth * height > (long)original.PixelHeight * width;
 
         using var stream = new MemoryStream(bytes, writable: false);
@@ -170,7 +176,7 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
 
         image.StreamSource = stream;
         image.EndInit();
-        return image;
+        return PictureOrientation.Turn(image, orientation);
     }
 
     private static void WriteAtomically(string path, BitmapSource picture)

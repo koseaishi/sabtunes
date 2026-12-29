@@ -43,7 +43,7 @@ public partial class MainWindow : ChromeWindow
         _gridPosition = new AlbumGridPosition(AlbumGrid, viewModel);
         AlbumPeek = new AlbumPeek(this, AlbumGrid, viewModel.AlbumDetails);
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
-        _ = new PagePush(this, AlbumPanel, PlaylistPage);
+        _ = new PagePush(this, AlbumPanel, PlaylistPage, PlaylistTrackList);
         PictureSlide = new SoundPictureSlide(
             this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel));
         AlbumArt.SetLoader(this, thumbnailLoader);
@@ -110,6 +110,7 @@ public partial class MainWindow : ChromeWindow
 
         UnselectIfOutside(AlbumTrackList, source);
         UnselectIfOutside(PlaylistTrackList, source);
+        UnselectIfOutside(PlaylistAlbumGrid, source);
         UnselectIfOutside(QueueList, source);
     }
 
@@ -193,6 +194,7 @@ public partial class MainWindow : ChromeWindow
     {
         AlbumGrid.IsFollowingDrag = isFollowing;
         ArtistGrid.Tiles.IsFollowingDrag = isFollowing;
+        PlaylistAlbumGrid.IsFollowingDrag = isFollowing;
     }
 
     private void OnRightPanelDragStarted(object sender, DragStartedEventArgs e)

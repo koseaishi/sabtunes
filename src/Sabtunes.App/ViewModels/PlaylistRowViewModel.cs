@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
 
@@ -28,6 +29,32 @@ public sealed partial class PlaylistRowViewModel : ObservableObject, IKeyedRow
         PlaysTip = stats is null
             ? "Never played"
             : string.Create(CultureInfo.CurrentCulture, $"Played {stats.PlayCount} times, last on {stats.LastPlayedUtc.ToLocalTime():d}");
+    }
+
+    /// <summary>Creates the rows of a playlist.</summary>
+    /// <param name="playlistId">The playlist.</param>
+    /// <param name="contents">Its songs.</param>
+    /// <param name="view">How its page is shown.</param>
+    /// <param name="thumbnails">Finds their covers.</param>
+    /// <returns>One row for each song, in order.</returns>
+    public static IReadOnlyList<PlaylistRowViewModel> CreateAll(
+        long playlistId, PlaylistContents contents, PageView view, IThumbnailStore thumbnails)
+    {
+        ArgumentNullException.ThrowIfNull(contents);
+
+        var occurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        return PlaylistOrder.Arrange(contents.Entries, entry => entry.Track, view)
+            .Select((entry, index) =>
+            {
+                var path = entry.Track.Path;
+                var occurrence = occurrences.GetValueOrDefault(path);
+                occurrences[path] = occurrence + 1;
+                return new PlaylistRowViewModel(index + 1, entry, contents.Stats.GetValueOrDefault(path), thumbnails)
+                {
+                    Key = new PlaylistRowKey(playlistId, path, occurrence),
+                };
+            })
+            .ToList();
     }
 
     public required PlaylistRowKey Key { get; init; }

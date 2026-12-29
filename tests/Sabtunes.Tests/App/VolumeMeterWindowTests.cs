@@ -13,13 +13,16 @@ public sealed class VolumeMeterWindowTests(WpfApplicationFixture wpf)
     {
         Assert.True(meter.IsMeasuring);
 
-        window.WindowState = WindowState.Minimized;
+        QuietWindow.Minimize(window);
         OffScreen.Flush(window);
         Assert.False(meter.IsMeasuring);
 
-        window.WindowState = WindowState.Normal;
+        QuietWindow.Restore(window);
         OffScreen.Flush(window);
         Assert.True(meter.IsMeasuring);
+
+        // The keyboard stays with whoever is at the computer.
+        Assert.False(window.IsActive);
     });
 
     [Fact]
@@ -27,9 +30,9 @@ public sealed class VolumeMeterWindowTests(WpfApplicationFixture wpf)
     {
         meter.Advance(new StereoLevel(1, 1), TimeSpan.Zero);
 
-        window.WindowState = WindowState.Minimized;
+        QuietWindow.Minimize(window);
         meter.IsActive = false;
-        window.WindowState = WindowState.Normal;
+        QuietWindow.Restore(window);
         OffScreen.Flush(window);
 
         Assert.Equal((0, 0), meter.FillWidths);

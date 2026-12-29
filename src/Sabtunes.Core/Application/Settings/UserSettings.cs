@@ -1,3 +1,4 @@
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.Core.Application.Settings;
@@ -28,8 +29,17 @@ public sealed record UserSettings
     /// <summary>Gets the queue and position at the last close, or <see langword="null"/> when nothing was queued.</summary>
     public PlaybackSession? Session { get; init; }
 
-    /// <summary>Gets how the album grid was sorted.</summary>
+    /// <summary>Gets the album order from before <see cref="AlbumView"/>, which starts with it. Not written any more.</summary>
     public string AlbumSort { get; init; } = "";
+
+    /// <summary>Gets how pages with albums and artists are shown, or <see langword="null"/> until that was changed once.</summary>
+    public PageView? AlbumView { get; init; }
+
+    /// <summary>Gets how playlists are shown.</summary>
+    public PageView PlaylistView { get; init; } = new();
+
+    /// <summary>Gets the pages that are shown in a way of their own, by <see cref="PageKeys"/>.</summary>
+    public IReadOnlyDictionary<string, PageView> OwnPageViews { get; init; } = new Dictionary<string, PageView>();
 
     /// <summary>Gets the albums and playlists in the top bar, in order.</summary>
     public IReadOnlyList<Pin> Pins { get; init; } = [];

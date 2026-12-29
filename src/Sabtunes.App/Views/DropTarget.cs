@@ -25,6 +25,13 @@ public static class DropTarget
     public static readonly DependencyProperty DropsIntoRowsProperty = DependencyProperty.RegisterAttached(
         "DropsIntoRows", typeof(bool), typeof(DropTarget), new PropertyMetadata(false));
 
+    /// <summary>
+    /// Identifies the DropsAnywhere attached property: the place in the list does not matter, so all of it is outlined
+    /// and items go to its end.
+    /// </summary>
+    public static readonly DependencyProperty DropsAnywhereProperty = DependencyProperty.RegisterAttached(
+        "DropsAnywhere", typeof(bool), typeof(DropTarget), new PropertyMetadata(false));
+
     private static readonly DependencyProperty IndicatorProperty = DependencyProperty.RegisterAttached(
         "Indicator", typeof(DropIndicatorAdorner), typeof(DropTarget));
 
@@ -42,6 +49,10 @@ public static class DropTarget
     public static bool GetDropsIntoRows(DependencyObject element) => (bool)element.GetValue(DropsIntoRowsProperty);
 
     public static void SetDropsIntoRows(DependencyObject element, bool value) => element.SetValue(DropsIntoRowsProperty, value);
+
+    public static bool GetDropsAnywhere(DependencyObject element) => (bool)element.GetValue(DropsAnywhereProperty);
+
+    public static void SetDropsAnywhere(DependencyObject element, bool value) => element.SetValue(DropsAnywhereProperty, value);
 
     private static void OnCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -100,20 +111,18 @@ public static class DropTarget
             return null;
         }
 
+        if (GetDropsAnywhere(list))
+        {
+            indicate = indicator => indicator.ShowBox(new Rect(list.RenderSize));
+            return new ItemsDrop(items, list.Items.Count);
+        }
+
         var point = e.GetPosition(list);
         var row = list.InputHitTest(point) is DependencyObject hit ? ItemsControl.ContainerFromElement(list, hit) as ListBoxItem : null;
 
         if (GetDropsIntoRows(list) && !IsFromList(list, items))
         {
-            if (row is null)
-            {
-                return null;
-            }
-
-            var bounds = new Rect(row.TranslatePoint(default, list), row.RenderSize);
-            indicate = indicator => indicator.ShowBox(bounds);
-            var target = list.ItemContainerGenerator.ItemFromContainer(row);
-            return new ItemsDrop(items, list.ItemContainerGenerator.IndexFromContainer(row), target);
+            return row is null ? null : FindDropInto(list, row, items, out indicate);
         }
 
         if (row is not null && IsBesideOthers(list, row))
@@ -135,13 +144,24 @@ public static class DropTarget
         }
 
         // Below the last row (or an empty list): append.
-        var count = list.Items.Count;
-        var endY = count > 0 && list.ItemContainerGenerator.ContainerFromIndex(count - 1) is ListBoxItem { IsVisible: true } last
+        var endY = FindEnd(list);
+        indicate = indicator => indicator.ShowLine(endY);
+        return new ItemsDrop(items, list.Items.Count);
+    }
+
+    private static ItemsDrop FindDropInto(
+        ListBox list, ListBoxItem row, IReadOnlyList<object> items, out Action<DropIndicatorAdorner> indicate)
+    {
+        var bounds = new Rect(row.TranslatePoint(default, list), row.RenderSize);
+        indicate = indicator => indicator.ShowBox(bounds);
+        var target = list.ItemContainerGenerator.ItemFromContainer(row);
+        return new ItemsDrop(items, list.ItemContainerGenerator.IndexFromContainer(row), target);
+    }
+
+    private static double FindEnd(ListBox list) =>
+        list.Items.Count > 0 && list.ItemContainerGenerator.ContainerFromIndex(list.Items.Count - 1) is ListBoxItem { IsVisible: true } last
             ? last.TranslatePoint(new Point(0, last.ActualHeight), list).Y
             : 2;
-        indicate = indicator => indicator.ShowLine(endY);
-        return new ItemsDrop(items, count);
-    }
 
     // Cards in several columns go to the left or right of each other instead of above or below.
     private static bool IsBesideOthers(ListBox list, ListBoxItem row) =>

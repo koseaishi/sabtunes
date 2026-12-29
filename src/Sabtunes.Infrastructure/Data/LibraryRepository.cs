@@ -342,6 +342,7 @@ internal sealed partial class LibraryRepository : ILibraryRepository
         Duration = TimeSpan.FromMilliseconds(reader.GetInt64(11)),
         ReplayGainTrackDb = reader.IsDBNull(12) ? null : reader.GetDouble(12),
         ReplayGainAlbumDb = reader.IsDBNull(13) ? null : reader.GetDouble(13),
+        ArtistReading = reader.IsDBNull(14) ? null : reader.GetString(14),
     };
 
     private static DateTime FromTicks(long ticks) => new(ticks, DateTimeKind.Utc);

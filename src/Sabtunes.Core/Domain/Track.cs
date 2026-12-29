@@ -47,6 +47,9 @@ public sealed record Track
     /// <summary>Gets the ReplayGain album gain in dB, when tagged.</summary>
     public double? ReplayGainAlbumDb { get; init; }
 
+    /// <summary>Gets how the artist's name is read, in kana, when it starts with a kanji and the library knows it.</summary>
+    public string? ArtistReading { get; init; }
+
     /// <summary>Gets the key of the album this track belongs to.</summary>
     public string AlbumKey => AlbumKeys.Create(AlbumArtist, Album);
 }

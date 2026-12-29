@@ -140,9 +140,6 @@ public static class ThemeKeys
     /// <summary>Show artists under covers.</summary>
     public const string GridShowSubtitle = "grid.showSubtitle";
 
-    /// <summary>Whether the album grid shows group headers (letters, years, dates added).</summary>
-    public const string GridShowGroups = "grid.showGroups";
-
     /// <summary>Font size of the album grid's group headers.</summary>
     public const string GridGroupHeaderSize = "grid.groupHeaderSize";
 

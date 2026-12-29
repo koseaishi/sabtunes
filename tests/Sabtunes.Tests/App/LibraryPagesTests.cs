@@ -9,7 +9,7 @@ using Sabtunes.Core.Application.Playback;
 namespace Sabtunes.Tests.App;
 
 /// <summary>
-/// The albums and artists tabs, and the sort button, in the real main window.
+/// The albums and artists tabs, and their order, in the real main window.
 /// </summary>
 [Collection(WpfApplicationTests.Name)]
 public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
@@ -70,7 +70,7 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
     [Fact]
     public Task Artist_Clicked_OpensThePageWithTheirAlbumsAlreadyInIt() => _library.RunAsync(async (window, viewModel) =>
     {
-        viewModel.Pages.SwitchSortBackCommand.Execute(null);
+        await SortAsync(viewModel.Pages.ViewMenu, "9–0");
         viewModel.SearchText = "bet";
         window.ArtistsTab.Command.Execute(null);
         await LibraryWindow.WaitUntilAsync(() => viewModel.Pages.Artists.Count == 1 && viewModel.Albums.Count == 5);
@@ -131,10 +131,9 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task SortButton_GoesThroughTheOrders() => _library.RunAsync(async (window, viewModel) =>
+    public Task Artists_AreSortedAsPicked() => _library.RunAsync(async (window, viewModel) =>
     {
         await ShowArtistsAsync(window, viewModel);
-        Assert.Equal(window.SortButton.ActualHeight, window.SortButton.ActualWidth, 1);
 
         foreach (var (label, artists) in new[]
         {
@@ -144,21 +143,14 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
             ("A–Z", "Alpha Beta Gamma"),
         })
         {
-            window.SortButton.Command.Execute(null);
+            await SortAsync(viewModel.Pages.ViewMenu, label);
             await LibraryWindow.WaitUntilAsync(() => string.Join(' ', viewModel.Pages.Artists.Select(artist => artist.Name)) == artists);
-            OffScreen.Flush(window);
-            Assert.Equal(label, window.SortButton.Content);
         }
     });
 
     [Fact]
     public Task CyclingButtons_RightClicked_GoTheOtherWay() => _library.RunAsync((window, viewModel) =>
     {
-        RightClick(window.SortButton);
-        Assert.Equal("9–0", viewModel.Pages.SelectedSort.Label);
-        RightClick(window.SortButton);
-        Assert.Equal("0–9", viewModel.Pages.SelectedSort.Label);
-
         foreach (var expected in new[] { RepeatMode.One, RepeatMode.All, RepeatMode.Off })
         {
             RightClick(ButtonOf(window, viewModel.Player.CycleRepeatCommand));
@@ -169,14 +161,14 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task SortButton_RightClickedQuickly_CountsEveryClick() => _library.RunAsync((window, viewModel) =>
+    public Task CyclingButton_RightClickedQuickly_CountsEveryClick() => _library.RunAsync((window, viewModel) =>
     {
-        for (var clickCount = 1; clickCount <= 3; clickCount++)
+        for (var clickCount = 1; clickCount <= 2; clickCount++)
         {
-            RightClick(window.SortButton, clickCount);
+            RightClick(ButtonOf(window, viewModel.Player.CycleRepeatCommand), clickCount);
         }
 
-        Assert.Equal("Z–A", viewModel.Pages.SelectedSort.Label);
+        Assert.Equal(RepeatMode.All, viewModel.Player.Repeat);
         return Task.CompletedTask;
     });
 
@@ -214,7 +206,7 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
     [Fact]
     public Task KanjiName_IsListedByItsReading()
     {
-        _library.AlbumsByArtist = new() { ["雪国"] = 1, ["スピッツ"] = 1, ["Alpha"] = 1 };
+        _library.AlbumsByArtist = new() { ["雪国"] = 1, ["スピッツ"] = 1, ["Alpha"] = PageView.FewestForGroups };
         _library.Names.Readings["雪国"] = "ゆきぐに";
         return _library.RunAsync(async (_, viewModel) =>
         {
@@ -222,6 +214,9 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
             Assert.DoesNotContain(viewModel.Albums, album => album.GroupName == AlbumGroups.Other);
         });
     }
+
+    private static Task SortAsync(ViewMenuViewModel menu, string label) =>
+        menu.SortCommand.ExecuteAsync(menu.SortChoices.Single(choice => choice.Label == label));
 
     private static async Task ShowArtistsAsync(MainWindow window, MainViewModel viewModel)
     {
@@ -258,7 +253,7 @@ public sealed class LibraryPagesTests(WpfApplicationFixture wpf) : IDisposable
     {
         var selected = (Brush)window.FindResource("SelectedBackgroundBrush");
         Assert.All(
-            new[] { window.LibraryButton, window.AlbumsTab, window.ArtistsTab },
+            new[] { window.LibraryButton, window.AlbumsTab, window.ArtistsTab, window.ListenLaterTab },
             tab => Assert.Equal(tab == lit, tab.Background == selected));
     }
 }

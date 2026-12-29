@@ -209,8 +209,6 @@ public static class ThemeCatalog
         Toggle(GridSection, ThemeKeys.GridShowTitle, "Text", "Show titles", true),
         Toggle(GridSection, ThemeKeys.GridShowSubtitle, "Text", "Show artists", true),
         Number(GridSection, ThemeKeys.GridTextGap, "Text", "Gap under cover", "6", 0, 24),
-        Toggle(GridSection, ThemeKeys.GridShowGroups, "Group headers", "Show headers", true,
-            "Letters when sorted by name, years or numbers of albums when sorted by number."),
         Number(GridSection, ThemeKeys.GridGroupHeaderSize, "Group headers", "Text size", "20", 10, 48, step: 0.5),
         Number(GridSection, ThemeKeys.GridGroupGap, "Group headers", "Space above", "14", 0, 64),
     ];

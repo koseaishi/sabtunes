@@ -8,7 +8,7 @@ namespace Sabtunes.App.Views;
 
 /// <summary>
 /// Turns the playlists from a grid into a list and back: each cover grows or shrinks on its way to its new place, and
-/// the name goes along.
+/// the name goes along. The playlist at the top stays there.
 /// </summary>
 /// <remarks>
 /// The list makes new rows for its other look. They are laid out once, in their final places, and drawn where the old
@@ -20,22 +20,23 @@ internal sealed class PlaylistMorph(ListBox list, string nameElement)
 {
     private static readonly Duration MorphDuration = new(TimeSpan.FromMilliseconds(220));
 
-    // By playlist. Set from the moment the look changes until the new rows are laid out.
+    private readonly KeptRow _kept = new(list);
+
+    // By playlist; empty without animations. Set from the moment the look changes until the new rows are laid out.
     private Dictionary<object, RowPlaces>? _before;
 
     /// <summary>Remembers where everything is drawn. To be called right before the look changes.</summary>
     public void Begin()
     {
-        if (_before is not null || !list.IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (_before is not null || !list.IsVisible)
         {
             return;
         }
 
-        _before = [];
-        foreach (var row in FindRows())
-        {
-            _before[row.DataContext] = new RowPlaces(PlaceOf(FindCover(row)), PlaceOf(FindName(row)));
-        }
+        _kept.Remember();
+        _before = SystemParameters.ClientAreaAnimation
+            ? FindRows().ToDictionary(row => row.DataContext, row => new RowPlaces(PlaceOf(FindCover(row)), PlaceOf(FindName(row))))
+            : [];
 
         list.LayoutUpdated += OnLayoutUpdated;
     }
@@ -43,6 +44,12 @@ internal sealed class PlaylistMorph(ListBox list, string nameElement)
     // Before the first frame with the new rows is drawn.
     private void OnLayoutUpdated(object? sender, EventArgs e)
     {
+        // Scrolling causes another layout, and with it another call.
+        if (_kept.ScrollCloser())
+        {
+            return;
+        }
+
         list.LayoutUpdated -= OnLayoutUpdated;
         if (_before is not { } before)
         {
@@ -50,6 +57,11 @@ internal sealed class PlaylistMorph(ListBox list, string nameElement)
         }
 
         _before = null;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            return;
+        }
+
         foreach (var row in FindRows())
         {
             if (before.TryGetValue(row.DataContext, out var start))

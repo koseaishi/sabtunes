@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
@@ -91,7 +92,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     {
         if (item is not null)
         {
-            var tracks = await _resolver.ResolveAsync([item]);
+            var tracks = await _resolver.ResolveToPlayAsync([item]);
             await View.Shuffle.PlayAllAsync(item.Playlist.Id, tracks);
         }
     }
@@ -101,7 +102,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     {
         if (item is not null)
         {
-            await _playback.PlayNextAsync(await _resolver.ResolveAsync([item]));
+            await _playback.PlayNextAsync(await _resolver.ResolveToPlayAsync([item]));
         }
     }
 
@@ -110,7 +111,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
     {
         if (item is not null)
         {
-            await _playback.EnqueueAsync(await _resolver.ResolveAsync([item]));
+            await _playback.EnqueueAsync(await _resolver.ResolveToPlayAsync([item]));
         }
     }
 
@@ -277,6 +278,9 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         }
 
         await _playlists.DeleteAsync(item.Playlist);
+
+        // A later playlist can get the same id.
+        await View.ViewMenu.ForgetAsync(PageKeys.Playlist(item.Playlist.Id));
     }
 
     [RelayCommand]

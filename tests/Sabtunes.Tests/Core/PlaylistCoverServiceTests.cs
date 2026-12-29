@@ -42,13 +42,13 @@ public sealed class PlaylistCoverServiceTests
     }
 
     [Fact]
-    public void FollowsPlays_NotForRandomSongsOrAnOwnPicture()
+    public void FollowsPlays_NotWithAnOwnPicture()
     {
         var playlist = new Playlist(1, "Mine");
 
         Assert.True(PlaylistCoverService.FollowsPlays(playlist));
         Assert.True(PlaylistCoverService.FollowsPlays(playlist with { Rule = new AutoPlaylistRule() }));
-        Assert.False(PlaylistCoverService.FollowsPlays(playlist with { Rule = new AutoPlaylistRule { Order = AutoPlaylistOrder.Random } }));
+        Assert.True(PlaylistCoverService.FollowsPlays(playlist with { Rule = new AutoPlaylistRule { Order = AutoPlaylistOrder.Random } }));
         Assert.False(PlaylistCoverService.FollowsPlays(playlist with { PicturePath = @"C:\own.png" }));
     }
 

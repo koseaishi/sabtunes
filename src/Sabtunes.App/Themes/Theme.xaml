@@ -938,7 +938,17 @@
       <DataTemplate>
         <!-- Opaque: tiles pass behind it while it sticks to the top. The background reaches a pixel higher,
              or a line of the tiles shows above it when scrolling stops between two pixels. -->
-        <Grid Visibility="{DynamicResource GroupHeaderVisibility}">
+        <Grid>
+          <Grid.Style>
+            <Style TargetType="Grid">
+              <Style.Triggers>
+                <!-- A page that is not divided is one group without a name -->
+                <DataTrigger Binding="{Binding Name}" Value="">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Grid.Style>
           <Border Background="{DynamicResource WindowBackgroundBrush}" Margin="0,-1,0,0" />
           <TextBlock Text="{Binding Name}"
                      FontSize="{DynamicResource GroupHeaderFontSize}"

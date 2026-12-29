@@ -67,15 +67,19 @@ public sealed class LibraryRepositoryTests : IDisposable
     public void GetAlbums_ComesWithTheArtistsReading()
     {
         var readings = new ArtistReadingRepository(new SqliteConnectionFactory(new StoragePaths(_directory.Path)));
-        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac")]);
+        const string Artist = "雪国";
+        _repository.UpsertTracks([CreateTrack(@"C:\M\01.flac") with { Artist = Artist, AlbumArtist = Artist }]);
         _repository.RebuildAlbums(Now);
-        var artist = Assert.Single(_repository.GetAlbums()).AlbumArtist;
         Assert.Null(_repository.GetAlbums()[0].ArtistReading);
 
-        readings.Save(new Dictionary<string, string> { [artist] = "あ" });
-        readings.Save(new Dictionary<string, string> { [artist] = "い" });
+        readings.Save(new Dictionary<string, string> { [Artist] = "あ" });
+        readings.Save(new Dictionary<string, string> { [Artist] = "い" });
 
         Assert.Equal("い", _repository.GetAlbums()[0].ArtistReading);
+        var track = Assert.Single(_repository.GetAllTracks());
+        Assert.Equal(track, Assert.Single(_repository.GetTracksByPath([track.Path])));
+        Assert.Equal(track, Assert.Single(_repository.GetAlbumTracks(_repository.GetAlbums()[0].Id)));
+        Assert.Equal("い", track.ArtistReading);
     }
 
     [Fact]

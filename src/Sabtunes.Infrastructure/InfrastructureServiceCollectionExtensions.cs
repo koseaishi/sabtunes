@@ -42,6 +42,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<PlaylistRepository>();
         services.AddSingleton<IPlaylistRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
         services.AddSingleton<IPlayStatsRepository>(provider => provider.GetRequiredService<PlaylistRepository>());
+        services.AddSingleton<IToListenRepository, ToListenRepository>();
         services.AddSingleton<ISongRatingRepository, SongRatingRepository>();
         services.AddSingleton<ISongSoundRepository, SongSoundRepository>();
         services.AddSingleton<ISongTagEditRepository, SongTagEditRepository>();

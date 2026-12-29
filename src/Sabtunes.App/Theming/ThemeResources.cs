@@ -110,7 +110,6 @@ internal static class ThemeResources
         ("TileTextMargin", theme => new Thickness(0, theme.GetNumber(ThemeKeys.GridTextGap), 0, 0)),
         ("TileTitleVisibility", theme => Visible(theme, ThemeKeys.GridShowTitle)),
         ("TileSubtitleVisibility", theme => Visible(theme, ThemeKeys.GridShowSubtitle)),
-        ("GroupHeaderVisibility", theme => Visible(theme, ThemeKeys.GridShowGroups)),
         ("GroupHeaderFontSize", theme => theme.GetNumber(ThemeKeys.GridGroupHeaderSize)),
         ("GroupHeaderMargin", theme => new Thickness(
             theme.GetNumber(ThemeKeys.GridTilePadding), theme.GetNumber(ThemeKeys.GridGroupGap), 0, 2)),

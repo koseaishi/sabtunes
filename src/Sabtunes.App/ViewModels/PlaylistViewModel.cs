@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -6,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
@@ -33,9 +33,6 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
     // What the rows show, or null while the playlist is read for the first time.
     private PlaylistContents? _shown;
 
-    // One song is replaced at a time, so that quick clicks each start from what the one before left.
-    private readonly SemaphoreSlim _replacing = new(1, 1);
-
     // Bumped per load, so a slow load of a playlist the user already left never shows.
     private int _loadVersion;
 
@@ -46,6 +43,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
     [NotifyPropertyChangedFor(nameof(Title))]
     [NotifyPropertyChangedFor(nameof(IsAuto))]
     [NotifyPropertyChangedFor(nameof(EmptyHint))]
+    [NotifyPropertyChangedFor(nameof(CanReshuffle))]
     [NotifyCanExecuteChangedFor(nameof(DropCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
     private Playlist? _playlist;
@@ -64,20 +62,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
     private string _summary = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMissingFiles))]
-    [NotifyPropertyChangedFor(nameof(MissingSummary))]
-    private IReadOnlyList<MissingFileRow> _missingFiles = [];
-
-    [ObservableProperty]
-    private bool _isShowingMissingFiles;
-
-    [ObservableProperty]
     private bool _isEditingRule;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RemovedSummary))]
-    [NotifyPropertyChangedFor(nameof(HasRemovedSongs))]
-    private int _removedCount;
 
     public PlaylistViewModel(
         PlaylistService playlists,
@@ -87,6 +72,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         IThumbnailStore thumbnails,
         IMessenger messenger,
         PlaylistShuffle shuffle,
+        ViewMenuViewModel viewMenu,
         PlaylistBannerLoader bannerLoader,
         ILogger<PlaylistViewModel> logger)
     {
@@ -97,6 +83,8 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         _thumbnails = thumbnails;
         _messenger = messenger;
         Shuffle = shuffle;
+        ViewMenu = viewMenu;
+        ViewMenu.ViewChanged += (_, _) => ShowAgain();
         _bannerLoader = bannerLoader;
         _logger = logger;
         _playlists.ContentsChanged += OnContentsChanged;
@@ -109,24 +97,20 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
 
     public bool IsAuto => Playlist?.IsAuto == true;
 
-    public string EmptyHint => Playlist?.Rule is { } rule
-        ? rule.Mood == SongMood.Any
-            ? "No songs match this rule yet."
-            : "No songs match this rule yet. Sabtunes is still finding out what your music sounds like, which takes a while the first time."
-        : "Drag albums or songs here, or right-click them and pick Add to playlist.";
+    public string EmptyHint => EmptyPlaylistHint.For(Playlist);
 
-    public bool HasMissingFiles => MissingFiles.Count > 0;
+    /// <summary>Gets whether the rule can pick other songs, or another order, when asked again.</summary>
+    public bool CanReshuffle => Playlist?.Rule is { } rule && AutoPlaylist.IsShuffled(rule);
 
-    public string MissingSummary => string.Create(CultureInfo.CurrentCulture, $"{MissingFiles.Count} not in the library");
+    public MissingFilesViewModel MissingFiles { get; } = new();
 
-    public bool HasRemovedSongs => RemovedCount > 0;
-
-    public string RemovedSummary =>
-        string.Create(CultureInfo.CurrentCulture, $"{RemovedCount:N0} {(RemovedCount == 1 ? "song" : "songs")} taken out");
+    public PlaylistAlbumsViewModel Albums { get; } = new();
 
     public AutoRuleEditorViewModel RuleEditor { get; } = new();
 
     public PlaylistShuffle Shuffle { get; }
+
+    public ViewMenuViewModel ViewMenu { get; }
 
     /// <summary>Opens a playlist, or shows a renamed or changed one.</summary>
     /// <param name="playlist">The playlist.</param>
@@ -140,6 +124,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         if (!isSame)
         {
             IsEditingRule = false;
+            ViewMenu.Show(PageKeys.Playlist(playlist.Id));
             Clear();
             if (_remembered.TryGetValue(playlist.Id, out var before))
             {
@@ -157,11 +142,11 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
     }
 
     /// <summary>
-    /// Shows songs that a scan changed, found again or lost. An auto-playlist stays as it is, because filling it
-    /// again could reorder it while the user looks at it.
+    /// Shows songs that a scan changed, found again or lost. A sorted auto-playlist keeps its songs and shows their new tags:
+    /// filling it again could reorder it, or take a song away that was just edited, while the user looks at it.
     /// </summary>
     /// <returns>A task that completes once the songs are shown.</returns>
-    public Task ReloadAfterScanAsync() => IsAuto ? Task.CompletedTask : LoadAsync();
+    public Task ReloadAfterScanAsync() => IsAuto && !CanReshuffle ? RefreshTracksAsync() : LoadAsync();
 
     /// <summary>Closes the playlist (the library is shown again).</summary>
     public void Close()
@@ -178,7 +163,6 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         _playlists.PlaylistsChanged -= OnPlaylistsChanged;
         _playback.CurrentTrackChanged -= OnCurrentTrackChanged;
         _messenger.UnregisterAll(this);
-        _replacing.Dispose();
     }
 
     public void Receive(ThumbnailsReplacedMessage message)
@@ -188,10 +172,10 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
             row.RefreshCover();
         }
 
+        Albums.RefreshCovers();
+
         // New references, so the images load again.
-        BannerCovers = BannerCovers
-            .Select(cover => cover with { Thumbnail = new ThumbnailReference(cover.Thumbnail.Path) })
-            .ToList();
+        BannerCovers = BannerCovers.Select(cover => cover with { Thumbnail = new ThumbnailReference(cover.Thumbnail.Path) }).ToList();
     }
 
     [RelayCommand]
@@ -199,10 +183,12 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         ? Shuffle.PlayAllAsync(playlist.Id, Rows.Select(row => row.Track).ToList())
         : Task.CompletedTask;
 
-    // The row commands take one row (double-click) or the list's selected rows (menu, keys).
+    // The row commands take one row or album (double-click) or what is selected in the list (menu, keys).
     [RelayCommand]
     private Task PlayRowAsync(object? selection) =>
-        Selected(selection) is [var first, ..] ? PlayFromAsync(IndexOf(first)) : Task.CompletedTask;
+        Playlist is { } playlist && Selected(selection) is [var first, ..]
+            ? Shuffle.PlayFromAsync(playlist.Id, Rows.Select(row => row.Track).ToList(), Rows.ToList().IndexOf(first))
+            : Task.CompletedTask;
 
     [RelayCommand]
     private Task PlayRowsNextAsync(object? selection) => _playback.PlayNextAsync(SelectedTracks(selection));
@@ -226,9 +212,6 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
     }
 
     [RelayCommand]
-    private void ToggleMissingFiles() => IsShowingMissingFiles = !IsShowingMissingFiles;
-
-    [RelayCommand]
     private void ToggleRuleEditor()
     {
         if (Playlist?.Rule is { } rule)
@@ -244,63 +227,41 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         if (Playlist is { IsAuto: true } playlist)
         {
             IsEditingRule = false;
-            var updated = await _playlists.SetRuleAsync(playlist, RuleEditor.ToRule());
-
-            // The user may have opened another playlist while the rule was stored.
-            if (Playlist?.Id == updated.Id)
-            {
-                Playlist = updated;
-            }
+            await StoreRuleAsync(playlist);
         }
+    }
+
+    private async Task<Playlist> StoreRuleAsync(Playlist playlist)
+    {
+        var updated = await _playlists.SetRuleAsync(playlist, RuleEditor.ToRule());
+
+        // The user may have opened another playlist while the rule was stored.
+        if (Playlist?.Id == updated.Id)
+        {
+            Playlist = updated;
+        }
+
+        return updated;
     }
 
     // Takes a song out of an auto-playlist and gets another one for it.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ReplaceSongAsync(PlaylistRowViewModel? row)
+    private Task ReplaceSongAsync(PlaylistRowViewModel? row) =>
+        row is not null && Playlist is { IsAuto: true } playlist ? _playlists.TakeOutAsync(playlist, row.Track.Path) : Task.CompletedTask;
+
+    // Picks other songs, by the rule as it is in the editor. Another rule than before brings them by itself.
+    [RelayCommand]
+    private async Task ReshuffleAsync()
     {
-        if (row is null || Playlist is not { IsAuto: true } playlist)
+        RuleEditor.IsAskingToReshuffle = false;
+        if (Playlist is { Rule: { } before } playlist)
         {
-            return;
+            var updated = await StoreRuleAsync(playlist);
+            if (updated.Rule == before)
+            {
+                await _playlists.MakeNewMixAsync(updated);
+            }
         }
-
-        // Stored before waiting for a turn, so it counts even when the user leaves the playlist meanwhile.
-        var path = row.Track.Path;
-        if (!await _playlists.TakeOutAsync(playlist, path))
-        {
-            return;
-        }
-
-        await _replacing.WaitAsync();
-        try
-        {
-            await FillPlaceAsync(playlist.Id, path);
-        }
-        finally
-        {
-            _replacing.Release();
-        }
-
-        await LoadBannerAsync(_loadVersion);
-    }
-
-    private async Task FillPlaceAsync(long playlistId, string path)
-    {
-        // Meanwhile another playlist may be open, or the song gone after a second click on it.
-        if (Playlist is not { } playlist || playlist.Id != playlistId
-            || _shown is not { } shown || shown.Entries.All(entry => entry.Track.Path != path))
-        {
-            return;
-        }
-
-        // The songs shown are about to be replaced, for example after the rule changed: read them again, without this one.
-        if (_shownVersion != _loadVersion)
-        {
-            await LoadAsync();
-            return;
-        }
-
-        var version = ++_loadVersion;
-        ShowLoaded(playlistId, await _playlists.FillPlaceAsync(playlist, shown, path), version);
     }
 
     [RelayCommand]
@@ -316,7 +277,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
             return;
         }
 
-        var position = drop.Index < Rows.Count ? Rows[drop.Index].Position : int.MaxValue;
+        var position = drop.Index < Rows.Count && !ViewMenu.IsRearranged ? Rows[drop.Index].Position : int.MaxValue;
         var moved = drop.Items.OfType<PlaylistRowViewModel>().Where(Rows.Contains).ToList();
         if (moved.Count > 0)
         {
@@ -333,7 +294,8 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
 
     private bool CanEditEntries(object? selection) => Playlist is { IsAuto: false };
 
-    private bool CanDrop(ItemsDrop? drop) => Playlist is { IsAuto: false };
+    private bool CanDrop(ItemsDrop? drop) =>
+        Playlist is { IsAuto: false } && !(ViewMenu.IsRearranged && Selected(drop?.Items).Count > 0);
 
     private async Task LoadAsync()
     {
@@ -345,6 +307,21 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         var version = ++_loadVersion;
         ShowLoaded(playlist.Id, await _playlists.GetContentsAsync(playlist), version);
         await LoadBannerAsync(version);
+    }
+
+    private async Task RefreshTracksAsync()
+    {
+        // Songs on their way may have been read before the scan.
+        if (_shownVersion != _loadVersion)
+        {
+            await LoadAsync();
+        }
+        else if (Playlist is { } playlist && _shown is { } shown)
+        {
+            var version = ++_loadVersion;
+            ShowLoaded(playlist.Id, await _playlists.RefreshTracksAsync(shown), version);
+            await LoadBannerAsync(version);
+        }
     }
 
     private void ShowLoaded(long playlistId, PlaylistContents contents, int version)
@@ -371,7 +348,7 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         }
 
         // The same covers stay as they are instead of loading again.
-        if (!covers.Select(cover => cover.TrackPath).SequenceEqual(BannerCovers.Select(cover => cover.TrackPath)))
+        if (!covers.Select(cover => cover.Key).SequenceEqual(BannerCovers.Select(cover => cover.Key)))
         {
             BannerCovers = covers;
         }
@@ -388,31 +365,23 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         }
 
         _shown = contents;
-        Rows = CreateRows(playlistId, contents);
+        Rows = PlaylistRowViewModel.CreateAll(playlistId, contents, ViewMenu.View, _thumbnails);
+        Albums.Show(Rows, ViewMenu.View);
         IsEmpty = Rows.Count == 0;
         Summary = TimeFormat.DescribeSongs(contents.Entries.Select(entry => entry.Track).ToList());
-        RemovedCount = contents.RemovedCount;
-        MissingFiles = contents.MissingPaths.Select(path => new MissingFileRow(path)).ToList();
-        IsShowingMissingFiles &= HasMissingFiles;
+        RuleEditor.RemovedCount = contents.RemovedCount;
+        MissingFiles.Show(contents.MissingPaths);
         MarkPlayingRow();
         Shuffle.Show(playlistId, contents.Entries.Select(entry => entry.Track));
     }
 
-    private List<PlaylistRowViewModel> CreateRows(long playlistId, PlaylistContents contents)
+    private void ShowAgain()
     {
-        var occurrences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        return contents.Entries
-            .Select((entry, index) =>
-            {
-                var path = entry.Track.Path;
-                var occurrence = occurrences.GetValueOrDefault(path);
-                occurrences[path] = occurrence + 1;
-                return new PlaylistRowViewModel(index + 1, entry, contents.Stats.GetValueOrDefault(path), _thumbnails)
-                {
-                    Key = new PlaylistRowKey(playlistId, path, occurrence),
-                };
-            })
-            .ToList();
+        if (Playlist is { } playlist && _shown is { } shown)
+        {
+            _shown = null;
+            Show(playlist.Id, shown);
+        }
     }
 
     private void Clear()
@@ -421,35 +390,15 @@ public sealed partial class PlaylistViewModel : ObservableObject, IRecipient<Thu
         Rows = [];
         IsEmpty = false;
         Summary = "";
-        RemovedCount = 0;
+        RuleEditor.RemovedCount = 0;
         BannerCovers = [];
-        MissingFiles = [];
-        IsShowingMissingFiles = false;
+        MissingFiles.Show([]);
+        Albums.Show(Rows, ViewMenu.View);
         Shuffle.Show(Playlist?.Id, []);
     }
 
-    private Task PlayFromAsync(int index)
-    {
-        var tracks = Rows.Select(row => row.Track).ToList();
-        return Playlist is { } playlist && index >= 0 && index < tracks.Count
-            ? Shuffle.PlayFromAsync(playlist.Id, tracks, index)
-            : Task.CompletedTask;
-    }
-
-    private int IndexOf(PlaylistRowViewModel row)
-    {
-        for (var i = 0; i < Rows.Count; i++)
-        {
-            if (Rows[i] == row)
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    private List<PlaylistRowViewModel> Selected(object? selection) => Selection.InOrder(selection, Rows);
+    private List<PlaylistRowViewModel> Selected(object? selection) =>
+        Selection.InOrder(PlaylistAlbumsViewModel.ToRows(selection), Rows);
 
     private List<Track> SelectedTracks(object? selection) => Selected(selection).Select(row => row.Track).ToList();
 

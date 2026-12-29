@@ -42,6 +42,27 @@ public sealed class PlaylistRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task EditedTags_SongKeepsItsPlaylistPlaysAndRating()
+    {
+        _library.UpsertTracks(TestTracks.Many("a", "b"));
+        var playlist = await _service.CreateAsync("Mine");
+        await _service.AddAsync(playlist, TestTracks.Many("b", "a"));
+        _playlists.RecordPlay("a", DateTime.UtcNow);
+        _playlists.RecordPlay("a", DateTime.UtcNow);
+        var ratings = new SongRatingRepository(new SqliteConnectionFactory(new StoragePaths(_directory.Path)));
+        var rating = new SongRating(new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc), 4);
+        ratings.Save(new Dictionary<string, SongRating> { ["a"] = rating });
+
+        _library.UpsertTracks([TestTracks.Create("a") with { Title = "New title", Artist = "Someone else", Album = "Other" }]);
+
+        var contents = await _service.GetContentsAsync(playlist);
+        Assert.Equal(["b", "New title"], contents.Entries.Select(entry => entry.Track.Title));
+        Assert.Empty(contents.MissingPaths);
+        Assert.Equal(2, contents.Stats["a"].PlayCount);
+        Assert.Equal(rating, ratings.GetRatings()["a"]);
+    }
+
+    [Fact]
     public void CreateRenameDelete_AndRuleRoundTrip()
     {
         var rule = new AutoPlaylistRule { Genre = "Rock", Plays = PlayHistoryFilter.NeverPlayed, Order = AutoPlaylistOrder.Random, Limit = 50 };
@@ -94,6 +115,22 @@ public sealed class PlaylistRepositoryTests : IDisposable
 
         Assert.Equal([(0, @"C:\M\02.flac"), (2, @"C:\M\01.flac")], contents.Entries.Select(entry => (entry.Position, entry.Track.Path)));
         Assert.Equal([@"C:\M\gone.flac"], contents.MissingPaths);
+    }
+
+    [Fact]
+    public async Task Service_KeepsAMix_UntilItIsDeleted()
+    {
+        _library.UpsertTracks(Enumerable.Range(0, 20).Select(number => TestTracks.Create($@"C:\M\{number:00}.flac")).ToList());
+        var mix = await _service.CreateAsync(rule: new AutoPlaylistRule { Order = AutoPlaylistOrder.Random, Limit = 5 });
+
+        var first = await _service.GetContentsAsync(mix);
+        Assert.Equal(5, first.Entries.Count);
+        Assert.Equal(first.Entries, (await _service.GetContentsAsync(mix)).Entries);
+
+        // Read once more after it is gone, as a cover being drawn may do. Songs cannot be stored for it any more.
+        await _service.DeleteAsync(mix);
+        Assert.Equal(5, (await _service.GetContentsAsync(mix)).Entries.Count);
+        Assert.Empty(_playlists.GetEntryPaths(mix.Id));
     }
 
     [Fact]

@@ -40,6 +40,12 @@ internal static class LibraryStatus
     public static string CountAlbums(int count) =>
         string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? "album" : "albums")}");
 
+    /// <summary>Counts artists.</summary>
+    /// <param name="count">How many.</param>
+    /// <returns>The number with the word for them.</returns>
+    public static string CountArtists(int count) =>
+        string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? "artist" : "artists")}");
+
     /// <summary>Describes how far something is.</summary>
     /// <param name="activity">What is being done.</param>
     /// <param name="progress">How far it is.</param>

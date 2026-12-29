@@ -33,7 +33,8 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 30 && viewModel.Albums.All(album => album.Artist == "Beta"));
         OffScreen.Flush(window);
         Assert.Equal("", viewModel.SearchText);
-        Assert.True(window.ArtistHeader.IsVisible);
+        Assert.Equal("Beta", viewModel.Pages.Header.Title);
+        Assert.True(window.PageHeader.CloseButton.IsVisible);
         Assert.Equal("30 albums", viewModel.AlbumCount);
         Assert.Empty(window.QueueList.SelectedItems);
 
@@ -44,7 +45,8 @@ public sealed class TextLinkTests(WpfApplicationFixture wpf) : IDisposable
         viewModel.Playlists.ShowLibraryCommand.Execute(null);
         await LibraryWindow.WaitUntilAsync(() => viewModel.Albums.Count == 90);
         OffScreen.Flush(window);
-        Assert.False(window.ArtistHeader.IsVisible);
+        Assert.Equal("Albums", viewModel.Pages.Header.Title);
+        Assert.False(window.PageHeader.CloseButton.IsVisible);
     });
 
     [Fact]

@@ -63,13 +63,11 @@ public sealed class PlaylistCoverService
 
     /// <summary>Gets whether a playlist's cover should be looked at again after a song was played.</summary>
     /// <param name="playlist">The playlist.</param>
-    /// <returns><see langword="false"/> when plays do not matter: it has its own picture, or its songs are random.</returns>
+    /// <returns><see langword="false"/> when plays do not matter, because it has its own picture.</returns>
     public static bool FollowsPlays(Playlist playlist)
     {
         ArgumentNullException.ThrowIfNull(playlist);
-
-        // A shuffled playlist holds other songs each time it is read, so its cover would change after every song.
-        return playlist.PicturePath is null && (playlist.Rule is not { } rule || !AutoPlaylist.IsShuffled(rule));
+        return playlist.PicturePath is null;
     }
 
     // A song that is in the playlist twice was still played only as often as it was.

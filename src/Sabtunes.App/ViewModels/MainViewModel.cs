@@ -110,6 +110,7 @@ public sealed partial class MainViewModel : ObservableObject
 
         _messenger.Register<MainViewModel, ShowAlbumMessage>(this, static (self, message) => self.ShowAlbumCommand.Execute(message.AlbumKey));
         Pages.FilterChanged += (_, _) => RefilterAlbums();
+        Pages.AlbumsFound += (_, found) => ReplaceAlbums(!found.IsNewPage && found.Albums.SequenceEqual(Albums) ? Albums : found.Albums);
         _messenger.Register<MainViewModel, CoverChosenMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
         _messenger.Register<MainViewModel, ScanRequestedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync(message.Ended));
         _messenger.Register<MainViewModel, TagsChangedMessage>(this, static (self, message) => _ = self.RescanAfterEditAsync());
@@ -142,7 +143,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Stops any running scan; called when the window closes.</summary>
     public void CancelBackgroundWork() => RescanCommand.Cancel();
 
-    /// <summary>Saves the window placement, volume, sort order and queue for the next start.</summary>
+    /// <summary>Saves the window placement, volume and queue for the next start.</summary>
     /// <param name="placement">Where the window is, or <see langword="null"/> to keep the saved placement.</param>
     public void SaveSession(WindowPlacement? placement)
     {
@@ -210,12 +211,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanShowArtist), AllowConcurrentExecutions = true)]
     private Task ShowArtistAsync(string? artist)
     {
-        var filter = new AlbumFilter("", artist ?? "", Pages.SelectedSort.Order, Pages.ShowGroups);
         _isGoingToArtist = true;
         try
         {
             SearchText = "";
-            Pages.ShownArtist = filter.Artist;
+            Pages.ShownArtist = artist ?? "";
         }
         finally
         {
@@ -223,25 +223,27 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         // Before their page opens: it would show the albums from before for a moment.
-        var tiles = _catalog.FindOwnAlbums(filter);
+        var tiles = _catalog.FindOwnAlbums(Pages.CreateFilter(""));
         if (tiles.Count > 0)
         {
             ReplaceAlbums(tiles);
         }
 
         Playlists.SelectedItem = null;
-        Pages.IsOnArtists = false;
-        return tiles.Count > 0 ? Pages.RefreshArtistsAsync(filter) : ApplyFilterAsync();
+        Pages.LeaveArtists();
+        return tiles.Count > 0 ? Pages.RefreshArtistsAsync("") : ApplyFilterAsync();
     }
 
     private bool CanShowArtist(string? artist) =>
         !string.IsNullOrEmpty(artist)
         && (Playlists.IsPlaylistShown || !string.Equals(artist, Pages.ShownArtist, StringComparison.OrdinalIgnoreCase));
 
-    // From an album's name. The page stays: only the panel opens, and a grid that has the album shows where it is.
+    // From an album's name, or its cover in a playlist. The page stays: only the panel opens, and a grid that has the album
+    // shows where it is.
     [RelayCommand]
-    private void PreviewAlbum(string? albumKey)
+    private void PreviewAlbum(object? album)
     {
+        var albumKey = album is PlaylistAlbumViewModel shown ? shown.Key : album as string;
         if (_catalog.Find(albumKey) is not { } tile)
         {
             return;
@@ -268,11 +270,11 @@ public sealed partial class MainViewModel : ObservableObject
 
         var isArriving = !Pages.IsAlbumsShown || !Albums.Contains(tile);
         Playlists.SelectedItem = null;
-        Pages.IsOnArtists = false;
+        Pages.LeaveArtists();
         if (!Albums.Contains(tile))
         {
             SearchText = "";
-            Pages.ShownArtist = "";
+            Pages.ShowEveryAlbum();
             await ApplyFilterAsync();
         }
 
@@ -299,7 +301,7 @@ public sealed partial class MainViewModel : ObservableObject
         _scrobbling.Start();
         MusicFolders = settings.MusicFolders;
         await Player.RestoreAsync(settings);
-        Pages.SelectedSort = AlbumSortOption.FromName(settings.AlbumSort);
+        Pages.ShowInMenu();
         await Tools.Ratings.LoadAsync();
         await ReloadAlbumsAsync();
         await Playlists.LoadAsync();
@@ -386,9 +388,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanEditFolders))]
     private async Task RemoveFolderAsync(string folder)
     {
-        var folders = MusicFolders
-            .Where(existing => !string.Equals(existing, folder, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var folders = MusicFolders.Where(existing => !string.Equals(existing, folder, StringComparison.OrdinalIgnoreCase)).ToList();
         await SaveFoldersAsync(folders);
 
         // Scanning with the folder gone removes its tracks.
@@ -457,11 +457,10 @@ public sealed partial class MainViewModel : ObservableObject
     // Returns whether the albums were replaced.
     private async Task<bool> ApplyFilterAsync()
     {
-        var filter = new AlbumFilter(SearchText, Pages.ShownArtist, Pages.SelectedSort.Order, Pages.ShowGroups);
-        var artists = Pages.RefreshArtistsAsync(filter);
+        var artists = Pages.RefreshArtistsAsync(SearchText);
 
         // Nothing is found when another search, artist or order was picked while this ran, and replaces it.
-        var tiles = await _catalog.FindAsync(filter);
+        var tiles = await _catalog.FindAsync(Pages.CreateFilter(SearchText));
         if (tiles is not null)
         {
             ReplaceAlbums(tiles);
@@ -479,6 +478,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             Albums = tiles;
+            Pages.HasPlayed = tiles.Any(tile => tile.IsPlayed);
             SelectedAlbum = selectedAlbumId is { } albumId ? tiles.FirstOrDefault(tile => tile.AlbumId == albumId) : null;
         }
         finally

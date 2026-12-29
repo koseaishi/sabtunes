@@ -25,6 +25,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     private readonly PlaylistViewModel _view;
     private readonly PlaylistsViewModel _panel;
     private readonly RecordingPlaylistFiles _files = new();
+    private readonly HeldCovers _covers = new();
 
     public PlaylistViewModelTests()
     {
@@ -36,9 +37,9 @@ public sealed class PlaylistViewModelTests : IDisposable
         _service = new PlaylistService(_store, _store, _library, new SongRatingService(new InMemorySongRatings(), TimeProvider.System), new InMemorySongSounds(), InMemorySongTagEdits.CreateService(), TimeProvider.System);
         _playback = new PlaybackService(_engine, Options.Create(new PlaybackOptions()), NullLogger<PlaybackService>.Instance);
         _shuffle = new PlaylistShuffle(_playback, _service);
-        var resolver = new TrackResolver(_library, _service);
+        var resolver = new TrackResolver(_library, _service, TestViewMenu.CreateViews());
         _view = new PlaylistViewModel(_service, _playback, resolver, new RecordingShell(), new FakeThumbnailStore(), new WeakReferenceMessenger(),
-            _shuffle, new PlaylistBannerLoader(new PlaylistCoverService(_service, new NoCovers()), new FakeThumbnailStore()), NullLogger<PlaylistViewModel>.Instance);
+            _shuffle, TestViewMenu.Create(), new PlaylistBannerLoader(new PlaylistCoverService(_service, _covers), new FakeThumbnailStore()), NullLogger<PlaylistViewModel>.Instance);
         _panel = new PlaylistsViewModel(_service, _playback, resolver, _files, new NoPictures(), _view, NullLogger<PlaylistsViewModel>.Instance);
     }
 
@@ -347,17 +348,16 @@ public sealed class PlaylistViewModelTests : IDisposable
 
         await Task.WhenAll(_view.Rows.ToList().Select(row => _view.ReplaceSongCommand.ExecuteAsync(row)));
 
+        await LibraryWindow.WaitUntilAsync(() => !_view.Rows.Any(row => first.Contains(row.Track.Path)));
+
         Assert.Equal(2, _view.Rows.Count);
         Assert.Empty(_view.Rows.Select(row => row.Track.Path).Intersect(first));
-        Assert.Equal("2 songs taken out", _view.RemovedSummary);
+        Assert.Equal("2 songs taken out", _view.RuleEditor.RemovedSummary);
 
         await _view.RestoreRemovedCommand.ExecuteAsync(null);
-        for (var attempt = 0; attempt < 200 && _view.HasRemovedSongs; attempt++)
-        {
-            await Task.Delay(10);
-        }
+        await LibraryWindow.WaitUntilAsync(() => !_view.RuleEditor.HasRemovedSongs);
 
-        Assert.False(_view.HasRemovedSongs);
+        Assert.False(_view.RuleEditor.HasRemovedSongs);
     }
 
     [Fact]
@@ -368,13 +368,41 @@ public sealed class PlaylistViewModelTests : IDisposable
         var before = _view.Rows;
 
         await _view.ReplaceSongCommand.ExecuteAsync(before[0]);
-        for (var attempt = 0; attempt < 200 && _view.Rows == before; attempt++)
-        {
-            await Task.Delay(10);
-        }
+        await LibraryWindow.WaitUntilAsync(() => _view.Rows != before);
 
         Assert.Equal(2, _view.Rows.Count);
         Assert.Equal(before[1].Key, _view.Rows[0].Key);
+    }
+
+    [Fact]
+    public async Task ReloadAfterScan_AutoPlaylist_KeepsAnEditedSong_AndShowsItsNewTags()
+    {
+        await _panel.LoadAsync();
+        await _view.OpenAsync(await _service.CreateAsync("Auto", new AutoPlaylistRule { Artist = "Artist", Order = AutoPlaylistOrder.Random }));
+        var before = _view.Rows.Select(row => row.Key).ToList();
+        var edited = _view.Rows[1].Track;
+
+        _library.UpsertTracks([edited with { Title = "New title", Artist = "Someone else", AlbumArtist = "Someone else" }]);
+        await _view.ReloadAfterScanAsync();
+
+        Assert.Equal(before, _view.Rows.Select(row => row.Key));
+        Assert.Equal(("New title", "Someone else"), (_view.Rows[1].Title, _view.Rows[1].Artist));
+    }
+
+    [Fact]
+    public async Task ReloadAfterScan_WhileTheBannerLoads_StillShowsIt()
+    {
+        await _panel.LoadAsync();
+        using var gate = new ManualResetEventSlim();
+        _covers.Pick = () => gate.Wait(LibraryWindow.Timeout) ? [_view.Rows[0].AlbumKey] : [];
+        var opening = _view.OpenAsync(await _service.CreateAsync("Auto", new AutoPlaylistRule()));
+        await WaitForRowsAsync(4);
+
+        var reloading = _view.ReloadAfterScanAsync();
+        gate.Set();
+        await Task.WhenAll(opening, reloading);
+
+        Assert.Single(_view.BannerCovers);
     }
 
     [Fact]
@@ -406,10 +434,7 @@ public sealed class PlaylistViewModelTests : IDisposable
     // Opening a playlist loads it in the background, as the window does.
     private async Task WaitForRowsAsync(int count)
     {
-        for (var attempt = 0; attempt < 200 && _view.Rows.Count != count; attempt++)
-        {
-            await Task.Delay(10);
-        }
+        await LibraryWindow.WaitUntilAsync(() => _view.Rows.Count == count);
 
         Assert.Equal(count, _view.Rows.Count);
     }
@@ -417,11 +442,14 @@ public sealed class PlaylistViewModelTests : IDisposable
     // The stored entries, including ones whose files are not in the library.
     private Task<IReadOnlyList<string>> PathsOf(Playlist playlist) => Task.Run(() => _store.GetEntryPaths(playlist.Id));
 
-    private sealed class NoCovers : IPlaylistCoverStore
+    // No covers, unless a test hands them out.
+    private sealed class HeldCovers : IPlaylistCoverStore
     {
+        public Func<IReadOnlyList<string>> Pick { get; set; } = () => [];
+
         public string? GetOrCreate(long playlistId, string? ownPicture, IReadOnlyList<string> albumKeys) => null;
 
-        public IReadOnlyList<string> PickAlbums(IReadOnlyList<string> albumKeys, int count) => [];
+        public IReadOnlyList<string> PickAlbums(IReadOnlyList<string> albumKeys, int count) => Pick();
 
         public void Delete(long playlistId)
         {

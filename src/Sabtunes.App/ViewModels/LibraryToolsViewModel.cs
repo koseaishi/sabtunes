@@ -3,21 +3,30 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Services;
 using Sabtunes.App.ViewModels.Plugins;
+using Sabtunes.Core.Application.Playlists;
 
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// What can be done with any list of albums or songs besides playing it (rating, the tag editor, plugins), and the settings.
+/// What can be done with any list of albums or songs besides playing it (listening later, rating, the tag editor, plugins), and the settings.
 /// </summary>
 public sealed partial class LibraryToolsViewModel : ObservableObject
 {
     private readonly TrackResolver _resolver;
     private readonly IToolWindows _windows;
+    private readonly ToListenService _toListen;
 
-    public LibraryToolsViewModel(TrackResolver resolver, IToolWindows windows, PluginMenus plugins, SongRatingsViewModel ratings, ListeningViewModel listening)
+    public LibraryToolsViewModel(
+        TrackResolver resolver,
+        IToolWindows windows,
+        ToListenService toListen,
+        PluginMenus plugins,
+        SongRatingsViewModel ratings,
+        ListeningViewModel listening)
     {
         _resolver = resolver;
         _windows = windows;
+        _toListen = toListen;
         Plugins = plugins;
         Ratings = ratings;
         Listening = listening;
@@ -49,6 +58,25 @@ public sealed partial class LibraryToolsViewModel : ObservableObject
         if (tracks.Count > 0)
         {
             _windows.ShowTagEditor(tracks);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveToListenLaterAsync(object? selection)
+    {
+        if (selection is IEnumerable items)
+        {
+            // Copied first: the selection can change while albums are looked up.
+            await _toListen.SaveAlbumsAsync(await _resolver.ResolveAsync(items.Cast<object>().ToList()));
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveFromListenLaterAsync(object? selection)
+    {
+        if (selection is IEnumerable items)
+        {
+            await _toListen.RemoveAlbumsAsync(await _resolver.ResolveAsync(items.Cast<object>().ToList()));
         }
     }
 

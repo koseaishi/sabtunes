@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Threading;
 using Sabtunes.App.Controls;
 using Sabtunes.App.Views;
 using WpfToolkit.Controls;
@@ -31,6 +30,9 @@ public sealed class AlbumGridGlideTests(WpfApplicationFixture wpf) : IDisposable
     [Fact]
     public Task AlbumPanel_Opening_TilesSetOffOneAfterTheOther() => _library.RunAsync(async (window, viewModel) =>
     {
+        // Tall enough for several tiles to stay in view all the way.
+        window.Height += window.PageHeader.ActualHeight;
+        OffScreen.Flush(window);
         var before = DrawnTiles.PlacesIn(window);
         var frames = await AssertTilesGlideAsync(window, () => viewModel.SelectedAlbum = viewModel.Albums[2]);
 
@@ -152,15 +154,16 @@ public sealed class AlbumGridGlideTests(WpfApplicationFixture wpf) : IDisposable
         var before = DrawnTiles.PlacesIn(window);
         var width = grid.ActualWidth;
         var frames = new List<Dictionary<object, Point>>();
-        void Record()
+
+        // Right here rather than once the frame is drawn: two frames can follow each other at once, and the first of
+        // them would be missed.
+        void OnRendering(object? sender, EventArgs e)
         {
             if (grid.ActualWidth != width)
             {
                 frames.Add(DrawnTiles.PlacesIn(window));
             }
         }
-
-        void OnRendering(object? sender, EventArgs e) => grid.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Record);
 
         CompositionTarget.Rendering += OnRendering;
         try
@@ -181,12 +184,12 @@ public sealed class AlbumGridGlideTests(WpfApplicationFixture wpf) : IDisposable
         var total = kept.Where(frames[^1].ContainsKey).Max(item => (frames[^1][item] - before[item]).Length);
         var firstStep = kept.Max(item => (frames[0][item] - before[item]).Length);
         Assert.True(total > 50, $"The tiles only moved {total}.");
-        // The first frame recorded can be a later one than the first drawn. Without a glide it would be all the way.
+        // Without a glide it would be all the way.
         Assert.True(firstStep < total / 2, $"The tiles jumped {firstStep} of {total}.");
         Assert.Equal(0, DrawnTiles.LargestShift(grid));
         Assert.All(OffScreen.Descendants<ListViewItem>(grid), tile => Assert.Equal(1, ((UIElement)VisualTreeHelper.GetChild(tile, 0)).Opacity));
 
-        // The frames recorded can miss some that were drawn, so this does not ask for more than a few on the way.
+        // How many there are depends on the computer, so this does not ask for more than a few on the way.
         var framesOnTheWay = frames.Count(frame => kept.Any(item => frame.TryGetValue(item, out var place)
             && frames[^1].TryGetValue(item, out var end)
             && (place - before[item]).Length > 5

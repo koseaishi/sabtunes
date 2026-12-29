@@ -94,7 +94,7 @@ public sealed partial class QueueViewModel : ObservableObject, IRecipient<Thumbn
             return;
         }
 
-        var tracks = await _resolver.ResolveAsync(drop.Items);
+        var tracks = await _resolver.ResolveToPlayAsync(drop.Items);
         if (tracks.Count > 0)
         {
             await _playback.InsertAsync(tracks, ToQueueIndex(drop.Index));

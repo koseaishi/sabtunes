@@ -474,9 +474,9 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
         var view = service.View;
         await service.NewPlaylistCommand.ExecuteAsync(null);
         await _library.Playlists.AddAsync(view.Playlist!, [TestTracks.Create(@"C:\Old\gone.flac")]);
-        await LibraryWindow.WaitUntilAsync(() => view.HasMissingFiles);
+        await LibraryWindow.WaitUntilAsync(() => view.MissingFiles.HasAny);
 
-        view.ToggleMissingFilesCommand.Execute(null);
+        view.MissingFiles.ToggleCommand.Execute(null);
         OffScreen.Flush(window);
 
         var row = Assert.IsType<MissingFileRow>(Assert.Single(window.MissingFileList.Items));
@@ -486,9 +486,9 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
         // The file turns up again: the next scan moves it from the missing files to the songs.
         _library.Files.AddFile(LibraryWindow.MusicFolder, @"Back\gone.flac");
         await _library.Playlists.AddAsync(view.Playlist!, [TestTracks.Create(@"C:\M\Back\gone.flac")]);
-        await LibraryWindow.WaitUntilAsync(() => view.MissingFiles.Count == 2);
+        await LibraryWindow.WaitUntilAsync(() => view.MissingFiles.Items.Count == 2);
         await viewModel.RescanCommand.ExecuteAsync(null);
-        Assert.Single(view.MissingFiles);
+        Assert.Single(view.MissingFiles.Items);
         Assert.Single(view.Rows);
     });
 

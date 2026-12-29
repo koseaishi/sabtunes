@@ -40,7 +40,7 @@ public interface IPlaylistRepository
     /// <param name="id">The playlist.</param>
     void Delete(long id);
 
-    /// <summary>Gets a playlist's entries in order.</summary>
+    /// <summary>Gets a playlist's entries in order. A shuffled auto-playlist has the songs that were picked for it.</summary>
     /// <param name="id">The playlist.</param>
     /// <returns>The file paths; the same file may appear more than once.</returns>
     IReadOnlyList<string> GetEntryPaths(long id);

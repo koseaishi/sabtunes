@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Sabtunes.App.Controls;
 
 namespace Sabtunes.Tests.App;
@@ -12,7 +13,8 @@ namespace Sabtunes.Tests.App;
 [Collection(WpfApplicationTests.Name)]
 public sealed class RestingRowsPanelTests(WpfApplicationFixture wpf)
 {
-    private const double SettleMilliseconds = 700;
+    // At rest for this many frames in a row, about half a second, nothing is about to move any more.
+    private const int FramesAtRest = 30;
 
     private readonly ObservableCollection<string> _items = [.. Enumerable.Range(0, 1000).Select(i => $"row {i}")];
 
@@ -31,7 +33,7 @@ public sealed class RestingRowsPanelTests(WpfApplicationFixture wpf)
     public Task RestItem_Changes_GlidesToTheTop() => RunAsync(_items[0], async (list, _) =>
     {
         RestingRowsPanel.SetRestItem(list, _items[998]);
-        await SettleAsync();
+        await SettleAsync(list);
 
         Assert.Equal(0, TopOf(list, _items[998])!.Value, 1);
     });
@@ -43,11 +45,11 @@ public sealed class RestingRowsPanelTests(WpfApplicationFixture wpf)
         OffScreen.Descendants<MagneticScrollViewer>(list).Single().IsMousePressed = () => isPressed;
 
         RestingRowsPanel.SetRestItem(list, _items[500]);
-        await SettleAsync();
+        await SettleAsync(list);
         Assert.Equal(0, Panel(list).VerticalOffset);
 
         isPressed = false;
-        await SettleAsync();
+        await SettleAsync(list);
         Assert.Equal(0, TopOf(list, _items[500])!.Value, 1);
     });
 
@@ -110,16 +112,16 @@ public sealed class RestingRowsPanelTests(WpfApplicationFixture wpf)
     {
         var panel = Panel(list);
         Wheel(list, 120);
-        await SettleAsync();
+        await SettleAsync(list);
         Assert.True(panel.VerticalOffset < panel.RestOffset);
 
         // A little less than the way back.
         Wheel(list, -90);
-        await SettleAsync();
+        await SettleAsync(list);
         Assert.Equal(panel.RestOffset, panel.VerticalOffset, 1);
 
         Wheel(list, -120);
-        await SettleAsync();
+        await SettleAsync(list);
         Assert.True(panel.VerticalOffset > panel.RestOffset);
     });
 
@@ -151,8 +153,28 @@ public sealed class RestingRowsPanelTests(WpfApplicationFixture wpf)
         }
     });
 
-    // Long enough for a glide to end.
-    private static Task SettleAsync() => Task.Delay(TimeSpan.FromMilliseconds(SettleMilliseconds));
+    // Counts frames instead of time: on a busy computer there can be too few of them for a glide to end in time.
+    private static async Task SettleAsync(ListBox list)
+    {
+        var panel = Panel(list);
+        var offset = panel.VerticalOffset;
+        var framesAtRest = 0;
+        void OnRendering(object? sender, EventArgs e)
+        {
+            framesAtRest = panel.VerticalOffset == offset ? framesAtRest + 1 : 0;
+            offset = panel.VerticalOffset;
+        }
+
+        CompositionTarget.Rendering += OnRendering;
+        try
+        {
+            await LibraryWindow.WaitUntilAsync(() => framesAtRest >= FramesAtRest);
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= OnRendering;
+        }
+    }
 
     private static void Wheel(ListBox list, int delta) =>
         OffScreen.Descendants<MagneticScrollViewer>(list).Single().RaiseEvent(

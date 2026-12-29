@@ -95,6 +95,30 @@ public sealed class PlaylistCoverStoreTests : IDisposable
         AssertColor(Colors.Red, Read(_store.GetOrCreate(PlaylistId, own, ["a"])), 0.5, 0.5);
     }
 
+    // Where the picture's stored top left, top right, bottom left and bottom right belong, by EXIF.
+    [Theory]
+    [InlineData(1, "RGBY")]
+    [InlineData(2, "GRYB")]
+    [InlineData(3, "YBGR")]
+    [InlineData(4, "BYRG")]
+    [InlineData(5, "RBGY")]
+    [InlineData(6, "BRYG")]
+    [InlineData(7, "YGBR")]
+    [InlineData(8, "GYRB")]
+    public void GetOrCreate_PhotoFromAPhone_IsTurnedTheRightWayUp(ushort orientation, string expected)
+    {
+        var colors = new Dictionary<char, Color> { ['R'] = Colors.Red, ['G'] = Colors.Lime, ['B'] = Colors.Blue, ['Y'] = Colors.Yellow };
+        var photo = Path.Join(_directory.Path, "photo.jpg");
+        File.WriteAllBytes(photo, TestImages.CreatePhoto([Colors.Red, Colors.Lime, Colors.Blue, Colors.Yellow], orientation));
+
+        var picture = Read(_store.GetOrCreate(PlaylistId, photo, []));
+
+        AssertColor(colors[expected[0]], picture, 0.25, 0.25);
+        AssertColor(colors[expected[1]], picture, 0.75, 0.25);
+        AssertColor(colors[expected[2]], picture, 0.25, 0.75);
+        AssertColor(colors[expected[3]], picture, 0.75, 0.75);
+    }
+
     [Fact]
     public void GetOrCreate_NothingChanged_KeepsTheFile_AndAChangeReplacesIt()
     {

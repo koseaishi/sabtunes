@@ -89,27 +89,30 @@ internal sealed partial class LibraryRepository
     private const string SelectAlbumTracksSql = """
         SELECT t.path, t.size, t.modified_ticks, t.title, t.artist, t.album_artist, t.album,
                t.disc_number, t.track_number, t.year, t.genre, t.duration_ms,
-               t.replaygain_track_db, t.replaygain_album_db
+               t.replaygain_track_db, t.replaygain_album_db, r.reading
         FROM tracks t
         JOIN albums a ON a.key = t.album_key
+        LEFT JOIN artist_readings r ON r.artist = t.artist
         WHERE a.id = $album_id
         ORDER BY t.disc_number, t.track_number, t.path;
         """;
 
     // json_each takes the whole path list as one parameter; the comparison uses the column's NOCASE collation.
     private const string SelectTracksByPathSql = """
-        SELECT path, size, modified_ticks, title, artist, album_artist, album,
+        SELECT path, size, modified_ticks, title, tracks.artist, album_artist, album,
                disc_number, track_number, year, genre, duration_ms,
-               replaygain_track_db, replaygain_album_db
+               replaygain_track_db, replaygain_album_db, reading
         FROM tracks
+        LEFT JOIN artist_readings ON artist_readings.artist = tracks.artist
         WHERE path IN (SELECT value FROM json_each($paths));
         """;
 
     private const string SelectAllTracksSql = """
-        SELECT path, size, modified_ticks, title, artist, album_artist, album,
+        SELECT path, size, modified_ticks, title, tracks.artist, album_artist, album,
                disc_number, track_number, year, genre, duration_ms,
-               replaygain_track_db, replaygain_album_db
-        FROM tracks;
+               replaygain_track_db, replaygain_album_db, reading
+        FROM tracks
+        LEFT JOIN artist_readings ON artist_readings.artist = tracks.artist;
         """;
 
     private const string SelectAlbumsNeedingArtworkSql = """

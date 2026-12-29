@@ -49,7 +49,7 @@ public static class AutoPlaylist
 
     /// <summary>Tells whether a playlist should be filled again when a song is liked or rated.</summary>
     /// <param name="rule">Its rule.</param>
-    /// <returns><see langword="false"/> when ratings do not matter, or everything would be shuffled for it.</returns>
+    /// <returns><see langword="false"/> when ratings do not matter, or it is a mix, which stays as it was made.</returns>
     public static bool FollowsRatings(AutoPlaylistRule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);

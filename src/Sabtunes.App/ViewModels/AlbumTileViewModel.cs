@@ -1,15 +1,20 @@
 using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// One tile in the album grid. Immutable and small: the grid may hold tens of thousands.
+/// One tile in the album grid. Small, and the album itself never changes: the grid may hold tens of thousands.
 /// </summary>
-public sealed class AlbumTileViewModel
+public sealed partial class AlbumTileViewModel : ObservableObject
 {
     private const string UnknownAlbumTitle = "Unknown album";
     private const string UnknownArtistName = "Unknown artist";
+
+    // Whether the page marks it as played, as among the albums saved to listen to later. Set with each new album list.
+    [ObservableProperty]
+    private bool _isPlayed;
 
     public AlbumTileViewModel(AlbumSummary album, string thumbnailPath)
     {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -10,6 +11,16 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class AutoRuleEditorViewModel : ObservableObject
 {
+    // The songs there are now would be lost, so the button to pick others asks first.
+    [ObservableProperty]
+    private bool _isAskingToReshuffle;
+
+    // How many songs the user took out of the playlist.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RemovedSummary))]
+    [NotifyPropertyChangedFor(nameof(HasRemovedSongs))]
+    private int _removedCount;
+
     [ObservableProperty]
     private string _addedWithinDays = "";
 
@@ -88,12 +99,18 @@ public sealed partial class AutoRuleEditorViewModel : ObservableObject
     /// <summary>Gets whether the "not played for" days apply.</summary>
     public bool ShowsNotPlayedFor => Plays.Value == PlayHistoryFilter.NotRecently;
 
+    public bool HasRemovedSongs => RemovedCount > 0;
+
+    public string RemovedSummary =>
+        string.Create(CultureInfo.CurrentCulture, $"{RemovedCount:N0} {(RemovedCount == 1 ? "song" : "songs")} taken out");
+
     /// <summary>Fills the fields from a rule.</summary>
     /// <param name="rule">The rule.</param>
     public void Load(AutoPlaylistRule rule)
     {
         ArgumentNullException.ThrowIfNull(rule);
 
+        IsAskingToReshuffle = false;
         AddedWithinDays = Text(rule.AddedWithinDays);
         YearFrom = Text(rule.YearFrom);
         YearTo = Text(rule.YearTo);
@@ -128,6 +145,9 @@ public sealed partial class AutoRuleEditorViewModel : ObservableObject
         IsLikedOnly = IsLikedOnly,
         Limit = Number(Limit) ?? 0,
     };
+
+    [RelayCommand]
+    private void ToggleReshuffleQuestion() => IsAskingToReshuffle = !IsAskingToReshuffle;
 
     // A mood asks for a mix. In the order songs were added, a library added at once would be sorted by artist.
     partial void OnMoodChanged(Choice<SongMood> value)

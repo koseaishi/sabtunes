@@ -42,6 +42,8 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<SongRatingService>();
         services.AddSingleton<PlaylistService>();
         services.AddSingleton<LikeService>();
+        services.AddSingleton<ToListenService>();
+        services.AddSingleton<PageViewService>();
         services.AddSingleton<PlaylistCoverService>();
         services.AddSingleton<PlayStatsRecorder>();
         services.AddSingleton<ScrobbleService>();

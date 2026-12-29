@@ -151,6 +151,24 @@ internal static class DatabaseMigrator
             PRIMARY KEY (playlist_id, path)
         );
         """,
+
+        // 10 -> 11: which playlist is the list of songs still to listen to.
+        "ALTER TABLE playlists ADD COLUMN is_to_listen INTEGER NOT NULL DEFAULT 0;",
+
+        // 11 -> 12: the songs to listen to are no playlist any more, and remember whether they were played.
+        """
+        CREATE TABLE songs_to_listen (
+            path      TEXT    NOT NULL PRIMARY KEY COLLATE NOCASE,
+            is_played INTEGER NOT NULL
+        );
+
+        INSERT OR IGNORE INTO songs_to_listen (path, is_played)
+        SELECT path, 0 FROM playlist_entries WHERE playlist_id IN (SELECT id FROM playlists WHERE is_to_listen = 1);
+
+        DELETE FROM playlist_entries WHERE playlist_id IN (SELECT id FROM playlists WHERE is_to_listen = 1);
+        DELETE FROM playlists WHERE is_to_listen = 1;
+        ALTER TABLE playlists DROP COLUMN is_to_listen;
+        """,
     ];
 
     public static void Migrate(SqliteConnection connection)

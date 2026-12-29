@@ -38,6 +38,7 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<TrackResolver>();
         services.AddSingleton<IPlaylistFiles, WpfPlaylistFiles>();
         services.AddSingleton<PlaylistShuffle>();
+        services.AddTransient<ViewMenuViewModel>();
         services.AddSingleton<PlaylistBannerLoader>();
         services.AddSingleton<PlaylistViewModel>();
         services.AddSingleton<PlaylistsViewModel>();
@@ -58,6 +59,7 @@ internal static class ViewServiceCollectionExtensions
             provider.GetRequiredService<ListeningViewModel>,
             provider.GetRequiredService<ThemeStudioLauncher>()));
         services.AddSingleton<AlbumCatalog>();
+        services.AddSingleton<AlbumPageHeaderViewModel>();
         services.AddSingleton<LibraryPagesViewModel>();
         services.AddSingleton<PinsViewModel>();
         services.AddSingleton<SessionSaver>();

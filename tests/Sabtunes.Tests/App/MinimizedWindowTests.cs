@@ -23,8 +23,13 @@ public sealed class MinimizedWindowTests(WpfApplicationFixture wpf) : IDisposabl
     {
         var grid = window.AlbumGrid;
         Cloak(window);
-        window.WindowState = state;
+        if (state == WindowState.Maximized)
+        {
+            QuietWindow.Maximize(window);
+        }
+
         OffScreen.Flush(window);
+        Assert.Equal(state, window.WindowState);
         await LibraryWindow.WaitUntilAsync(() => DrawnTiles.LargestShift(grid) == 0);
         var scroller = OffScreen.Descendants<ScrollViewer>(grid).First();
         scroller.ScrollToVerticalOffset(ScrolledDown);
@@ -38,14 +43,16 @@ public sealed class MinimizedWindowTests(WpfApplicationFixture wpf) : IDisposabl
         grid.LayoutUpdated += OnLayoutUpdated;
         try
         {
-            window.WindowState = WindowState.Minimized;
+            QuietWindow.Minimize(window);
             OffScreen.Flush(window);
+            Assert.Equal(WindowState.Minimized, window.WindowState);
 
             // As when the song changes meanwhile: the window is laid out although nobody sees it.
             window.InvalidateMeasure();
             OffScreen.Flush(window);
-            window.WindowState = state;
+            QuietWindow.Restore(window);
             OffScreen.Flush(window);
+            Assert.Equal(state, window.WindowState);
         }
         finally
         {
@@ -54,6 +61,9 @@ public sealed class MinimizedWindowTests(WpfApplicationFixture wpf) : IDisposabl
 
         Assert.NotEmpty(seen);
         Assert.All(seen, look => Assert.Equal(before, look));
+
+        // The keyboard stays with whoever is at the computer.
+        Assert.False(window.IsActive);
     });
 
     // Maximizing brings the window onto the screen. Cloaked, Windows treats it as open but does not show it.

@@ -329,6 +329,96 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
         Point LaidOutAt() => (Point)VisualTreeHelper.GetOffset(Second());
     });
 
+    [Fact]
+    public Task GridAndList_KeepThePlaylistAtTheTop_AndComeBackToWhereTheyWere() => RunAsync(async (window, viewModel) =>
+    {
+        await CreatePlaylistsAsync(60);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        OffScreen.Flush(window);
+        var list = window.LibraryPanel.PlaylistList;
+        var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(list)!;
+        scroller.ScrollToVerticalOffset(1000);
+        OffScreen.Flush(window);
+        var offset = scroller.VerticalOffset;
+        var first = VisualTreeSearch.FindFirstInView(list)!;
+        var (playlist, top) = (first.DataContext, first.TranslatePoint(default, list).Y);
+
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+        Assert.False(viewModel.Layout.IsPlaylistGrid);
+        Assert.Equal(top, TopOf(playlist), 1);
+
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+        Assert.True(viewModel.Layout.IsPlaylistGrid);
+        Assert.Equal(offset, scroller.VerticalOffset, 1);
+
+        // At the end, the shorter list cannot scroll as far. Changing back still ends where it began.
+        scroller.ScrollToEnd();
+        OffScreen.Flush(window);
+        offset = scroller.VerticalOffset;
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+        Assert.Equal(offset, scroller.VerticalOffset, 1);
+
+        double TopOf(object item) =>
+            ((ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(item)).TranslatePoint(default, list).Y;
+    });
+
+    [Fact]
+    public Task GridAndList_TopPlaylistDraggedAway_StaysAtTheTop() => RunAsync(async (window, viewModel) =>
+    {
+        await CreatePlaylistsAsync(60);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(window.LibraryPanel.PlaylistList)!;
+        scroller.ScrollToTop();
+        OffScreen.Flush(window);
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+
+        await _library.Playlists.MoveAsync([_library.Playlists.Playlists[0]], 60);
+        OffScreen.Flush(window);
+        viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
+        OffScreen.Flush(window);
+
+        Assert.Equal(0, scroller.VerticalOffset);
+    });
+
+    [Fact]
+    public Task PlaylistGrid_WidenedAtTheEnd_CoversSetOffFromWhereTheyWereDrawn() => RunAsync(async (window, viewModel) =>
+    {
+        await CreatePlaylistsAsync(30);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        OffScreen.Flush(window);
+        var list = window.LibraryPanel.PlaylistList;
+        var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(list)!;
+        scroller.ScrollToEnd();
+        OffScreen.Flush(window);
+        await LibraryWindow.WaitUntilAsync(() => VisualTreeSearch.FindDescendants<ListBoxItem>(list).All(IsAtRest));
+        var offset = scroller.VerticalOffset;
+        var before = Tops();
+
+        // Three next to each other instead of two leave less to scroll.
+        viewModel.Layout.ResizeLibraryPanel(520 - window.LibraryPanel.ActualWidth);
+        window.UpdateLayout();
+        Assert.True(scroller.VerticalOffset < offset - 100);
+        Assert.All(Tops().Zip(before), pair => Assert.Equal(pair.Second, pair.First, tolerance: 1));
+
+        // Where they are drawn.
+        List<double> Tops() => VisualTreeSearch.FindDescendants<ListBoxItem>(list).Select(row => row.TranslatePoint(default, list).Y).ToList();
+        bool IsAtRest(ListBoxItem row) => row.RenderTransform.Value.IsIdentity;
+    });
+
+    private async Task CreatePlaylistsAsync(int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            await _library.Playlists.CreateAsync($"Playlist {i}");
+        }
+    }
+
     private static void AssertClose(Rect expected, Rect actual)
     {
         Assert.Equal(expected.X, actual.X, tolerance: 1);

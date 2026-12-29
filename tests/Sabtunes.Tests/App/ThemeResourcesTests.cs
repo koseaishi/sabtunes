@@ -133,7 +133,7 @@ public sealed partial class ThemeResourcesTests
         string[] mainWindowOnly =
         [
             "TilePadding", "TileCornerRadius", "AlbumGridPadding", "PlayIconFontSize", "PlayButtonSize",
-            "GroupHeaderVisibility", "GroupHeaderFontSize", "GroupHeaderMargin",
+            "GroupHeaderFontSize", "GroupHeaderMargin",
         ];
         var missing = DynamicResourceKey().Matches(shared)
             .Select(match => match.Groups[1].Value)

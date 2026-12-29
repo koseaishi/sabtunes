@@ -21,7 +21,7 @@ internal sealed class AlbumGridPosition
     private readonly MainViewModel _viewModel;
     private readonly GridAnchor _anchor;
 
-    // The next albums are another artist's, or everyone's again.
+    // The next albums are those of another page.
     private bool _startsAtTheTop;
 
     // The album to scroll to visibly, once its panel is open.
@@ -40,7 +40,8 @@ internal sealed class AlbumGridPosition
         _anchor = new GridAnchor(grid);
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        viewModel.Pages.PropertyChanged += (_, e) => _startsAtTheTop |= e.PropertyName == nameof(LibraryPagesViewModel.ShownArtist);
+        viewModel.Pages.PropertyChanged += (_, e) => _startsAtTheTop |=
+            e.PropertyName is nameof(LibraryPagesViewModel.ShownArtist) or nameof(LibraryPagesViewModel.IsOnListenLater);
         viewModel.AlbumDetails.PropertyChanged += OnAlbumDetailsPropertyChanged;
         viewModel.AlbumShown += OnAlbumShown;
         grid.IsVisibleChanged += (_, _) =>

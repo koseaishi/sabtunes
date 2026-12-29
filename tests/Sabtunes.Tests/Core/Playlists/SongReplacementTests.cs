@@ -33,7 +33,7 @@ public sealed class SongReplacementTests : IDisposable
         var playlist = await _service.CreateAsync(rule: Mix);
         var shown = await _service.GetContentsAsync(playlist);
 
-        var replaced = await ReplaceAsync(playlist, shown, PathAt(shown, 2));
+        var replaced = await ReplaceAsync(playlist, PathAt(shown, 2));
 
         Assert.Equal(5, replaced.Entries.Select(entry => entry.Track.Path).Distinct().Count());
         Assert.DoesNotContain(PathAt(replaced, 2), shown.Entries.Select(entry => entry.Track.Path));
@@ -50,14 +50,43 @@ public sealed class SongReplacementTests : IDisposable
         var shown = await _service.GetContentsAsync(playlist);
         Assert.Equal(2, shown.Entries.Count);
 
-        var replaced = await ReplaceAsync(playlist, shown, shown.Entries.Single(entry => entry.Track.Artist == "A").Track.Path);
+        var replaced = await ReplaceAsync(playlist, shown.Entries.Single(entry => entry.Track.Artist == "A").Track.Path);
 
         Assert.Equal("B", Assert.Single(replaced.Entries).Track.Artist);
         await _service.SetRuleAsync(playlist, Mix with { Limit = 10 });
         Assert.Single((await _service.GetContentsAsync(_service.Playlists[0])).Entries);
 
+        // The mix stays until a new one is made.
         await _service.RestoreRemovedAsync(playlist);
+        Assert.Single((await _service.GetContentsAsync(playlist)).Entries);
+        await _service.MakeNewMixAsync(playlist);
         Assert.Equal(2, (await _service.GetContentsAsync(playlist)).Entries.Count);
+    }
+
+    [Fact]
+    public async Task SetRule_ToTheSameRule_KeepsTheSongs()
+    {
+        var playlist = await _service.CreateAsync(rule: Mix);
+        var changes = 0;
+        _service.ContentsChanged += (_, _) => changes++;
+
+        Assert.Same(playlist, await _service.SetRuleAsync(playlist, Mix with { }));
+        Assert.Equal(0, changes);
+
+        await _service.SetRuleAsync(playlist, Mix with { Limit = 10 });
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public async Task SetRule_ThereAndQuicklyBack_KeepsTheLastRule()
+    {
+        var playlist = await _service.CreateAsync(rule: Mix);
+
+        var there = _service.SetRuleAsync(playlist, Mix with { Limit = 10 });
+        var back = _service.SetRuleAsync(playlist, Mix);
+        await Task.WhenAll(there, back);
+
+        Assert.Equal(Mix, _service.Playlists[0].Rule);
     }
 
     [Fact]
@@ -67,7 +96,7 @@ public sealed class SongReplacementTests : IDisposable
         var playlist = await _service.CreateAsync(rule: new AutoPlaylistRule { Order = AutoPlaylistOrder.Random, Limit = 1 });
         var shown = await _service.GetContentsAsync(playlist);
 
-        var replaced = await ReplaceAsync(playlist, shown, PathAt(shown, 0));
+        var replaced = await ReplaceAsync(playlist, PathAt(shown, 0));
 
         Assert.NotEqual(PathAt(shown, 0), PathAt(replaced, 0));
     }
@@ -79,7 +108,7 @@ public sealed class SongReplacementTests : IDisposable
         var playlist = await _service.CreateAsync(rule: Mix with { Limit = 3 });
         var shown = await _service.GetContentsAsync(playlist);
 
-        var replaced = await ReplaceAsync(playlist, shown, PathAt(shown, 0));
+        var replaced = await ReplaceAsync(playlist, PathAt(shown, 0));
 
         Assert.Equal(3, replaced.Entries.Select(entry => entry.Track.Artist).Distinct().Count());
     }
@@ -91,7 +120,7 @@ public sealed class SongReplacementTests : IDisposable
         var playlist = await _service.CreateAsync(rule: new AutoPlaylistRule { Order = AutoPlaylistOrder.Artist, Limit = 3 });
         var shown = await _service.GetContentsAsync(playlist);
 
-        var replaced = await ReplaceAsync(playlist, shown, PathAt(shown, 0));
+        var replaced = await ReplaceAsync(playlist, PathAt(shown, 0));
 
         Assert.Equal(["Artist 1", "Artist 2", "Artist 3"], replaced.Entries.Select(entry => entry.Track.Artist));
     }
@@ -103,7 +132,7 @@ public sealed class SongReplacementTests : IDisposable
         var playlist = await _service.CreateAsync(rule: Mix with { Limit = 0 });
         var shown = await _service.GetContentsAsync(playlist);
 
-        var replaced = await ReplaceAsync(playlist, shown, PathAt(shown, 0));
+        var replaced = await ReplaceAsync(playlist, PathAt(shown, 0));
 
         Assert.Equal(PathAt(shown, 1), PathAt(replaced, 0));
         Assert.Single(replaced.Entries);
@@ -117,18 +146,16 @@ public sealed class SongReplacementTests : IDisposable
         var shown = await _service.GetContentsAsync(playlist);
         Assert.Equal(2, shown.Entries.Count);
 
-        var replaced = await ReplaceAsync(playlist, shown, "song 0");
+        var replaced = await ReplaceAsync(playlist, "song 0");
 
         Assert.Equal("song 1", PathAt(replaced, 0));
         Assert.Single((await _service.GetContentsAsync(playlist)).Entries);
     }
 
-    private async Task<PlaylistContents> ReplaceAsync(Playlist playlist, PlaylistContents shown, string path)
+    private async Task<PlaylistContents> ReplaceAsync(Playlist playlist, string path)
     {
         await _service.TakeOutAsync(playlist, path);
-        return AutoPlaylist.IsShuffled(playlist.Rule!)
-            ? await _service.FillPlaceAsync(playlist, shown, path)
-            : await _service.GetContentsAsync(playlist);
+        return await _service.GetContentsAsync(playlist);
     }
 
     private static string PathAt(PlaylistContents contents, int place) => contents.Entries[place].Track.Path;

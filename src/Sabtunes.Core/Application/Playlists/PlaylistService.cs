@@ -24,12 +24,8 @@ public sealed class PlaylistService : IDisposable
     public const string NewAutoPlaylistName = "New auto-playlist";
 
     private readonly IPlaylistRepository _playlists;
-    private readonly IPlayStatsRepository _stats;
-    private readonly ILibraryRepository _library;
     private readonly SongRatingService _ratings;
-    private readonly ISongSoundRepository _sounds;
-    private readonly SongTagService _tags;
-    private readonly TimeProvider _time;
+    private readonly PlaylistReader _reader;
     private readonly SemaphoreSlim _edits = new(1, 1);
 
     /// <summary>Initializes a new instance of the <see cref="PlaylistService"/> class.</summary>
@@ -50,12 +46,8 @@ public sealed class PlaylistService : IDisposable
         TimeProvider time)
     {
         _playlists = playlists;
-        _stats = stats;
-        _library = library;
         _ratings = ratings;
-        _sounds = sounds;
-        _tags = tags;
-        _time = time;
+        _reader = new PlaylistReader(playlists, stats, library, ratings, sounds, tags, time);
         _ratings.RatingsChanged += OnRatingsChanged;
     }
 
@@ -72,7 +64,8 @@ public sealed class PlaylistService : IDisposable
     /// <returns>A task that completes once <see cref="Playlists"/> is filled.</returns>
     public async Task LoadAsync()
     {
-        Playlists = await Task.Run(_playlists.GetPlaylists).ConfigureAwait(true);
+        // Under the edit lock, so a playlist made meanwhile is not lost again.
+        await LockedAsync(async () => Playlists = await Task.Run(_playlists.GetPlaylists).ConfigureAwait(true)).ConfigureAwait(true);
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -87,7 +80,7 @@ public sealed class PlaylistService : IDisposable
         // The name is picked and the list updated under the edit lock, so two quick creates never share a name.
         var playlist = await LockedAsync(async () =>
         {
-            var unique = UniqueName(wanted);
+            var unique = PlaylistNames.MakeUnique(wanted, Playlists);
             var created = await Task.Run(() => _playlists.Create(unique, rule)).ConfigureAwait(true);
             Playlists = [.. Playlists, created];
             return created;
@@ -110,7 +103,7 @@ public sealed class PlaylistService : IDisposable
 
         var renamed = await LockedAsync(async () =>
         {
-            var unique = UniqueName(name.Trim(), except: playlist.Id);
+            var unique = PlaylistNames.MakeUnique(name.Trim(), Playlists.Where(item => item.Id != playlist.Id));
             await Task.Run(() => _playlists.Rename(playlist.Id, unique)).ConfigureAwait(true);
             return Change(playlist, current => current with { Name = unique });
         }).ConfigureAwait(true);
@@ -118,19 +111,37 @@ public sealed class PlaylistService : IDisposable
         return renamed;
     }
 
-    /// <summary>Changes an auto-playlist's rule.</summary>
+    /// <summary>Changes an auto-playlist's rule. With the same rule its songs stay.</summary>
     /// <param name="playlist">The auto-playlist.</param>
     /// <param name="rule">The rule.</param>
-    /// <returns>The updated playlist.</returns>
+    /// <returns>The updated playlist, or the same one when nothing changed.</returns>
     public async Task<Playlist> SetRuleAsync(Playlist playlist, AutoPlaylistRule rule)
     {
         ArgumentNullException.ThrowIfNull(playlist);
         ArgumentNullException.ThrowIfNull(rule);
 
-        await RunEditAsync(() => _playlists.SetRule(playlist.Id, rule)).ConfigureAwait(true);
-        var updated = Change(playlist, current => current with { Rule = rule });
-        PlaylistsChanged?.Invoke(this, EventArgs.Empty);
-        ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
+        // All under the edit lock: a quick second change has to be compared with what the first one left.
+        var (updated, isChanged) = await LockedAsync(async () =>
+        {
+            if (Playlists.FirstOrDefault(item => item.Id == playlist.Id) is { } current && current.Rule == rule)
+            {
+                return (current, false);
+            }
+
+            await Task.Run(() =>
+            {
+                // What was picked by the old rule.
+                _playlists.SetEntryPaths(playlist.Id, []);
+                _playlists.SetRule(playlist.Id, rule);
+            }).ConfigureAwait(true);
+            return (Change(playlist, stored => stored with { Rule = rule }), true);
+        }).ConfigureAwait(true);
+        if (isChanged)
+        {
+            PlaylistsChanged?.Invoke(this, EventArgs.Empty);
+            ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
+        }
+
         return updated;
     }
 
@@ -154,8 +165,12 @@ public sealed class PlaylistService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
-        await RunEditAsync(() => _playlists.Delete(playlist.Id)).ConfigureAwait(true);
-        Playlists = Playlists.Where(item => item.Id != playlist.Id).ToList();
+        // The list changes under the lock too, so that nobody stores songs for a playlist that is gone.
+        await LockedAsync(async () =>
+        {
+            await Task.Run(() => _playlists.Delete(playlist.Id)).ConfigureAwait(true);
+            return Playlists = Playlists.Where(item => item.Id != playlist.Id).ToList();
+        }).ConfigureAwait(true);
         PlaylistsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -193,50 +208,63 @@ public sealed class PlaylistService : IDisposable
         }
     }
 
-    /// <summary>Gets a playlist's songs; an auto-playlist is filled from its rule now.</summary>
+    /// <summary>Gets a playlist's songs. An auto-playlist is filled from its rule now, but a shuffled one, a mix, holds the
+    /// songs that were picked for it until <see cref="MakeNewMixAsync"/> or another rule.</summary>
     /// <param name="playlist">The playlist.</param>
     /// <returns>The songs.</returns>
     public Task<PlaylistContents> GetContentsAsync(Playlist playlist)
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
-        return Task.Run(() => playlist.Rule is { } rule ? Evaluate(playlist.Id, rule) : Read(playlist.Id));
+        if (playlist.Rule is not { } rule)
+        {
+            return Task.Run(() => _reader.Read(playlist.Id));
+        }
+
+        // Under the edit lock: two readers of a new mix must not each pick songs for it.
+        return AutoPlaylist.IsShuffled(rule)
+            ? RunEditAsync(() => ReadShuffled(playlist.Id, rule))
+            : Task.Run(() => _reader.Evaluate(playlist.Id, rule));
     }
 
-    /// <summary>Takes a song out of an auto-playlist for good. A sorted one is filled again; in a shuffled one the song's
-    /// place waits for <see cref="FillPlaceAsync"/>, so that the rest stays.</summary>
+    /// <summary>Picks other songs for a shuffled auto-playlist. Those it held are forgotten.</summary>
+    /// <param name="playlist">The auto-playlist.</param>
+    /// <returns>A task that completes once they are stored.</returns>
+    public async Task MakeNewMixAsync(Playlist playlist)
+    {
+        ArgumentNullException.ThrowIfNull(playlist);
+
+        if (!playlist.IsAuto)
+        {
+            throw new InvalidOperationException($"'{playlist.Name}' holds the songs the user put there.");
+        }
+
+        await RunEditAsync(() => _playlists.SetEntryPaths(playlist.Id, [])).ConfigureAwait(true);
+        ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
+    }
+
+    /// <summary>Reads the tags of songs again that are shown already. The songs and their order stay.</summary>
+    /// <param name="shown">What is shown.</param>
+    /// <returns>The same songs as the library has them now.</returns>
+    public Task<PlaylistContents> RefreshTracksAsync(PlaylistContents shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        return Task.Run(() => _reader.RefreshTracks(shown));
+    }
+
+    /// <summary>Takes a song out of an auto-playlist for good. In a mix another one takes its place and the rest stays.</summary>
     /// <param name="playlist">The auto-playlist.</param>
     /// <param name="path">The song's file.</param>
-    /// <returns>Whether its place waits to be filled.</returns>
-    public async Task<bool> TakeOutAsync(Playlist playlist, string path)
+    /// <returns>A task that completes once that is stored.</returns>
+    public async Task TakeOutAsync(Playlist playlist, string path)
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
         await RunEditAsync(() => _playlists.AddRemovedPath(playlist.Id, path)).ConfigureAwait(true);
-        if (playlist.Rule is { } rule && AutoPlaylist.IsShuffled(rule))
-        {
-            return true;
-        }
-
         ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
-        return false;
     }
 
-    /// <summary>Finds another song for the place of one that was taken out of a shuffled auto-playlist.</summary>
-    /// <param name="playlist">The auto-playlist.</param>
-    /// <param name="shown">What it holds now.</param>
-    /// <param name="path">The file of the song that was taken out.</param>
-    /// <returns>What it holds then: one song less when no other one matches.</returns>
-    public Task<PlaylistContents> FillPlaceAsync(Playlist playlist, PlaylistContents shown, string path)
-    {
-        ArgumentNullException.ThrowIfNull(playlist);
-        ArgumentNullException.ThrowIfNull(shown);
-
-        var rule = playlist.Rule ?? throw new ArgumentException("Only auto-playlists find songs.", nameof(playlist));
-        return Task.Run(() => FillPlace(playlist.Id, rule, shown, path));
-    }
-
-    /// <summary>Lets the songs the user took out of an auto-playlist come back.</summary>
+    /// <summary>Lets the songs the user took out of an auto-playlist be picked again. A mix stays as it is.</summary>
     /// <param name="playlist">The auto-playlist.</param>
     /// <returns>A task that completes once that is stored.</returns>
     public async Task RestoreRemovedAsync(Playlist playlist)
@@ -354,95 +382,22 @@ public sealed class PlaylistService : IDisposable
         return true;
     }).ConfigureAwait(true);
 
-    private async Task<T> RunEditAsync<T>(Func<T> edit)
+    private Task<T> RunEditAsync<T>(Func<T> edit) => LockedAsync(() => Task.Run(edit));
+
+    // Called under the edit lock. The rule may have changed, or the playlist gone, while this waited for it.
+    private PlaylistContents ReadShuffled(long playlistId, AutoPlaylistRule askedRule)
     {
-        await _edits.WaitAsync().ConfigureAwait(true);
-        try
-        {
-            return await Task.Run(edit).ConfigureAwait(true);
-        }
-        finally
-        {
-            _edits.Release();
-        }
+        var current = Playlists.FirstOrDefault(item => item.Id == playlistId)?.Rule;
+        return current is not null && AutoPlaylist.IsShuffled(current)
+            ? _reader.ReadMix(playlistId, current)
+            : _reader.Evaluate(playlistId, current ?? askedRule);
     }
-
-    private static List<PlaylistEntry> ToEntries(IEnumerable<Track> tracks) =>
-        tracks.Select((track, position) => new PlaylistEntry(position, track)).ToList();
-
-    private PlaylistContents Read(long playlistId)
-    {
-        var paths = _playlists.GetEntryPaths(playlistId);
-        var found = _library.GetTracksByPath(paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList())
-            .ToDictionary(track => track.Path, StringComparer.OrdinalIgnoreCase);
-        var entries = paths
-            .Select((path, position) => found.TryGetValue(path, out var track) ? new PlaylistEntry(position, track) : null)
-            .OfType<PlaylistEntry>()
-            .ToList();
-        var missing = paths.Where(path => !found.ContainsKey(path)).ToList();
-        return new PlaylistContents(entries, missing, _stats.GetPlayStats());
-    }
-
-    private PlaylistContents Evaluate(long playlistId, AutoPlaylistRule rule)
-    {
-        var library = _library.GetAllTracks();
-        var removed = _playlists.GetRemovedPaths(playlistId);
-        var facts = GetFacts(rule) with { LeftOut = SongReplacement.WithCopies(library, removed) };
-        var tracks = AutoPlaylist.Evaluate(rule, library, facts, Random.Shared);
-        return new PlaylistContents(ToEntries(tracks), [], facts.Stats, removed.Count);
-    }
-
-    private PlaylistContents FillPlace(long playlistId, AutoPlaylistRule rule, PlaylistContents shown, string path)
-    {
-        var library = _library.GetAllTracks();
-        var removed = _playlists.GetRemovedPaths(playlistId);
-        var facts = GetFacts(rule) with { LeftOut = SongReplacement.WithCopies(library, removed) };
-        var tracks = shown.Entries.Select(entry => entry.Track).ToList();
-        var found = SongReplacement.Find(rule, library, tracks, facts, Random.Shared);
-        var changed = tracks
-            .Select(track => string.Equals(track.Path, path, StringComparison.OrdinalIgnoreCase) ? found : track)
-            .OfType<Track>();
-        return new PlaylistContents(ToEntries(changed), [], facts.Stats, removed.Count);
-    }
-
-    private AutoPlaylistFacts GetFacts(AutoPlaylistRule rule) => new()
-    {
-        NowUtc = _time.GetUtcNow().UtcDateTime,
-        AlbumAddedUtc = _library.GetAlbums().ToDictionary(
-            album => album.Key,
-            album => new DateTime(album.DateAddedTicks, DateTimeKind.Utc),
-            StringComparer.Ordinal),
-        Stats = _stats.GetPlayStats(),
-        Ratings = _ratings.Ratings,
-        Sounds = rule.Mood == SongMood.Any ? new Dictionary<string, SongSound>() : _sounds.GetSounds(),
-        Tags = rule.Mood == SongMood.Any && string.IsNullOrWhiteSpace(rule.Tags) ? SongTags.None : _tags.GetTags(),
-    };
 
     private void OnRatingsChanged(object? sender, EventArgs e)
     {
         foreach (var playlist in Playlists.Where(playlist => playlist.Rule is { } rule && AutoPlaylist.FollowsRatings(rule)))
         {
             ContentsChanged?.Invoke(this, new PlaylistChangedEventArgs(playlist.Id));
-        }
-    }
-
-    private string UniqueName(string name, long except = -1)
-    {
-        bool Taken(string candidate) =>
-            Playlists.Any(item => item.Id != except && string.Equals(item.Name, candidate, StringComparison.OrdinalIgnoreCase));
-
-        if (!Taken(name))
-        {
-            return name;
-        }
-
-        for (var number = 2; ; number++)
-        {
-            var candidate = string.Create(CultureInfo.InvariantCulture, $"{name} {number}");
-            if (!Taken(candidate))
-            {
-                return candidate;
-            }
         }
     }
 

@@ -86,7 +86,7 @@ public static class AlbumQuery
 
     private static IEnumerable<T> Sort<T>(IEnumerable<T> items, Func<T, AlbumSummary> album, AlbumSortOrder order)
     {
-        var text = StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreKanaType);
+        var text = CreateNameComparer();
         return order switch
         {
             AlbumSortOrder.ArtistDescending => items
@@ -115,7 +115,10 @@ public static class AlbumQuery
     // Kanji names sort by their reading, and "The Beatles" under B, as in most players.
     internal static string ArtistSortKey(AlbumSummary album) => album.ArtistReading ?? WithoutArticle(album.AlbumArtist);
 
-    private static string WithoutArticle(string artist) =>
+    internal static StringComparer CreateNameComparer() =>
+        StringComparer.Create(CultureInfo.CurrentCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreKanaType);
+
+    internal static string WithoutArticle(string artist) =>
         artist.StartsWith(ArticlePrefix, StringComparison.OrdinalIgnoreCase) && artist.Length > ArticlePrefix.Length
             ? artist[ArticlePrefix.Length..]
             : artist;
