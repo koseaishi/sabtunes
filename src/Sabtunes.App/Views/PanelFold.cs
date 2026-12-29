@@ -57,7 +57,7 @@ internal sealed class PanelFold
             return;
         }
 
-        if (!_panel.IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (!_panel.IsVisible || !Motion.IsWanted(_window))
         {
             fold();
             return;
@@ -100,7 +100,7 @@ internal sealed class PanelFold
         _slotWidthBefore = _barSongSlot.ActualWidth;
 
         // Also raised when the whole window appears or goes.
-        if (_window.IsLoaded && _window.IsVisible && SystemParameters.ClientAreaAnimation)
+        if (_window.IsLoaded && _window.IsVisible && Motion.IsWanted(_window))
         {
             // Normal priority runs before the next frame is drawn, and after the other half has appeared.
             _window.Dispatcher.BeginInvoke(DispatcherPriority.Normal, ShowNewState);

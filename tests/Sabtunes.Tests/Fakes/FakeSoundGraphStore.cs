@@ -30,6 +30,14 @@ internal sealed class FakeSoundGraphStore : ISoundGraphStore
 
     public void Delete(IReadOnlyCollection<string> paths) => Deleted.AddRange(paths);
 
+    public void DeleteOthers(IReadOnlyCollection<string> paths)
+    {
+        foreach (var path in _graphs.Keys.Except(paths))
+        {
+            _graphs.TryRemove(path, out _);
+        }
+    }
+
     public DateTime? FindLastCleanUp() => LastCleanUp;
 
     public int DeleteUnused(DateTime limitUtc, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.App.ViewModels.Plugins;
 using Sabtunes.App.ViewModels.Scrobbling;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Settings;
 
@@ -10,7 +11,9 @@ namespace Sabtunes.App.ViewModels.Settings;
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
+    private const string GeneralIcon = "\uE713";
     private const string LibraryIcon = "\uE8F1";
+    private const string ImportIcon = "\uE8B5";
     private const string HotkeysIcon = "\uE765";
     private const string AppearanceIcon = "\uE790";
     private const string LastFmIcon = "\uE753";
@@ -20,25 +23,31 @@ public sealed partial class SettingsViewModel : ObservableObject
     private SettingsSection? _selectedSection;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsViewModel"/> class.</summary>
+    /// <param name="general">The language and the choices of the first start.</param>
     /// <param name="lastFm">The Last.fm page.</param>
     /// <param name="library">Holds the music folders and scans them.</param>
+    /// <param name="import">Brings over playlists.</param>
     /// <param name="hotkeys">The hotkeys page.</param>
     /// <param name="appearance">The appearance page.</param>
     /// <param name="plugins">The plugins page.</param>
     public SettingsViewModel(
+        GeneralViewModel general,
         LastFmViewModel lastFm,
         MainViewModel library,
+        ImportViewModel import,
         HotkeysViewModel hotkeys,
         AppearanceViewModel appearance,
         PluginsViewModel plugins)
     {
         Sections =
         [
-            new SettingsSection("Library", LibraryIcon, library),
-            new SettingsSection("Hotkeys", HotkeysIcon, hotkeys),
-            new SettingsSection("Appearance", AppearanceIcon, appearance),
+            new SettingsSection(Phrase.Of("General"), GeneralIcon, general),
+            new SettingsSection(Phrase.Of("Library"), LibraryIcon, library),
+            new SettingsSection(Phrase.Of("Import"), ImportIcon, import),
+            new SettingsSection(Phrase.Of("Hotkeys"), HotkeysIcon, hotkeys),
+            new SettingsSection(Phrase.Of("Appearance"), AppearanceIcon, appearance),
             new SettingsSection("Last.fm", LastFmIcon, lastFm),
-            new SettingsSection("Plugins", PluginsIcon, plugins),
+            new SettingsSection(Phrase.Of("Plugins"), PluginsIcon, plugins),
         ];
         _selectedSection = Sections[0];
     }

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Sabtunes.App.Views;
 
 namespace Sabtunes.App.Controls;
 
@@ -18,7 +19,7 @@ internal sealed class SweepFade
 
     private static readonly Duration SweepDuration = new(TimeSpan.FromMilliseconds(700));
 
-    private readonly UIElement _element;
+    private readonly FrameworkElement _element;
     private readonly TranslateTransform _edge = new();
     private readonly LinearGradientBrush _mask;
 
@@ -27,7 +28,7 @@ internal sealed class SweepFade
 
     /// <summary>Prepares for an element. Nothing is hidden until <see cref="Start"/>.</summary>
     /// <param name="element">The element, which draws through <see cref="Draw"/>.</param>
-    public SweepFade(UIElement element)
+    public SweepFade(FrameworkElement element)
     {
         _element = element;
         _mask = new LinearGradientBrush(Colors.Black, Colors.Transparent, new Point(0, 0), new Point(EdgeWidth, 0))
@@ -42,7 +43,7 @@ internal sealed class SweepFade
     /// <summary>Hides the drawing and lets it appear. Does nothing while nobody can see it.</summary>
     public void Start()
     {
-        if (!_element.IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (!_element.IsVisible || !Motion.IsWanted(_element))
         {
             return;
         }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Ratings;
 using Sabtunes.Core.Domain;
@@ -34,7 +35,7 @@ public sealed partial class RatedSongViewModel : ObservableObject
 
     public bool IsLiked => Rating.IsLiked;
 
-    public string LikeTip => IsLiked ? "Unlike" : "Like";
+    public string LikeTip => IsLiked ? Phrase.Of("Unlike") : Phrase.Of("Like");
 
     public bool HasStars => Rating.Stars > 0;
 

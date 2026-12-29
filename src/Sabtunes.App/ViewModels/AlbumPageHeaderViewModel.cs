@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 
@@ -10,14 +11,11 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class AlbumPageHeaderViewModel : ObservableObject, IDisposable
 {
-    private const string AlbumsTitle = "Albums";
-    private const string ListenLaterTitle = "Listen later";
-
     private readonly ILibraryRepository _repository;
     private string _page = PageKeys.Albums;
 
     [ObservableProperty]
-    private string _title = AlbumsTitle;
+    private string _title = Phrase.Of("Albums");
 
     public AlbumPageHeaderViewModel(ILibraryRepository repository, PlaybackService playback)
     {
@@ -35,8 +33,8 @@ public sealed partial class AlbumPageHeaderViewModel : ObservableObject, IDispos
     {
         Title = page switch
         {
-            PageKeys.ListenLater => ListenLaterTitle,
-            PageKeys.Albums => AlbumsTitle,
+            PageKeys.ListenLater => Phrase.Of("Listen later"),
+            PageKeys.Albums => Phrase.Of("Albums"),
             _ => artist,
         };
         _page = page;

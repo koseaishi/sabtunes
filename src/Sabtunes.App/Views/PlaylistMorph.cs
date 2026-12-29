@@ -34,7 +34,7 @@ internal sealed class PlaylistMorph(ListBox list, string nameElement)
         }
 
         _kept.Remember();
-        _before = SystemParameters.ClientAreaAnimation
+        _before = Motion.IsWanted(list)
             ? FindRows().ToDictionary(row => row.DataContext, row => new RowPlaces(PlaceOf(FindCover(row)), PlaceOf(FindName(row))))
             : [];
 
@@ -57,7 +57,7 @@ internal sealed class PlaylistMorph(ListBox list, string nameElement)
         }
 
         _before = null;
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!Motion.IsWanted(list))
         {
             return;
         }

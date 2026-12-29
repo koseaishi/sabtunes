@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Win32;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Infrastructure;
 
 namespace Sabtunes.App.Services;
@@ -9,7 +10,6 @@ namespace Sabtunes.App.Services;
 /// </summary>
 internal sealed class WpfThemeFiles : IThemeFiles
 {
-    private const string Filter = "Sabtunes theme (*.json)|*.json|All files (*.*)|*.*";
     private const string Extension = ".json";
 
     private readonly StoragePaths _paths;
@@ -19,9 +19,11 @@ internal sealed class WpfThemeFiles : IThemeFiles
         _paths = paths;
     }
 
+    private static string Filter => $"{Phrase.Of("Sabtunes theme")} (*.json)|*.json|{Phrase.Of("All files")} (*.*)|*.*";
+
     public string? PickFileToImport()
     {
-        var dialog = new OpenFileDialog { Filter = Filter, Title = "Import a theme" };
+        var dialog = new OpenFileDialog { Filter = Filter, Title = Phrase.Of("Import a theme") };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
@@ -32,7 +34,7 @@ internal sealed class WpfThemeFiles : IThemeFiles
             Filter = Filter,
             DefaultExt = Extension,
             FileName = suggestedName + Extension,
-            Title = "Export the theme",
+            Title = Phrase.Of("Export the theme"),
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }

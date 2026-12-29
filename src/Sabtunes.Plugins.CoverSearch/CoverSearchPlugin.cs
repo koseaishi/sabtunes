@@ -5,15 +5,13 @@ namespace Sabtunes.Plugins.CoverSearch;
 /// </summary>
 public sealed class CoverSearchPlugin : IPlugin
 {
-    private static readonly PluginWindowOptions WindowOptions = new("Search for cover", Width: 760, Height: 620);
-
     private readonly MusicBrainzCoverArchive _archive = new();
     private IPluginWindow? _window;
 
     public void Start(IPluginHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
-        host.AddMenuEntry(PluginMenu.Albums, "Search for cover…", tracks =>
+        host.AddMenuEntry(PluginMenu.Albums, CoverPhrase.Of("Search for cover…"), tracks =>
         {
             Open(host, AlbumToCover.From(tracks));
             return Task.CompletedTask;
@@ -37,7 +35,8 @@ public sealed class CoverSearchPlugin : IPlugin
         _window?.Close();
         var viewModel = new CoverSearchViewModel(
             _archive, new CoverFiles(host.DataFolder, host.Library, host.Logger), host.Library, albums);
-        var window = host.OpenWindow(WindowOptions, new CoverSearchView { DataContext = viewModel });
+        var window = host.OpenWindow(
+            new PluginWindowOptions(CoverPhrase.Of("Search for cover"), Width: 760, Height: 620), new CoverSearchView { DataContext = viewModel });
         _window = window;
         viewModel.Finished += (_, _) => window.Close();
         window.Closed += (_, _) =>

@@ -270,7 +270,7 @@ public sealed class ScrollGuide : FrameworkElement
             _frames.Update();
         }
 
-        var duration = !SystemParameters.ClientAreaAnimation ? TimeSpan.Zero : isLit ? AppearDuration : DisappearDuration;
+        var duration = !Motion.IsWanted(this) ? TimeSpan.Zero : isLit ? AppearDuration : DisappearDuration;
         BeginAnimation(OpacityProperty, new DoubleAnimation(isLit ? 1 : 0, duration));
     }
 

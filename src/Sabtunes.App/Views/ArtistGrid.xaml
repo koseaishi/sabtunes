@@ -21,7 +21,7 @@
     <DockPanel DockPanel.Dock="Top" Margin="20,16,12,4">
       <views:ViewMenuButton x:Name="ViewMenu" DockPanel.Dock="Right" VerticalAlignment="Top" DataContext="{Binding Pages.ViewMenu}" />
       <StackPanel>
-        <TextBlock Text="Artists" FontSize="{DynamicResource AlbumTitleFontSize}" FontWeight="{DynamicResource TitleFontWeight}" />
+        <TextBlock Text="{views:Phrase 'Artists'}" FontSize="{DynamicResource AlbumTitleFontSize}" FontWeight="{DynamicResource TitleFontWeight}" />
         <TextBlock Text="{Binding Pages.ArtistCount}" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
       </StackPanel>
     </DockPanel>

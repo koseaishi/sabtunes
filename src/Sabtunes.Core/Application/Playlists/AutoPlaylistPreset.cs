@@ -1,3 +1,4 @@
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Core.Application.Playlists;
@@ -5,9 +6,9 @@ namespace Sabtunes.Core.Application.Playlists;
 /// <summary>
 /// A ready-made auto-playlist.
 /// </summary>
-/// <param name="Name">The name it starts with.</param>
+/// <param name="English">The name it starts with.</param>
 /// <param name="Rule">Its rule.</param>
-public sealed record AutoPlaylistPreset(string Name, AutoPlaylistRule Rule)
+public sealed record AutoPlaylistPreset(string English, AutoPlaylistRule Rule)
 {
     private const int MixLength = 30;
     private const int GoodStars = 4;
@@ -32,6 +33,9 @@ public sealed record AutoPlaylistPreset(string Name, AutoPlaylistRule Rule)
         Mix("Dreamy mix", SongMood.Dreamy),
         Mix("Dark mix", SongMood.Dark),
     ];
+
+    /// <summary>Gets what the playlist is called at first.</summary>
+    public string Name => Phrase.Of(English);
 
     private static AutoPlaylistPreset Mix(string name, SongMood mood) =>
         new(name, new AutoPlaylistRule { Mood = mood, Order = AutoPlaylistOrder.Mix, Limit = MixLength });

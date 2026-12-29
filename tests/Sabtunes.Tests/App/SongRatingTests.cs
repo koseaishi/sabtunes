@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Playback;
@@ -44,6 +45,7 @@ public sealed class SongRatingTests(WpfApplicationFixture wpf) : IDisposable
     [Fact]
     public Task Heart_ShowsInTheRowAndInNowPlaying_AndStars() => _library.RunAsync(async (window, viewModel) =>
     {
+        window.Resources[PreferenceApplier.StarsVisibilityKey] = Visibility.Visible;
         var songs = await ResolveSongsAsync(viewModel);
         var playlist = await _library.Playlists.CreateAsync("Mine");
         await _library.Playlists.AddAsync(playlist, songs);

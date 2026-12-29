@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Tags;
 
 namespace Sabtunes.App.ViewModels.Tags;
@@ -9,9 +10,6 @@ namespace Sabtunes.App.ViewModels.Tags;
 /// </summary>
 public sealed partial class TagFieldViewModel : ObservableObject
 {
-    private const string MixedHint = "(different values)";
-    private const string ClearedHint = "(will be removed)";
-
     // Null while the songs have different values.
     private readonly string? _original;
 
@@ -50,7 +48,7 @@ public sealed partial class TagFieldViewModel : ObservableObject
 
     public bool CanClear => _original is null && Text.Length == 0 && !IsCleared;
 
-    public string Hint => _original is not null ? "" : IsCleared ? ClearedHint : MixedHint;
+    public string Hint => _original is not null ? "" : IsCleared ? Phrase.Of("(will be removed)") : Phrase.Of("(different values)");
 
     /// <summary>Gets the value to write.</summary>
     /// <returns>The tidied text.</returns>

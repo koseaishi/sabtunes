@@ -17,9 +17,34 @@ public sealed class SongSoundTests : IDisposable
     private readonly SongSoundService _service;
 
     public SongSoundTests() =>
-        _service = new SongSoundService(_decoder, _sounds, new FakeTagModel(), InMemorySongTagEdits.CreateService(), NullLogger<SongSoundService>.Instance);
+        _service = new SongSoundService(_decoder, _sounds, new FakeTagModel(), InMemorySongTagEdits.CreateService(), TestPreferences.Create(), NullLogger<SongSoundService>.Instance);
 
     public void Dispose() => _service.Dispose();
+
+    [Fact]
+    public async Task Listening_OnlyStartsByItselfWhenWanted_AndFollowsTheSwitch()
+    {
+        _decoder.Songs[Song] = FakeAudioDecoder.FakeSong.Tone(3, 440);
+        _sounds.Files.Add(new SongFile(Song, new FileStamp(1, DateTime.UnixEpoch)));
+        var preferences = TestPreferences.Create();
+        using var service = new SongSoundService(
+            _decoder, _sounds, new FakeTagModel(), InMemorySongTagEdits.CreateService(), preferences, NullLogger<SongSoundService>.Instance);
+        var running = service.StartAsync();
+
+        service.LookForNewSongs();
+        await Task.Delay(200);
+        Assert.Equal(1, service.CountMissing());
+
+        await preferences.ChangeAsync(current => current with { FindsMoods = true });
+        for (var attempt = 0; attempt < 1000 && service.CountMissing() > 0; attempt++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.Equal(0, service.CountMissing());
+        service.Dispose();
+        await running;
+    }
 
     [Fact]
     public void LouderSong_IsLouder() => Assert.True(
@@ -91,7 +116,7 @@ public sealed class SongSoundTests : IDisposable
         Assert.Empty(_sounds.GetSounds());
 
         _decoder.Songs[Song] = FakeAudioDecoder.FakeSong.Tone(Seconds, 440);
-        using var next = new SongSoundService(_decoder, _sounds, new FakeTagModel(), InMemorySongTagEdits.CreateService(), NullLogger<SongSoundService>.Instance);
+        using var next = new SongSoundService(_decoder, _sounds, new FakeTagModel(), InMemorySongTagEdits.CreateService(), TestPreferences.Create(), NullLogger<SongSoundService>.Instance);
         next.MeasureMissing(CancellationToken.None);
 
         Assert.Single(_sounds.GetSounds());
@@ -106,7 +131,7 @@ public sealed class SongSoundTests : IDisposable
         var model = new FakeTagModel(new SongTag(SongTagKind.Style, "Drone")) { Scores = [0.75f] };
         using var tags = new SongTagService(model, _sounds, new InMemorySongTagEdits());
         Assert.Empty(tags.GetTags().Of(Song));
-        using var service = new SongSoundService(_decoder, _sounds, model, tags, NullLogger<SongSoundService>.Instance);
+        using var service = new SongSoundService(_decoder, _sounds, model, tags, TestPreferences.Create(), NullLogger<SongSoundService>.Instance);
 
         service.MeasureMissing(CancellationToken.None);
         service.MeasureMissing(CancellationToken.None);
@@ -122,7 +147,7 @@ public sealed class SongSoundTests : IDisposable
         _decoder.Songs[Song] = FakeAudioDecoder.FakeSong.Tone(Seconds, 440);
         var model = new FakeTagModel(new SongTag(SongTagKind.Style, "Drone")) { IsBroken = true };
         using var tags = new SongTagService(model, _sounds, new InMemorySongTagEdits());
-        using var service = new SongSoundService(_decoder, _sounds, model, tags, NullLogger<SongSoundService>.Instance);
+        using var service = new SongSoundService(_decoder, _sounds, model, tags, TestPreferences.Create(), NullLogger<SongSoundService>.Instance);
 
         service.MeasureMissing(CancellationToken.None);
         service.MeasureMissing(CancellationToken.None);
@@ -167,6 +192,30 @@ public sealed class SongSoundTests : IDisposable
 
         Assert.Contains(new ListeningProgress(3, 3), seen);
         Assert.Equal(0, _service.CountMissing());
+        _service.Dispose();
+        await running;
+    }
+
+    [Fact]
+    public async Task ListenNow_IsOnlyForThisTime_UnlessListeningIsWanted()
+    {
+        _decoder.Songs[Song] = FakeAudioDecoder.FakeSong.Tone(3, 440);
+        _decoder.Songs["later"] = FakeAudioDecoder.FakeSong.Tone(3, 440);
+        _sounds.Files.Add(new SongFile(Song, new FileStamp(1, DateTime.UnixEpoch)));
+        var running = _service.StartAsync();
+        var hasEnded = false;
+        _service.ProgressChanged += (_, _) => hasEnded |= _service.Progress is null;
+        _service.ListenNow();
+        await WaitUntilAsync(() => hasEnded);
+        Assert.Equal(0, _service.CountMissing());
+
+        _sounds.Files.Add(new SongFile("later", new FileStamp(1, DateTime.UnixEpoch)));
+        _service.LookForNewSongs();
+        await Task.Delay(200);
+        Assert.Equal(1, _service.CountMissing());
+
+        _service.ListenNow();
+        await WaitUntilAsync(() => _service.CountMissing() == 0);
         _service.Dispose();
         await running;
     }

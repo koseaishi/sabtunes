@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Scrobbling;
 
 namespace Sabtunes.Infrastructure.Scrobbling;
@@ -186,15 +187,15 @@ internal sealed class LastFmClient : ILastFmClient, IDisposable
             : 0;
         return code switch
         {
-            6 => new LastFmException(LastFmProblem.InvalidPlay, "Last.fm does not accept what was sent."),
-            4 or 9 => new LastFmException(LastFmProblem.Disconnected, "Last.fm no longer accepts this connection. Connect again."),
-            10 => new LastFmException(LastFmProblem.Refused, "Last.fm does not know this API key."),
-            13 => new LastFmException(LastFmProblem.Refused, "The shared secret does not belong to this API key."),
-            14 => new LastFmException(LastFmProblem.NotApproved, "Not approved yet. Allow Sabtunes in the browser first."),
-            15 => new LastFmException(LastFmProblem.Refused, "That took too long. Connect again."),
-            26 => new LastFmException(LastFmProblem.Refused, "Last.fm has suspended this API key."),
-            0 or 2 or 8 or 11 or 16 or 29 => new LastFmException(LastFmProblem.Temporary, "Last.fm is busy right now."),
-            _ => new LastFmException(LastFmProblem.Refused, string.Create(CultureInfo.InvariantCulture, $"Last.fm refused the request (error {code}).")),
+            6 => new LastFmException(LastFmProblem.InvalidPlay, Phrase.Of("Last.fm does not accept what was sent.")),
+            4 or 9 => new LastFmException(LastFmProblem.Disconnected, Phrase.Of("Last.fm no longer accepts this connection. Connect again.")),
+            10 => new LastFmException(LastFmProblem.Refused, Phrase.Of("Last.fm does not know this API key.")),
+            13 => new LastFmException(LastFmProblem.Refused, Phrase.Of("The shared secret does not belong to this API key.")),
+            14 => new LastFmException(LastFmProblem.NotApproved, Phrase.Of("Not approved yet. Allow Sabtunes in the browser first.")),
+            15 => new LastFmException(LastFmProblem.Refused, Phrase.Of("That took too long. Connect again.")),
+            26 => new LastFmException(LastFmProblem.Refused, Phrase.Of("Last.fm has suspended this API key.")),
+            0 or 2 or 8 or 11 or 16 or 29 => new LastFmException(LastFmProblem.Temporary, Phrase.Of("Last.fm is busy right now.")),
+            _ => new LastFmException(LastFmProblem.Refused, Phrase.With("Last.fm refused the request (error {0}).", code)),
         };
     }
 
@@ -210,5 +211,5 @@ internal sealed class LastFmClient : ILastFmClient, IDisposable
     private static string ReadText(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text ? text : throw NotUnderstood();
 
-    private static LastFmException NotUnderstood() => new(LastFmProblem.Temporary, "Last.fm gave an answer Sabtunes does not understand.");
+    private static LastFmException NotUnderstood() => new(LastFmProblem.Temporary, Phrase.Of("Last.fm gave an answer Sabtunes does not understand."));
 }

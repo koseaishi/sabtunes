@@ -90,7 +90,7 @@ public sealed class GlidingTileListView : ListView, IContainItemStorage
         if (constraint.Width != _measuredWidth)
         {
             // The tiles are still where the last layout put them.
-            if (_measuredWidth is not null && IsLoaded && IsVisible && SystemParameters.ClientAreaAnimation)
+            if (_measuredWidth is not null && IsLoaded && IsVisible && Motion.IsWanted(this))
             {
                 StartGliding();
             }

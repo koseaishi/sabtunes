@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Ratings;
 using Sabtunes.Core.Application.Sound;
@@ -18,10 +19,10 @@ namespace Sabtunes.Core.Application.Playlists;
 public sealed class PlaylistService : IDisposable
 {
     /// <summary>The name a new playlist starts with.</summary>
-    public const string NewPlaylistName = "New playlist";
+    public static string NewPlaylistName => Phrase.Of("New playlist");
 
     /// <summary>The name a new auto-playlist starts with.</summary>
-    public const string NewAutoPlaylistName = "New auto-playlist";
+    public static string NewAutoPlaylistName => Phrase.Of("New auto-playlist");
 
     private readonly IPlaylistRepository _playlists;
     private readonly SongRatingService _ratings;

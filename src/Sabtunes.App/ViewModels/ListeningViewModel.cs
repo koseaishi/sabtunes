@@ -1,9 +1,9 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Sound;
 
 namespace Sabtunes.App.ViewModels;
@@ -13,9 +13,6 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class ListeningViewModel : ObservableObject, IDisposable
 {
-    // As long as the text that follows, so the window keeps its size.
-    private const string Counting = "Counting the songs not heard yet…";
-
     private readonly SongSoundService _sounds;
     private readonly IToolWindows _windows;
     private readonly IMessenger _messenger;
@@ -42,14 +39,20 @@ public sealed partial class ListeningViewModel : ObservableObject, IDisposable
         _messenger = messenger;
         _progress = new Progress<EventArgs>(_ => Show(_sounds.Progress));
         _sounds.ProgressChanged += OnProgressChanged;
+        _messenger.Register<ListeningViewModel, LibraryChangedMessage>(this, (listener, _) => listener._sounds.LookForNewSongs());
     }
 
-    public void Dispose() => _sounds.ProgressChanged -= OnProgressChanged;
+    public void Dispose()
+    {
+        _sounds.ProgressChanged -= OnProgressChanged;
+        _messenger.UnregisterAll(this);
+    }
 
     [RelayCommand]
     private async Task AskToScanAsync()
     {
-        MissingSummary = Counting;
+        // As long as the text that follows, so the window keeps its size.
+        MissingSummary = Phrase.Of("Counting the songs not heard yet…");
         _windows.ShowScanQuestion();
         var summary = "";
         try
@@ -73,12 +76,9 @@ public sealed partial class ListeningViewModel : ObservableObject, IDisposable
         _messenger.Send(new ScanRequestedMessage());
     }
 
-    private static string Describe(int missingCount) => missingCount switch
-    {
-        0 => "Every song in the library has been heard.",
-        1 => "1 song has not been heard yet.",
-        _ => string.Create(CultureInfo.CurrentCulture, $"{missingCount:N0} songs have not been heard yet."),
-    };
+    private static string Describe(int missingCount) => missingCount == 0
+        ? Phrase.Of("Every song in the library has been heard.")
+        : Phrase.Count("{0:N0} song has not been heard yet.", "{0:N0} songs have not been heard yet.", missingCount);
 
     private void OnProgressChanged(object? sender, EventArgs e) => _progress.Report(e);
 
@@ -89,10 +89,11 @@ public sealed partial class ListeningViewModel : ObservableObject, IDisposable
         {
             // Rounded down: 100 % would look done.
             var percent = 100 * progress.HeardCount / progress.SongCount;
-            Status = string.Create(CultureInfo.CurrentCulture, $"Listening · {percent}%");
-            Details = string.Create(
-                CultureInfo.CurrentCulture,
-                $"Listening to your songs for moods and tags: {progress.HeardCount:N0} of {progress.SongCount:N0}. You can keep using Sabtunes.");
+            Status = Phrase.With("Listening · {0}%", percent);
+            Details = Phrase.With(
+                "Listening to your songs for moods and tags: {0:N0} of {1:N0}. You can keep using Sabtunes.",
+                progress.HeardCount,
+                progress.SongCount);
         }
     }
 }

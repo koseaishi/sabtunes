@@ -6,6 +6,7 @@
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
                     xmlns:controls="clr-namespace:Sabtunes.App.Controls">
 
   <ResourceDictionary.MergedDictionaries>
@@ -13,6 +14,11 @@
   </ResourceDictionary.MergedDictionaries>
 
   <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
+
+  <!-- Replaced by PreferenceApplier -->
+  <Visibility x:Key="LikesVisibility">Visible</Visibility>
+  <Visibility x:Key="StarsVisibility">Collapsed</Visibility>
+  <sys:Boolean x:Key="ReducesMotion">False</sys:Boolean>
 
   <!-- Buttons -->
   <Style TargetType="Button">

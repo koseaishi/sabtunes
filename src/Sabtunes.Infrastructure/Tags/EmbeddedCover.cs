@@ -1,3 +1,4 @@
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Tags;
 using TagLib;
 using TagLib.Id3v2;
@@ -32,7 +33,7 @@ internal static class EmbeddedCover
         }
 
         var mimeType = FileCover.FindMimeType(image)
-            ?? throw new TagWriteException("Only JPEG and PNG pictures can be stored in music files.");
+            ?? throw new TagWriteException(Phrase.Of("Only JPEG and PNG pictures can be stored in music files."));
         var cover = new Picture(new ByteVector(image)) { Type = PictureType.FrontCover, MimeType = mimeType };
         return [cover, .. others];
     }

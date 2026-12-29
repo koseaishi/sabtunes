@@ -33,8 +33,10 @@ public sealed class SettingsWindowTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
-    public Task Library_RemovingAFolder_TakesItsAlbumsOut() => RunAsync(async (window, _, library) =>
+    public Task Library_RemovingAFolder_TakesItsAlbumsOut() => RunAsync(async (window, settings, library) =>
     {
+        settings.SelectedSection = settings.Sections.Single(section => section.Page == library);
+        OffScreen.Flush(window);
         var page = OffScreen.Descendants<LibraryPage>(window).Single();
         Assert.Equal([LibraryWindow.MusicFolder], page.FolderList.Items.Cast<string>());
         var buttons = OffScreen.Descendants<Button>(page).ToDictionary(button => (string)button.Content);

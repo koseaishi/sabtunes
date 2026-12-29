@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Domain;
@@ -92,25 +93,25 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
             }
         }
 
-        Add("Album artist", track.AlbumArtist);
-        Add("Year", track.Year > 0 ? track.Year.ToString(CultureInfo.InvariantCulture) : "");
-        Add("Genre", track.Genre);
-        Add("Track", FormatTrackNumber(track));
-        Add("Length", TimeFormat.Format(track.Duration));
-        Add("Format", FormatName(track.Path));
+        Add(Phrase.Of("Album artist"), track.AlbumArtist);
+        Add(Phrase.Of("Year"), track.Year > 0 ? track.Year.ToString(CultureInfo.InvariantCulture) : "");
+        Add(Phrase.Of("Genre"), track.Genre);
+        Add(Phrase.Of("Track"), FormatTrackNumber(track));
+        Add(Phrase.Of("Length"), TimeFormat.Format(track.Duration));
+        Add(Phrase.Of("Format"), FormatName(track.Path));
         if (properties is not null)
         {
-            Add("Codec", properties.Codec);
-            Add("Bitrate", FormatBitrate(properties.BitrateKbps));
-            Add("Sample rate", FormatSampleRate(properties.SampleRateHz));
-            Add("Bit depth", FormatBitDepth(properties.BitsPerSample));
-            Add("Channels", FormatChannels(properties.Channels));
+            Add(Phrase.Of("Codec"), properties.Codec);
+            Add(Phrase.Of("Bitrate"), FormatBitrate(properties.BitrateKbps));
+            Add(Phrase.Of("Sample rate"), FormatSampleRate(properties.SampleRateHz));
+            Add(Phrase.Of("Bit depth"), FormatBitDepth(properties.BitsPerSample));
+            Add(Phrase.Of("Channels"), FormatChannels(properties.Channels));
         }
 
-        Add("File size", string.Create(CultureInfo.InvariantCulture, $"{track.SizeBytes / BytesPerMegabyte:0.0} MB"));
-        Add("Track gain", FormatGain(track.ReplayGainTrackDb));
-        Add("Album gain", FormatGain(track.ReplayGainAlbumDb));
-        Add("Location", track.Path);
+        Add(Phrase.Of("File size"), string.Create(CultureInfo.InvariantCulture, $"{track.SizeBytes / BytesPerMegabyte:0.0} MB"));
+        Add(Phrase.Of("Track gain"), FormatGain(track.ReplayGainTrackDb));
+        Add(Phrase.Of("Album gain"), FormatGain(track.ReplayGainAlbumDb));
+        Add(Phrase.Of("Location"), track.Path);
         return rows;
     }
 
@@ -122,7 +123,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         hertz > 0 ? string.Create(CultureInfo.InvariantCulture, $"{hertz / HertzPerKilohertz:0.###} kHz") : "";
 
     private static string FormatBitDepth(int bits) =>
-        bits > 0 ? string.Create(CultureInfo.InvariantCulture, $"{bits}-bit") : "";
+        bits > 0 ? Phrase.With("{0}-bit", bits) : "";
 
     private static string FormatBitrate(int kbps) =>
         kbps > 0 ? string.Create(CultureInfo.InvariantCulture, $"{kbps:N0} kbps") : "";
@@ -135,16 +136,16 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
         }
 
         return track.DiscNumber > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{track.TrackNumber} (disc {track.DiscNumber})")
+            ? Phrase.With("{0} (disc {1})", track.TrackNumber, track.DiscNumber)
             : track.TrackNumber.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string FormatChannels(int channels) => channels switch
     {
         <= 0 => "",
-        1 => "Mono",
-        2 => "Stereo",
-        _ => string.Create(CultureInfo.InvariantCulture, $"{channels} channels"),
+        1 => Phrase.Of("Mono"),
+        2 => Phrase.Of("Stereo"),
+        _ => Phrase.With("{0} channels", channels),
     };
 
     private static string FormatGain(double? gainDb) =>

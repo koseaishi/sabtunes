@@ -78,7 +78,7 @@ public sealed class WindowHotkeys
     {
         _actions[HotkeyAction.Like] = () =>
         {
-            if (viewModel.NowPlaying is { HasTrack: true, TrackPath: { } path })
+            if (viewModel.Tools.Ratings.CanLike && viewModel.NowPlaying is { HasTrack: true, TrackPath: { } path })
             {
                 viewModel.Tools.Ratings.For(path).ToggleLikeCommand.Execute(null);
             }

@@ -16,6 +16,7 @@ using Sabtunes.Infrastructure.Artwork;
 using Sabtunes.Infrastructure.Audio;
 using Sabtunes.Infrastructure.Data;
 using Sabtunes.Infrastructure.Files;
+using Sabtunes.Infrastructure.Playlists;
 using Sabtunes.Infrastructure.Plugins;
 using Sabtunes.Infrastructure.Scrobbling;
 using Sabtunes.Infrastructure.Settings;
@@ -59,6 +60,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IThumbnailStore, JpegThumbnailStore>();
         services.AddSingleton<IPlaylistCoverStore, PlaylistCoverStore>();
         services.AddSingleton<IUserSettingsStore, JsonUserSettingsStore>();
+        services.AddSingleton(MusicBeeFolders.CreateDefault());
+        services.AddSingleton<IMusicBeePlaylists, MusicBeePlaylists>();
         services.AddSingleton<IThemeStore, JsonThemeStore>();
         services.AddSingleton<IPluginSource, FolderPluginSource>();
         services.AddSingleton<IAudioPropertiesReader, TagLibAudioPropertiesReader>();

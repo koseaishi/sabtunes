@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Tags;
 using TagLib;
@@ -57,7 +58,7 @@ internal sealed partial class TagLibTagStore : ITagStore
         {
             if (File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
             {
-                throw new TagWriteException("The file is read-only.");
+                throw new TagWriteException(Phrase.Of("The file is read-only."));
             }
 
             File.Copy(path, copy, overwrite: true);
@@ -87,7 +88,7 @@ internal sealed partial class TagLibTagStore : ITagStore
         {
             if (!file.Writeable || file.PossiblyCorrupt)
             {
-                throw new TagWriteException("The file looks damaged, so it was left alone.");
+                throw new TagWriteException(Phrase.Of("The file looks damaged, so it was left alone."));
             }
 
             duration = file.Properties?.Duration ?? TimeSpan.Zero;
@@ -108,7 +109,7 @@ internal sealed partial class TagLibTagStore : ITagStore
         var writtenDuration = written.Properties?.Duration ?? TimeSpan.Zero;
         if (written.PossiblyCorrupt || (writtenDuration - duration).Duration() > DurationTolerance)
         {
-            throw new TagWriteException("The changed copy did not read back correctly, so the file was left alone.");
+            throw new TagWriteException(Phrase.Of("The changed copy did not read back correctly, so the file was left alone."));
         }
     }
 
@@ -145,7 +146,7 @@ internal sealed partial class TagLibTagStore : ITagStore
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new TagWriteException($"The song is safe but could not be renamed back. It is now called {Path.GetFileName(previous)}.", ex);
+            throw new TagWriteException(Phrase.With("The song is safe but could not be renamed back. It is now called {0}.", Path.GetFileName(previous)), ex);
         }
     }
 

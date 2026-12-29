@@ -1,10 +1,10 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels.Tags;
@@ -66,8 +66,8 @@ public sealed partial class ShownCoverViewModel : ObservableObject
         _folder = folder;
         HasChoice = hasChoice;
         ScopeText = albumIds.Count > 1
-            ? string.Create(CultureInfo.CurrentCulture, $"Works right away, for all {albumIds.Count:N0} albums.")
-            : "Works right away, for the whole album.";
+            ? Phrase.With("Works right away, for all {0:N0} albums.", albumIds.Count)
+            : Phrase.Of("Works right away, for the whole album.");
         ChooseCommand.NotifyCanExecuteChanged();
     }
 

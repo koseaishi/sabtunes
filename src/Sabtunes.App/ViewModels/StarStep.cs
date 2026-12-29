@@ -1,3 +1,5 @@
+using Sabtunes.Core.Application.Languages;
+
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
@@ -7,5 +9,5 @@ namespace Sabtunes.App.ViewModels;
 /// <param name="IsFilled">Whether the song has it.</param>
 public sealed record StarStep(int Number, bool IsFilled)
 {
-    public string Tip => Number == 1 ? "1 star" : $"{Number} stars";
+    public string Tip => Phrase.Count("{0} star", "{0} stars", Number);
 }

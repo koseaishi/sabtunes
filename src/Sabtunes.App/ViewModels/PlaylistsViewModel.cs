@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Playlists;
@@ -175,7 +176,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 LogImportFailed(path, ex);
-                Report($"Could not import {Path.GetFileName(path)}");
+                Report(Phrase.With("Could not import {0}", Path.GetFileName(path)));
             }
         }
 
@@ -202,7 +203,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogExportFailed(path, ex);
-            Report($"Could not export {item.Name}");
+            Report(Phrase.With("Could not export {0}", item.Name));
         }
     }
 
@@ -382,7 +383,7 @@ public sealed partial class PlaylistsViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             LogOpenFailed(playlist.Name, ex);
-            Report($"Could not open {playlist.Name}");
+            Report(Phrase.With("Could not open {0}", playlist.Name));
         }
     }
 

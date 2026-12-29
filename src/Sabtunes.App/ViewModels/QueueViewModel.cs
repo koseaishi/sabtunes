@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.App.ViewModels;
@@ -187,9 +188,7 @@ public sealed partial class QueueViewModel : ObservableObject, IRecipient<Thumbn
         WidestPosition = new string('0', Math.Max(digits, MinPositionDigits));
 
         var total = queue.Aggregate(TimeSpan.Zero, (sum, item) => sum + item.Track.Duration);
-        Summary = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{queue.Count} {(queue.Count == 1 ? "track" : "tracks")} · {TimeFormat.Format(total)}");
+        Summary = $"{Phrase.Count("{0:N0} track", "{0:N0} tracks", queue.Count)} · {TimeFormat.Format(total)}";
 
         UpdateCurrent();
     }

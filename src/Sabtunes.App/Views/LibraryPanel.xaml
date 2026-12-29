@@ -18,31 +18,39 @@
     <DockPanel Margin="8,10,8,8">
       <DockPanel DockPanel.Dock="Top" Margin="6,0,0,4">
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="26" Height="26" FontSize="11"
-                Content="&#xE712;" ToolTip="More" Click="OnMoreClick"
+                Content="&#xE712;" ToolTip="{views:Phrase 'More'}" Click="OnMoreClick"
                 Tag="{Binding DataContext.Layout, RelativeSource={RelativeSource AncestorType=Window}}">
           <Button.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="New playlist" Command="{Binding NewPlaylistCommand}" />
-              <MenuItem Header="New auto-playlist" Command="{Binding NewAutoPlaylistCommand}" />
-              <MenuItem Header="Ready-made playlists" ItemsSource="{x:Static playlists:AutoPlaylistPreset.All}">
+              <MenuItem Header="{views:Phrase 'New playlist'}" Command="{Binding NewPlaylistCommand}" />
+              <MenuItem Header="{views:Phrase 'New auto-playlist'}" Command="{Binding NewAutoPlaylistCommand}" />
+              <MenuItem Header="{views:Phrase 'Ready-made playlists'}" ItemsSource="{x:Static playlists:AutoPlaylistPreset.All}">
                 <MenuItem.ItemContainerStyle>
                   <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                     <Setter Property="Header" Value="{Binding Name}" />
                     <Setter Property="Command" Value="{Binding DataContext.NewFromPresetCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                     <Setter Property="CommandParameter" Value="{Binding}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Rule.IsLikedOnly}" Value="True">
+                        <Setter Property="Visibility" Value="{DynamicResource LikesVisibility}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Rule.Order}" Value="TopRated">
+                        <Setter Property="Visibility" Value="{DynamicResource StarsVisibility}" />
+                      </DataTrigger>
+                    </Style.Triggers>
                   </Style>
                 </MenuItem.ItemContainerStyle>
               </MenuItem>
               <Separator />
-              <MenuItem Header="Import playlists…" Command="{Binding ImportCommand}" />
+              <MenuItem Header="{views:Phrase 'Import playlists…'}" Command="{Binding ImportCommand}" />
               <Separator />
               <MenuItem Command="{Binding PlacementTarget.Tag.TogglePlaylistGridCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
                 <MenuItem.Style>
                   <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
-                    <Setter Property="Header" Value="Show as grid" />
+                    <Setter Property="Header" Value="{views:Phrase 'Show as grid'}" />
                     <Style.Triggers>
                       <DataTrigger Binding="{Binding PlacementTarget.Tag.IsPlaylistGrid, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
-                        <Setter Property="Header" Value="Show as list" />
+                        <Setter Property="Header" Value="{views:Phrase 'Show as list'}" />
                       </DataTrigger>
                     </Style.Triggers>
                   </Style>
@@ -52,8 +60,8 @@
           </Button.ContextMenu>
         </Button>
         <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="26" Height="26" FontSize="11"
-                Content="&#xE710;" ToolTip="New playlist" Command="{Binding NewPlaylistCommand}" />
-        <TextBlock Text="Playlists" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                Content="&#xE710;" ToolTip="{views:Phrase 'New playlist'}" Command="{Binding NewPlaylistCommand}" />
+        <TextBlock Text="{views:Phrase 'Playlists'}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
       </DockPanel>
 
       <TextBlock DockPanel.Dock="Bottom" Text="{Binding Notice}" TextWrapping="Wrap" Margin="6,6,0,0"
@@ -99,23 +107,23 @@
         <!-- The menu is for the playlist it was opened on (its Tag), which need not be the open one -->
         <ListBox.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Play" Command="{Binding PlayCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Play next" Command="{Binding PlayNextCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Add to queue" Command="{Binding QueueCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Play'}" Command="{Binding PlayCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Play next'}" Command="{Binding PlayNextCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Add to queue'}" Command="{Binding QueueCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <Separator />
-            <MenuItem Header="Rename" InputGestureText="F2" Command="{Binding BeginRenameCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Edit rule" Command="{Binding EditRuleCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            <MenuItem Header="{views:Phrase 'Rename'}" InputGestureText="F2" Command="{Binding BeginRenameCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Edit rule'}" Command="{Binding EditRuleCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Visibility="{Binding Tag.IsAuto, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
-            <MenuItem Header="Choose picture…" Command="{Binding ChoosePictureCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-            <MenuItem Header="Use song covers" Command="{Binding UseSongCoversCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            <MenuItem Header="{views:Phrase 'Choose picture…'}" Command="{Binding ChoosePictureCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Use song covers'}" Command="{Binding UseSongCoversCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Visibility="{Binding Tag.HasOwnPicture, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
-            <MenuItem Header="Pin to top bar" Command="{Binding PlacementTarget.Tag.PinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            <MenuItem Header="{views:Phrase 'Pin to top bar'}" Command="{Binding PlacementTarget.Tag.PinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
-            <MenuItem Header="Unpin from top bar" Command="{Binding PlacementTarget.Tag.UnpinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            <MenuItem Header="{views:Phrase 'Unpin from top bar'}" Command="{Binding PlacementTarget.Tag.UnpinCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
-            <MenuItem Header="Export…" Command="{Binding ExportCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Export…'}" Command="{Binding ExportCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             <Separator />
-            <MenuItem Header="Delete" InputGestureText="Delete" Command="{Binding AskDeleteCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="{views:Phrase 'Delete'}" InputGestureText="Delete" Command="{Binding AskDeleteCommand}" CommandParameter="{Binding Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
           </ContextMenu>
         </ListBox.ContextMenu>
         <ListBox.InputBindings>
@@ -156,11 +164,11 @@
                 </TextBox>
 
                 <DockPanel x:Name="ConfirmDelete" Visibility="Collapsed">
-                  <Button DockPanel.Dock="Right" Content="Keep" Padding="5,1" Margin="4,0,0,0"
+                  <Button DockPanel.Dock="Right" Content="{views:Phrase 'Keep'}" Padding="5,1" Margin="4,0,0,0"
                           Command="{Binding DataContext.CancelDeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
-                  <Button DockPanel.Dock="Right" Content="Delete" Padding="5,1"
+                  <Button DockPanel.Dock="Right" Content="{views:Phrase 'Delete'}" Padding="5,1"
                           Command="{Binding DataContext.ConfirmDeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
-                  <TextBlock x:Name="DeleteQuestion" Text="Delete?" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="DeleteQuestion" Text="{views:Phrase 'Delete?'}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Grid>
             </DockPanel>

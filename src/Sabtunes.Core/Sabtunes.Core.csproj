@@ -11,6 +11,11 @@
     <ProjectReference Include="..\Sabtunes.Plugins\Sabtunes.Plugins.csproj" />
   </ItemGroup>
 
+  <!-- The texts of the app in each language but English, which the code has. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Application\Languages\phrases.*.json" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Sabtunes.Tests" />
   </ItemGroup>

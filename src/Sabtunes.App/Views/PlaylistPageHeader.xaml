@@ -69,22 +69,22 @@
 
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom" DataContext="{Binding View}">
         <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PlayAlbumIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                ToolTip="Play" Command="{Binding PlayAllCommand}" />
+                ToolTip="{views:Phrase 'Play'}" Command="{Binding PlayAllCommand}" />
         <Button x:Name="ShuffleButton" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
                 Command="{Binding Shuffle.ToggleCommand}" views:RightClick.Command="{Binding Shuffle.ToggleCommand}">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
-              <Setter Property="ToolTip" Value="Shuffle this playlist: off" />
+              <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle this playlist: off'}" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding Shuffle.IsOn}" Value="True">
-                  <Setter Property="ToolTip" Value="Shuffle this playlist: on" />
+                  <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle this playlist: on'}" />
                   <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>
           </Button.Style>
         </Button>
-        <Button Style="{StaticResource IconButtonStyle}" Content="&#xE70F;" FontSize="14" ToolTip="Edit rule" Command="{Binding ToggleRuleEditorCommand}"
+        <Button Style="{StaticResource IconButtonStyle}" Content="&#xE70F;" FontSize="14" ToolTip="{views:Phrase 'Edit rule'}" Command="{Binding ToggleRuleEditorCommand}"
                 Visibility="{Binding IsAuto, Converter={StaticResource BoolToVisibility}}"
                 views:RightClick.Command="{Binding ToggleRuleEditorCommand}" />
         <views:ViewMenuButton x:Name="ViewMenu" DataContext="{Binding ViewMenu}" />
@@ -96,7 +96,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
           <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" />
           <Button Content="{Binding MissingFiles.Summary}" Command="{Binding MissingFiles.ToggleCommand}"
-                  Style="{StaticResource ChipButtonStyle}" ToolTip="Show or hide the missing files"
+                  Style="{StaticResource ChipButtonStyle}" ToolTip="{views:Phrase 'Show or hide the missing files'}"
                   Visibility="{Binding MissingFiles.HasAny, Converter={StaticResource BoolToVisibility}}"
                   views:RightClick.Command="{Binding MissingFiles.ToggleCommand}" />
         </StackPanel>

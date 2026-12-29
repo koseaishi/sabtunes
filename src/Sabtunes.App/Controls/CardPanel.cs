@@ -41,7 +41,7 @@ public sealed class CardPanel : Panel
         var columns = CountColumns(finalSize.Width);
         var cardWidth = CardWidth;
         var gap = TileGaps.Find(finalSize.Width, cardWidth);
-        var glides = _arrangement is { } last && last != (columns, gap > 0) && IsVisible && SystemParameters.ClientAreaAnimation;
+        var glides = _arrangement is { } last && last != (columns, gap > 0) && IsVisible && Motion.IsWanted(this);
         _arrangement = (columns, gap > 0);
 
         var scrolled = new Vector(0, _scrolledBefore is { } offset ? ScrolledBy - offset : 0);

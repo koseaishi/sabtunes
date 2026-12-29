@@ -13,8 +13,8 @@
   </UserControl.Resources>
 
   <StackPanel>
-    <TextBlock Text="Music folders" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,0,0,8" />
-    <TextBlock Text="None yet. Add the folder your music is in." Foreground="{DynamicResource SecondaryTextBrush}"
+    <TextBlock Text="{views:Phrase 'Music folders'}" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,0,0,8" />
+    <TextBlock Text="{views:Phrase 'None yet. Add the folder your music is in.'}" Foreground="{DynamicResource SecondaryTextBrush}"
                Visibility="{Binding MusicFolders.Count, Converter={StaticResource ZeroToVisible}}" />
     <ItemsControl x:Name="FolderList" ItemsSource="{Binding MusicFolders}" Focusable="False">
       <ItemsControl.ItemTemplate>
@@ -22,8 +22,8 @@
           <Border Background="{DynamicResource ControlBackgroundBrush}" CornerRadius="{DynamicResource ControlCornerRadius}"
                   Padding="12,6,6,6" Margin="0,0,0,6">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Style="{StaticResource ChipButtonStyle}" Content="Remove"
-                      ToolTip="Takes its songs out of the library. The files stay where they are."
+              <Button DockPanel.Dock="Right" Style="{StaticResource ChipButtonStyle}" Content="{views:Phrase 'Remove'}"
+                      ToolTip="{views:Phrase 'Takes its songs out of the library. The files stay where they are.'}"
                       Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                       CommandParameter="{Binding}" />
               <TextBlock Text="{Binding Mode=OneTime}" ToolTip="{Binding Mode=OneTime}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -32,13 +32,13 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <Button Content="Add folder…" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding AddFolderCommand}" />
+    <Button Content="{views:Phrase 'Add folder…'}" HorizontalAlignment="Left" Margin="0,6,0,0" Command="{Binding AddFolderCommand}" />
 
-    <TextBlock Text="Scanning" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,24,0,8" />
+    <TextBlock Text="{views:Phrase 'Scanning'}" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,24,0,8" />
     <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-               Text="Sabtunes looks for new, changed and deleted songs every time it starts. Rescan to do it now." />
+               Text="{views:Phrase 'Sabtunes looks for new, changed and deleted songs every time it starts. Rescan to do it now.'}" />
     <DockPanel>
-      <Button Content="Rescan library" Command="{Binding Tools.Listening.AskToScanCommand}">
+      <Button Content="{views:Phrase 'Rescan library'}" Command="{Binding Tools.Listening.AskToScanCommand}">
         <Button.Style>
           <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Style.Triggers>
@@ -52,7 +52,7 @@
           </Style>
         </Button.Style>
       </Button>
-      <Button Content="Cancel" Margin="8,0,0,0" Command="{Binding RescanCancelCommand}"
+      <Button Content="{views:Phrase 'Cancel'}" Margin="8,0,0,0" Command="{Binding RescanCancelCommand}"
               Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
       <TextBlock Text="{Binding StatusText}" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                  Foreground="{DynamicResource SecondaryTextBrush}">

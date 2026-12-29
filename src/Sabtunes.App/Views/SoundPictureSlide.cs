@@ -78,7 +78,7 @@ internal sealed class SoundPictureSlide
         }
 
         _isOpen = _sound.IsPictureShown;
-        if (_window.IsLoaded && _window.IsVisible && SystemParameters.ClientAreaAnimation)
+        if (_window.IsLoaded && _window.IsVisible && Motion.IsWanted(_window))
         {
             Slide();
         }

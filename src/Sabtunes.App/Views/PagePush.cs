@@ -40,7 +40,7 @@ internal sealed class PagePush
     private void OnPanelVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         // Also raised when the whole window appears or goes.
-        if (!_window.IsLoaded || !_window.IsVisible || !_rows.IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (!_window.IsLoaded || !_window.IsVisible || !_rows.IsVisible || !Motion.IsWanted(_window))
         {
             Stop();
             return;

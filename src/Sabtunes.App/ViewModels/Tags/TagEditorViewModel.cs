@@ -1,11 +1,11 @@
 using System.ComponentModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Messages;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Tags;
 using Sabtunes.Core.Domain;
@@ -17,11 +17,8 @@ namespace Sabtunes.App.ViewModels.Tags;
 /// </summary>
 public sealed partial class TagEditorViewModel : ObservableObject
 {
-    private const string LoadingStatus = "Reading tags…";
-    private const string SavingActivity = "Saving";
-
     // In the order shown. The first two differ per song, so they are left out when several are edited.
-    private static readonly (TagField Field, string Label, bool IsPerSong)[] Layout =
+    private static readonly (TagField Field, string English, bool IsPerSong)[] Layout =
     [
         (TagField.Title, "Title", true),
         (TagField.Artist, "Artist", false),
@@ -114,7 +111,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         var version = ++_loadVersion;
         var paths = tracks.Select(track => track.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         IsBusy = true;
-        StatusText = LoadingStatus;
+        StatusText = Phrase.Of("Reading tags…");
         try
         {
             var sheet = await Task.Run(() => _tags.Read(paths, CancellationToken.None));
@@ -122,7 +119,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
             {
                 // Files that cannot be read cannot be edited either; they are listed, not saved.
                 _paths = paths.Except(sheet.Failures.Select(failure => failure.Path)).ToList();
-                Heading = _paths.Count == 1 ? Path.GetFileName(_paths[0]) : string.Create(CultureInfo.CurrentCulture, $"{_paths.Count:N0} songs");
+                Heading = _paths.Count == 1 ? Path.GetFileName(_paths[0]) : Phrase.Count("{0:N0} song", "{0:N0} songs", _paths.Count);
                 Show(sheet);
             }
         }
@@ -145,7 +142,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
 
         Fields = _paths.Count == 0 ? [] : Layout
             .Where(row => _paths.Count == 1 || !row.IsPerSong)
-            .Select(row => new TagFieldViewModel(row.Field, row.Label, sheet.Values[row.Field]))
+            .Select(row => new TagFieldViewModel(row.Field, Phrase.Of(row.English), sheet.Values[row.Field]))
             .ToList();
         foreach (var field in Fields)
         {
@@ -166,10 +163,10 @@ public sealed partial class TagEditorViewModel : ObservableObject
         Cover = edit is null ? _originalCover : edit.Image;
         CoverCaption = edit switch
         {
-            { Image: not null } => "New cover",
-            { Image: null } => "The cover will be removed",
-            _ when _hasDifferentCovers => "The songs have different covers",
-            _ when _originalCover is null => "No cover in the file",
+            { Image: not null } => Phrase.Of("New cover"),
+            { Image: null } => Phrase.Of("The cover will be removed"),
+            _ when _hasDifferentCovers => Phrase.Of("The songs have different covers"),
+            _ when _originalCover is null => Phrase.Of("No cover in the file"),
             _ => "",
         };
         SaveCommand.NotifyCanExecuteChanged();
@@ -212,18 +209,18 @@ public sealed partial class TagEditorViewModel : ObservableObject
         {
             if (new FileInfo(path).Length > FileCover.MaximumBytes)
             {
-                StatusText = "That picture is too big. Pick one under 15 MB.";
+                StatusText = Phrase.Of("That picture is too big. Pick one under 15 MB.");
                 return null;
             }
 
             var image = await File.ReadAllBytesAsync(path);
-            StatusText = FileCover.FindMimeType(image) is null ? "Only JPEG and PNG pictures can be stored in music files." : "";
+            StatusText = FileCover.FindMimeType(image) is null ? Phrase.Of("Only JPEG and PNG pictures can be stored in music files.") : "";
             return StatusText.Length == 0 ? image : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogPictureUnreadable(path, ex.Message);
-            StatusText = "That picture could not be opened.";
+            StatusText = Phrase.Of("That picture could not be opened.");
             return null;
         }
         finally
@@ -244,7 +241,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         {
             if (IsBusy)
             {
-                StatusText = LibraryStatus.DescribeProgress(SavingActivity, report);
+                StatusText = LibraryStatus.DescribeProgress(Phrase.Of("Saving"), report);
             }
         });
 

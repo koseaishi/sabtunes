@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -141,7 +140,7 @@ internal sealed class GridAnchor
     private void SetOff(object item, double shortest)
     {
         Release();
-        if (!_grid.IsVisible || !SystemParameters.ClientAreaAnimation || FindGroup(item) is not { } group)
+        if (!_grid.IsVisible || !Motion.IsWanted(_grid) || FindGroup(item) is not { } group)
         {
             Hold(item, 0);
             return;

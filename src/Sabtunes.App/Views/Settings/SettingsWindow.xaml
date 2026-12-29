@@ -11,7 +11,7 @@
         xmlns:settings="clr-namespace:Sabtunes.App.ViewModels.Settings"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=settings:SettingsViewModel}"
-        Title="Settings"
+        Title="{views:Phrase 'Settings'}"
         Width="800" Height="620" MinWidth="600" MinHeight="380"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
@@ -22,8 +22,14 @@
         FontSize="{DynamicResource BaseFontSize}">
 
   <Window.Resources>
+    <DataTemplate DataType="{x:Type settings:GeneralViewModel}">
+      <pages:GeneralPage />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:MainViewModel}">
       <pages:LibraryPage />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type settings:ImportViewModel}">
+      <pages:ImportPage />
     </DataTemplate>
     <DataTemplate DataType="{x:Type settings:HotkeysViewModel}">
       <pages:HotkeysPage />
@@ -43,7 +49,7 @@
     <Border DockPanel.Dock="Top" Height="{DynamicResource TitleBarHeight}" Background="{DynamicResource TitleBarBrush}">
       <DockPanel>
         <views:CaptionButtons DockPanel.Dock="Right" />
-        <TextBlock Text="Settings" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+        <TextBlock Text="{views:Phrase 'Settings'}" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
       </DockPanel>
     </Border>
 

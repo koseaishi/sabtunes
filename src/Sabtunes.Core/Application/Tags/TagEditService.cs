@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 
 namespace Sabtunes.Core.Application.Tags;
@@ -9,8 +10,6 @@ namespace Sabtunes.Core.Application.Tags;
 /// <remarks>Blocking file I/O: call from a background thread.</remarks>
 public sealed partial class TagEditService
 {
-    private const string UnexpectedFailure = "Something unexpected went wrong with this file; the log has the details.";
-
     private readonly ITagStore _store;
     private readonly ILogger<TagEditService> _logger;
 
@@ -108,7 +107,8 @@ public sealed partial class TagEditService
         {
             // Per-file boundary: tag libraries throw arbitrary exceptions on damaged tags.
             LogFileFailedUnexpectedly(path, ex);
-            failures.Add(new TagFailure(path, UnexpectedFailure));
+            failures.Add(new TagFailure(
+                path, Phrase.Of("Something unexpected went wrong with this file; the log has the details.")));
         }
 
         return null;

@@ -211,7 +211,7 @@ public sealed class PlaylistBanner : FrameworkElement
     private void Reveal(bool isNew)
     {
         InvalidateVisual();
-        if (isNew && SystemParameters.ClientAreaAnimation)
+        if (isNew && Motion.IsWanted(this))
         {
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, FadeDuration, FillBehavior.Stop));
         }

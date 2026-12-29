@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 
 namespace Sabtunes.App.ViewModels;
@@ -30,8 +31,8 @@ public sealed partial class ViewMenuViewModel : ObservableObject, IDisposable
 
     /// <summary>Gets for which pages a change counts while this one has no view of its own.</summary>
     public string ScopeHint => IsOwn
-        ? "Changes count for this page only."
-        : IsPlaylist ? "Changes count for all playlists." : "Changes count for all pages with albums and artists.";
+        ? Phrase.Of("Changes count for this page only.")
+        : IsPlaylist ? Phrase.Of("Changes count for all playlists.") : Phrase.Of("Changes count for all pages with albums and artists.");
 
     /// <summary>Gets whether the page can be divided by headers: when it shows albums or artists, sorted.</summary>
     public bool CanHaveGroups => !IsPlaylist || (View.ShowsAlbums && View.Order is not null);
@@ -99,13 +100,13 @@ public sealed partial class ViewMenuViewModel : ObservableObject, IDisposable
     {
         if (IsPlaylist)
         {
-            yield return new SortChoice(null, "Own order", "As the playlist was put together", View.Order is null);
+            yield return new SortChoice(null, Phrase.Of("Own order"), Phrase.Of("As the playlist was put together"), View.Order is null);
         }
 
         foreach (var option in AlbumSortOption.All)
         {
             var hint = _page == PageKeys.Artists ? option.ArtistHint : option.AlbumHint;
-            yield return new SortChoice(option.Order, option.Label, hint, option.Order == View.Order);
+            yield return new SortChoice(option.Order, option.Label, Phrase.Of(hint), option.Order == View.Order);
         }
     }
 }

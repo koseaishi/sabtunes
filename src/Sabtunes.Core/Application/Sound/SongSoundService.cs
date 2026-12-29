@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Settings;
 using Sabtunes.Core.Application.Tagging;
 
 namespace Sabtunes.Core.Application.Sound;
@@ -26,6 +27,7 @@ public sealed partial class SongSoundService : IDisposable
     private readonly ISongSoundRepository _repository;
     private readonly ITagModel _model;
     private readonly SongTagService _tags;
+    private readonly PreferencesService _preferences;
     private readonly ILogger<SongSoundService> _logger;
     private readonly CancellationTokenSource _stopping = new();
 
@@ -41,7 +43,9 @@ public sealed partial class SongSoundService : IDisposable
 
     private CancellationTokenSource? _round;
     private bool _isPaused;
+    private bool _findsMoods;
     private bool _forgetsFailed;
+    private bool _hasStarted;
     private ListeningProgress? _progress;
 
     /// <summary>Initializes a new instance of the <see cref="SongSoundService"/> class.</summary>
@@ -49,19 +53,25 @@ public sealed partial class SongSoundService : IDisposable
     /// <param name="repository">Keeps the results.</param>
     /// <param name="model">Tells which tags fit.</param>
     /// <param name="tags">Learns of new results.</param>
+    /// <param name="preferences">Tell whether to listen without being asked.</param>
     /// <param name="logger">The logger.</param>
     public SongSoundService(
         IAudioDecoder decoder,
         ISongSoundRepository repository,
         ITagModel model,
         SongTagService tags,
+        PreferencesService preferences,
         ILogger<SongSoundService> logger)
     {
         _decoder = decoder;
         _repository = repository;
         _model = model;
         _tags = tags;
+        _preferences = preferences;
         _logger = logger;
+        _findsMoods = preferences.Current.FindsMoods;
+        _isPaused = !_findsMoods;
+        _preferences.Changed += OnPreferencesChanged;
     }
 
     /// <summary>Raised on a background thread when <see cref="Progress"/> changed.</summary>
@@ -88,7 +98,10 @@ public sealed partial class SongSoundService : IDisposable
         return Task.Run(() => RunAsync(stopping));
     }
 
-    /// <summary>Listens to what is missing now, also after a pause, and tries the files again that could not be read.</summary>
+    /// <summary>
+    /// Listens to what is missing now, also after a pause, and tries the files again that could not be read. Unless
+    /// <see cref="Preferences.FindsMoods"/> is on, it is paused again afterwards.
+    /// </summary>
     public void ListenNow()
     {
         if (_stopping.IsCancellationRequested)
@@ -101,6 +114,20 @@ public sealed partial class SongSoundService : IDisposable
             _isPaused = false;
             _forgetsFailed = true;
             _wake.TrySetResult();
+        }
+    }
+
+    /// <summary>
+    /// Listens to songs that were just added now rather than in a while, unless it is paused or the app is still starting.
+    /// </summary>
+    public void LookForNewSongs()
+    {
+        lock (_gate)
+        {
+            if (_hasStarted && !_isPaused)
+            {
+                _wake.TrySetResult();
+            }
         }
     }
 
@@ -163,8 +190,32 @@ public sealed partial class SongSoundService : IDisposable
             return;
         }
 
+        _preferences.Changed -= OnPreferencesChanged;
         _stopping.Cancel();
         _stopping.Dispose();
+    }
+
+    private void OnPreferencesChanged(object? sender, EventArgs e)
+    {
+        var findsMoods = _preferences.Current.FindsMoods;
+        lock (_gate)
+        {
+            if (findsMoods == _findsMoods)
+            {
+                return;
+            }
+
+            _findsMoods = findsMoods;
+        }
+
+        if (findsMoods)
+        {
+            ListenNow();
+        }
+        else
+        {
+            Pause();
+        }
     }
 
     private IReadOnlyList<SongFile> GetMissing() =>
@@ -238,6 +289,11 @@ public sealed partial class SongSoundService : IDisposable
         try
         {
             await WaitForWakeAsync(StartDelay, cancellationToken).ConfigureAwait(false);
+            lock (_gate)
+            {
+                _hasStarted = true;
+            }
+
             while (true)
             {
                 RunRound(cancellationToken);
@@ -280,6 +336,7 @@ public sealed partial class SongSoundService : IDisposable
         try
         {
             MeasureMissing(round.Token);
+            PauseUnlessWanted();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -313,6 +370,15 @@ public sealed partial class SongSoundService : IDisposable
             }
 
             return true;
+        }
+    }
+
+    // The user asked for this round only. When they asked again in the meantime, another one follows first.
+    private void PauseUnlessWanted()
+    {
+        lock (_gate)
+        {
+            _isPaused = _isPaused || (!_findsMoods && !_wake.Task.IsCompleted);
         }
     }
 

@@ -48,12 +48,12 @@ public sealed partial class CoverFiles
                 var existing = folders.SelectMany(folder => ExistingCovers.Where(name => File.Exists(Path.Join(folder, name)))).FirstOrDefault();
                 if (existing is not null)
                 {
-                    return $"The album's folder already has a {existing}, which stays as it is.";
+                    return CoverPhrase.With("The album's folder already has a {0}, which stays as it is.", existing);
                 }
 
                 // A cover there would show on the other albums too.
                 return tracks.Any(track => !ownPaths.Contains(track.Path) && folders.Contains(Path.GetDirectoryName(track.Path) ?? ""))
-                    ? "The folder holds songs of other albums too."
+                    ? CoverPhrase.Of("The folder holds songs of other albums too.")
                     : null;
             },
             cancellationToken).ConfigureAwait(false);

@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Domain;
@@ -76,9 +77,7 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
             parts.Add(year.ToString(CultureInfo.InvariantCulture));
         }
 
-        parts.Add(string.Create(
-            CultureInfo.InvariantCulture,
-            $"{tracks.Count} {(tracks.Count == 1 ? "track" : "tracks")}"));
+        parts.Add(Phrase.Count("{0:N0} track", "{0:N0} tracks", tracks.Count));
         parts.Add(TimeFormat.Format(tracks.Aggregate(TimeSpan.Zero, (sum, track) => sum + track.Duration)));
 
         var formats = tracks

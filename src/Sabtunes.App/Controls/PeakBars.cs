@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Playback;
 
 namespace Sabtunes.App.Controls;
@@ -147,7 +148,7 @@ public sealed class PeakBars : FrameworkElement
         _follower.Update();
 
         var target = IsActive ? 0d : 1d;
-        if (IsLoaded && IsVisible && SystemParameters.ClientAreaAnimation)
+        if (IsLoaded && IsVisible && Motion.IsWanted(this))
         {
             // From wherever an earlier change has got to.
             var change = new DoubleAnimation(target, MorphDuration)

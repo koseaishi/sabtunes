@@ -11,6 +11,9 @@ public sealed record UserSettings
     /// <summary>The volume used before anything was saved.</summary>
     public const double DefaultVolume = 1;
 
+    /// <summary>Gets what the user was asked at the first start, or <see langword="null"/> before that.</summary>
+    public Preferences? Preferences { get; init; }
+
     /// <summary>Gets the library folders.</summary>
     public IReadOnlyList<string> MusicFolders { get; init; } = [];
 

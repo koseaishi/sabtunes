@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.Services;
 
@@ -7,16 +8,14 @@ namespace Sabtunes.App.Services;
 /// </summary>
 internal sealed class WpfCoverFilePicker : ICoverFilePicker
 {
-    private const string DialogTitle = "Choose cover image";
-    private const string ImageFilter =
-        "Images|*.jpg;*.jpeg;*.jfif;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff|All files|*.*";
+    private const string ImageTypes = "*.jpg;*.jpeg;*.jfif;*.png;*.webp;*.bmp;*.gif;*.tif;*.tiff";
 
     public string? PickImage(string? startFolder)
     {
         var dialog = new OpenFileDialog
         {
-            Title = DialogTitle,
-            Filter = ImageFilter,
+            Title = Phrase.Of("Choose cover image"),
+            Filter = $"{Phrase.Of("Images")}|{ImageTypes}|{Phrase.Of("All files")}|*.*",
             InitialDirectory = startFolder is not null && Directory.Exists(startFolder) ? startFolder : "",
         };
 

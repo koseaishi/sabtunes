@@ -119,6 +119,28 @@ internal sealed partial class SoundGraphStore : ISoundGraphStore
         }
     }
 
+    public void DeleteOthers(IReadOnlyCollection<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+
+        // One that is being written has the name of its graph with something behind it.
+        var kept = paths.Select(GetGraphPath).ToList();
+        try
+        {
+            var others = Directory.CreateDirectory(_root)
+                .EnumerateFiles($"*{Extension}*", SearchOption.AllDirectories)
+                .Where(graph => !kept.Any(path => graph.FullName.StartsWith(path, StringComparison.OrdinalIgnoreCase)));
+            foreach (var graph in others)
+            {
+                TryDelete(graph.FullName);
+            }
+        }
+        catch (Exception ex) when (IsFileProblem(ex))
+        {
+            LogNotWritable(_root, ex.Message);
+        }
+    }
+
     public DateTime? FindLastCleanUp()
     {
         var marker = new FileInfo(Path.Join(_root, CleanUpMarker));

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.Core.Application.Appearance;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Studio;
 
@@ -29,17 +30,20 @@ public abstract partial class ParameterViewModel : ObservableObject
 
     public ThemeParameter Parameter { get; }
 
-    public string Label => Parameter.Label;
+    public string Label => Phrase.Of(Parameter.Label);
 
-    public string Tip => Parameter.Tip;
+    public string Tip => HasTip ? Phrase.Of(Parameter.Tip) : "";
 
     public bool HasTip => Parameter.Tip.Length > 0;
 
     /// <summary>Gets whether the value differs from the default, which shows the reset button.</summary>
     public bool IsModified => Value != Parameter.DefaultValue;
 
-    /// <summary>Gets the words a Theme Studio search matches against.</summary>
-    public string SearchText => $"{Parameter.Section} {Parameter.Group} {Parameter.Label} {Parameter.Tip} {Parameter.Key}";
+    /// <summary>Gets the words a Theme Studio search matches against. The English ones find it too.</summary>
+    public string SearchText => string.Join(' ', Headline, Label, Tip, Parameter.Section, Parameter.Group, Parameter.Label, Parameter.Tip, Parameter.Key);
+
+    /// <summary>Gets where it belongs, for the results of a search.</summary>
+    public string Headline => $"{Phrase.Of(Parameter.Section)} · {Phrase.Of(Parameter.Group)}";
 
     /// <summary>Takes the value from the theme without writing it back.</summary>
     /// <param name="theme">The theme in use.</param>

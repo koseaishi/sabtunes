@@ -167,6 +167,7 @@
     <Style x:Key="HeartButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
       <Setter Property="Content" Value="&#xEB51;" />
       <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+      <Setter Property="Visibility" Value="{DynamicResource LikesVisibility}" />
       <Setter Property="ToolTip" Value="{Binding LikeTip}" />
       <Setter Property="Command" Value="{Binding ToggleLikeCommand}" />
       <Setter Property="views:RightClick.Command" Value="{Binding ToggleLikeCommand}" />
@@ -182,8 +183,9 @@
     <DataTemplate x:Key="RowRatingTemplate" DataType="{x:Type vm:RatedSongViewModel}">
       <StackPanel Orientation="Horizontal">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding HasStars, Converter={StaticResource BoolToVisibility}}">
-          <TextBlock Text="{Binding StarsText}" Foreground="{DynamicResource SecondaryTextBrush}" />
+          <TextBlock Text="{Binding StarsText}" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="{DynamicResource StarsVisibility}" />
           <TextBlock Text="&#xE735;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="2,0,0,0" VerticalAlignment="Center"
+                     Visibility="{DynamicResource StarsVisibility}"
                      Foreground="{DynamicResource SecondaryTextBrush}" />
         </StackPanel>
         <Button x:Name="Heart" Style="{StaticResource HeartButtonStyle}" Width="26" Height="26" FontSize="13" Margin="4,0,0,0" Opacity="0" />
@@ -202,7 +204,7 @@
     <DataTemplate x:Key="NowPlayingRatingTemplate" DataType="{x:Type vm:RatedSongViewModel}">
       <StackPanel Orientation="Horizontal">
         <Button Style="{StaticResource HeartButtonStyle}" Width="30" Height="30" FontSize="16" Margin="0,0,8,0" />
-        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False">
+        <ItemsControl ItemsSource="{Binding Steps}" Focusable="False" Visibility="{DynamicResource StarsVisibility}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Orientation="Horizontal" />
@@ -282,7 +284,7 @@
           <TextBox x:Name="SearchBox"
                    Style="{StaticResource SearchBoxStyle}"
                    Width="340"
-                   Tag="Search albums, artists and songs"
+                   Tag="{views:Phrase 'Search albums, artists and songs'}"
                    Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=120}">
             <TextBox.InputBindings>
               <KeyBinding Key="Escape" Command="{Binding ClearSearchCommand}" />
@@ -293,7 +295,7 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
           <Button x:Name="SettingsButton" Style="{StaticResource TitleBarButtonStyle}" Content="&#xE713;"
-                  ToolTip="Settings" Command="{Binding Tools.OpenSettingsCommand}" />
+                  ToolTip="{views:Phrase 'Settings'}" Command="{Binding Tools.OpenSettingsCommand}" />
           <views:CaptionButtons />
         </StackPanel>
       </Grid>
@@ -305,7 +307,7 @@
     <Border DockPanel.Dock="Top" UseLayoutRounding="True" Padding="{DynamicResource ToolbarPadding}" Background="{DynamicResource ToolbarBackgroundBrush}">
       <DockPanel>
         <!-- At the very end: the status text changes width during a scan and would push it around -->
-        <Button x:Name="CancelScanButton" DockPanel.Dock="Right" Content="Cancel" Command="{Binding RescanCancelCommand}" Margin="12,0,0,0"
+        <Button x:Name="CancelScanButton" DockPanel.Dock="Right" Content="{views:Phrase 'Cancel'}" Command="{Binding RescanCancelCommand}" Margin="12,0,0,0"
                 Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}}" />
 
         <TextBlock DockPanel.Dock="Right"
@@ -324,9 +326,9 @@
         </StackPanel>
 
         <!-- Opens and closes the panel on the left. Songs dragged over it open the panel to be dropped there. -->
-        <Button x:Name="LibraryButton" DockPanel.Dock="Left" Content="Playlists" Margin="0,0,6,0" Padding="10,4" Click="OnToggleLibraryPanel" MouseRightButtonDown="OnToggleLibraryPanel"
+        <Button x:Name="LibraryButton" DockPanel.Dock="Left" Content="{views:Phrase 'Playlists'}" Margin="0,0,6,0" Padding="10,4" Click="OnToggleLibraryPanel" MouseRightButtonDown="OnToggleLibraryPanel"
                 AllowDrop="True" DragEnter="OnLibraryButtonDragEnter" DragOver="OnLibraryButtonDragOver"
-                ToolTip="Show or hide the playlists">
+                ToolTip="{views:Phrase 'Show or hide the playlists'}">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
               <Style.Triggers>
@@ -338,7 +340,7 @@
             </Style>
           </Button.Style>
         </Button>
-        <Button x:Name="AlbumsTab" DockPanel.Dock="Left" Content="Albums" Margin="0,0,6,0" Padding="10,4" Command="{Binding Playlists.ShowLibraryCommand}">
+        <Button x:Name="AlbumsTab" DockPanel.Dock="Left" Content="{views:Phrase 'Albums'}" Margin="0,0,6,0" Padding="10,4" Command="{Binding Playlists.ShowLibraryCommand}">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
               <Style.Triggers>
@@ -351,7 +353,7 @@
           </Button.Style>
         </Button>
         <!-- Also lit while one artist's albums are shown: a click leads back to all artists -->
-        <Button x:Name="ArtistsTab" DockPanel.Dock="Left" Content="Artists" Margin="0,0,6,0" Padding="10,4" Command="{Binding Pages.ShowArtistsCommand}">
+        <Button x:Name="ArtistsTab" DockPanel.Dock="Left" Content="{views:Phrase 'Artists'}" Margin="0,0,6,0" Padding="10,4" Command="{Binding Pages.ShowArtistsCommand}">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
               <Style.Triggers>
@@ -364,8 +366,8 @@
           </Button.Style>
         </Button>
 
-        <Button x:Name="ListenLaterTab" DockPanel.Dock="Left" Content="Listen later" Margin="0,0,12,0" Padding="10,4" Command="{Binding Pages.ShowListenLaterCommand}"
-                ToolTip="The albums you saved to listen to later">
+        <Button x:Name="ListenLaterTab" DockPanel.Dock="Left" Content="{views:Phrase 'Listen later'}" Margin="0,0,12,0" Padding="10,4" Command="{Binding Pages.ShowListenLaterCommand}"
+                ToolTip="{views:Phrase 'The albums you saved to listen to later'}">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
               <Style.Triggers>
@@ -394,7 +396,7 @@
                   <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                   <Button Style="{StaticResource ChipButtonStyle}"
                           Content="✕"
-                          ToolTip="Remove folder"
+                          ToolTip="{views:Phrase 'Remove folder'}"
                           Command="{Binding DataContext.RemoveFolderCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                           CommandParameter="{Binding}" />
                 </StackPanel>
@@ -425,8 +427,8 @@
 
         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PreviousIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                  AutomationProperties.Name="Previous" Command="{Binding PreviousCommand}" />
-          <Button Command="{Binding PlayPauseCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}" AutomationProperties.Name="Play / pause">
+                  AutomationProperties.Name="{views:Phrase 'Previous'}" Command="{Binding PreviousCommand}" />
+          <Button Command="{Binding PlayPauseCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}" AutomationProperties.Name="{views:Phrase 'Play / pause'}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource PlayPauseButtonStyle}">
                 <Setter Property="Content" Value="{StaticResource PlayIcon}" />
@@ -439,7 +441,7 @@
             </Button.Style>
           </Button>
           <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource NextIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                  AutomationProperties.Name="Next" Command="{Binding NextCommand}" />
+                  AutomationProperties.Name="{views:Phrase 'Next'}" Command="{Binding NextCommand}" />
         </StackPanel>
 
         <!-- Volume, and how loud the music is -->
@@ -461,8 +463,8 @@
                               MarkerBrush="{DynamicResource SliderKnobBrush}"
                               Cursor="Hand"
                               Focusable="False"
-                              AutomationProperties.Name="Volume"
-                              ToolTip="Volume" />
+                              AutomationProperties.Name="{views:Phrase 'Volume'}"
+                              ToolTip="{views:Phrase 'Volume'}" />
 
         <!-- Shuffle, repeat and the audio picture: in the accent colour when on. Everywhere, a right click on a button that
              goes through states goes the other way; with two states that is the same as a left click. -->
@@ -471,10 +473,10 @@
                   views:RightClick.Command="{Binding ToggleShuffleCommand}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
-                <Setter Property="ToolTip" Value="Shuffle: off" />
+                <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle: off'}" />
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding IsShuffled}" Value="True">
-                    <Setter Property="ToolTip" Value="Shuffle: on" />
+                    <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle: on'}" />
                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                   </DataTrigger>
                 </Style.Triggers>
@@ -486,15 +488,15 @@
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
                 <Setter Property="Content" Value="{StaticResource RepeatQueueIcon}" />
-                <Setter Property="ToolTip" Value="Repeat: off" />
+                <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: off'}" />
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding Repeat}" Value="All">
-                    <Setter Property="ToolTip" Value="Repeat: whole queue" />
+                    <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: whole queue'}" />
                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                   </DataTrigger>
                   <DataTrigger Binding="{Binding Repeat}" Value="One">
                     <Setter Property="Content" Value="{StaticResource RepeatSongIcon}" />
-                    <Setter Property="ToolTip" Value="Repeat: this song" />
+                    <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: this song'}" />
                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                   </DataTrigger>
                 </Style.Triggers>
@@ -506,10 +508,10 @@
                   views:RightClick.Command="{Binding Sound.TogglePictureCommand}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
-                <Setter Property="ToolTip" Value="Open the audio picture" />
+                <Setter Property="ToolTip" Value="{views:Phrase 'Open the audio picture'}" />
                 <Style.Triggers>
                   <DataTrigger Binding="{Binding Sound.IsPictureShown}" Value="True">
-                    <Setter Property="ToolTip" Value="Close the audio picture" />
+                    <Setter Property="ToolTip" Value="{views:Phrase 'Close the audio picture'}" />
                     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                   </DataTrigger>
                 </Style.Triggers>
@@ -579,11 +581,11 @@
 
         <!-- One of the two shows, in the same place -->
         <Button Grid.Column="5" Style="{StaticResource FoldButtonStyle}"
-                Content="&#xE70D;" ToolTip="Fold now playing and the queue into the bar"
+                Content="&#xE70D;" ToolTip="{views:Phrase 'Fold now playing and the queue into the bar'}"
                 Visibility="{DynamicResource RightPanelVisibility}"
                 Click="OnFoldRightPanel" MouseRightButtonDown="OnFoldRightPanel" />
         <Button Grid.Column="5" Style="{StaticResource FoldButtonStyle}"
-                Content="&#xE70E;" ToolTip="Show now playing and the queue"
+                Content="&#xE70E;" ToolTip="{views:Phrase 'Show now playing and the queue'}"
                 Visibility="{DynamicResource BarSongVisibility}"
                 Command="{Binding Data.Layout.UnfoldRightPanelCommand, Source={StaticResource Root}}"
                 views:RightClick.Command="{Binding Data.Layout.UnfoldRightPanelCommand, Source={StaticResource Root}}" />
@@ -616,7 +618,7 @@
       <controls:ResizeEdge Grid.Column="1" Style="{StaticResource ColumnResizeThumbStyle}"
                            Visibility="{DynamicResource LibraryPanelVisibility}"
                            DragStarted="OnPanelDragStarted" DragDelta="OnLibraryPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-                           ToolTip="Drag to resize" />
+                           ToolTip="{views:Phrase 'Drag to resize'}" />
 
       <!-- Album panel: opens on a single click to preview the album's tracks. It slides in beside a playlist, and what
            sticks out meanwhile is cut off. -->
@@ -645,17 +647,17 @@
                 <TextBlock Text="{Binding Summary}" Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
               </StackPanel>
               <Button Style="{StaticResource IconButtonStyle}" Width="28" Height="28" FontSize="11" Margin="4,0,0,0"
-                      Content="&#xE711;" ToolTip="Close"
+                      Content="&#xE711;" ToolTip="{views:Phrase 'Close'}"
                       Command="{Binding DataContext.CloseAlbumCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
             </controls:AlbumHeaderPanel>
 
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="{DynamicResource AlbumButtonsMargin}">
               <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PlayAlbumIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                      ToolTip="Play album" Command="{Binding PlayAlbumCommand}" />
+                      ToolTip="{views:Phrase 'Play album'}" Command="{Binding PlayAlbumCommand}" />
               <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                      ToolTip="Shuffle album" Command="{Binding ShuffleAlbumCommand}" />
+                      ToolTip="{views:Phrase 'Shuffle album'}" Command="{Binding ShuffleAlbumCommand}" />
               <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource AddToQueueIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
-                      ToolTip="Add to queue" Command="{Binding QueueAlbumCommand}" />
+                      ToolTip="{views:Phrase 'Add to queue'}" Command="{Binding QueueAlbumCommand}" />
             </StackPanel>
 
             <ListBox x:Name="AlbumTrackList" controls:GuidedScrollBar.IsQuiet="True"
@@ -669,21 +671,21 @@
                      VirtualizingPanel.VirtualizationMode="Recycling">
               <ListBox.ContextMenu>
                 <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
-                  <MenuItem Header="Play from here" InputGestureText="Enter" Command="{Binding PlayTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayTrackNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding QueueTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Save to listen later" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to playlist"
+                  <MenuItem Header="{views:Phrase 'Play from here'}" InputGestureText="Enter" Command="{Binding PlayTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Play next'}" InputGestureText="Ctrl+Enter" Command="{Binding PlayTrackNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to queue'}" InputGestureText="Shift+Enter" Command="{Binding QueueTrackCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Save to listen later'}" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to playlist'}"
                             ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                             IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
                             DisplayMemberPath="Name"
                             ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-                  <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistItemStyle}" />
-                  <MenuItem Header="Like / unlike" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Rating" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
+                  <MenuItem Header="{views:Phrase 'New playlist from these'}" Style="{StaticResource NewPlaylistItemStyle}" />
+                  <MenuItem Header="{views:Phrase 'Like / unlike'}" Visibility="{DynamicResource LikesVisibility}" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Rating'}" Visibility="{DynamicResource StarsVisibility}" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
                   <Separator />
-                  <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Edit tags…'}" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Open folder'}" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 </ContextMenu>
               </ListBox.ContextMenu>
               <ListBox.InputBindings>
@@ -774,7 +776,7 @@
                            RenderTransform="{Binding RenderTransform, ElementName=AlbumPanel}"
                            Visibility="{Binding AlbumDetails.HasAlbum, Converter={StaticResource BoolToVisibility}}"
                            DragStarted="OnPanelDragStarted" DragDelta="OnAlbumPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-                           ToolTip="Drag to resize" />
+                           ToolTip="{views:Phrase 'Drag to resize'}" />
 
       <!-- Album grid: virtualized and recycled, so only on-screen tiles exist -->
       <DockPanel Grid.Column="4" Visibility="{Binding Pages.IsAlbumsShown, Converter={StaticResource BoolToVisibility}}">
@@ -800,11 +802,11 @@
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListView.ContextMenu>
             <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.AlbumEntries, Source={StaticResource Root}}">
-              <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Shuffle" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Save to listen later" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+              <MenuItem Header="{views:Phrase 'Play'}" InputGestureText="Enter" Command="{Binding Player.PlayAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Shuffle'}" Command="{Binding Player.ShuffleAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Play next'}" InputGestureText="Ctrl+Enter" Command="{Binding Player.PlayAlbumNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Add to queue'}" InputGestureText="Shift+Enter" Command="{Binding Player.QueueAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Save to listen later'}" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
                 <MenuItem.Style>
                   <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                     <Style.Triggers>
@@ -815,22 +817,22 @@
                   </Style>
                 </MenuItem.Style>
               </MenuItem>
-              <MenuItem Header="Remove from listen later" Command="{Binding Data.Tools.RemoveFromListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              <MenuItem Header="{views:Phrase 'Remove from listen later'}" Command="{Binding Data.Tools.RemoveFromListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         Visibility="{Binding Data.Pages.IsListenLaterShown, Source={StaticResource Root}, Converter={StaticResource BoolToVisibility}}" />
-              <MenuItem Header="Add to playlist"
+              <MenuItem Header="{views:Phrase 'Add to playlist'}"
                         ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                         IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
                         DisplayMemberPath="Name"
                         ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-              <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
+              <MenuItem Header="{views:Phrase 'New playlist from these'}" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
               <Separator />
-              <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Pin to top bar" Command="{Binding Data.Pins.PinCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              <MenuItem Header="{views:Phrase 'Edit tags…'}" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Pin to top bar'}" Command="{Binding Data.Pins.PinCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
-              <MenuItem Header="Unpin from top bar" Command="{Binding Data.Pins.UnpinCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+              <MenuItem Header="{views:Phrase 'Unpin from top bar'}" Command="{Binding Data.Pins.UnpinCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Converter={StaticResource BoolToVisibility}}" />
-              <MenuItem Header="Open folder" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-              <MenuItem Header="Rescan album" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Open folder'}" Command="{Binding Player.OpenAlbumFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+              <MenuItem Header="{views:Phrase 'Rescan album'}" Command="{Binding RescanCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
             </ContextMenu>
           </ListView.ContextMenu>
           <ListView.InputBindings>
@@ -921,7 +923,7 @@
                   Visibility="{Binding MissingFiles.IsShown, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
-                         Text="These files were moved, renamed or deleted, or are outside your music folders. They keep their place in the playlist and come back once they are found here again." />
+                         Text="{views:Phrase 'These files were moved, renamed or deleted, or are outside your music folders. They keep their place in the playlist and come back once they are found here again.'}" />
               <ListBox x:Name="MissingFileList"
                        MaxHeight="200"
                        ItemsSource="{Binding MissingFiles.Items}"
@@ -959,83 +961,96 @@
             <StackPanel>
               <WrapPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Added in the last (days)" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="140" Text="{Binding RuleEditor.AddedWithinDays, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Added in the last (days)'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="140" Text="{Binding RuleEditor.AddedWithinDays, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Year from" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="80" Text="{Binding RuleEditor.YearFrom, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Year from'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="80" Text="{Binding RuleEditor.YearFrom, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Year to" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="80" Text="{Binding RuleEditor.YearTo, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Year to'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="80" Text="{Binding RuleEditor.YearTo, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Artist contains" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="160" Text="{Binding RuleEditor.Artist, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Artist contains'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="160" Text="{Binding RuleEditor.Artist, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Genre (or several, with commas)" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="190" Text="{Binding RuleEditor.Genre, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Genre (or several, with commas)'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="190" Text="{Binding RuleEditor.Genre, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Tags (all of them, with commas)" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="190" Text="{Binding RuleEditor.Tags, UpdateSourceTrigger=PropertyChanged}"
-                           ToolTip="Styles, moods and instruments Sabtunes hears in the songs, such as: piano, relaxing" />
+                  <TextBlock Text="{views:Phrase 'Tags (all of them, with commas)'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="190" Text="{Binding RuleEditor.Tags, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="{views:Phrase 'Styles, moods and instruments Sabtunes hears in the songs, such as: piano, relaxing'}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Mood" Style="{StaticResource RuleLabelStyle}" />
-                  <ComboBox Width="140" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.MoodChoices}" DisplayMemberPath="Label"
+                  <TextBlock Text="{views:Phrase 'Mood'}" Style="{StaticResource RuleLabelStyle}" />
+                  <ComboBox HorizontalAlignment="Left" Width="140" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.MoodChoices}" DisplayMemberPath="Label"
                             SelectedItem="{Binding RuleEditor.Mood}" />
                 </StackPanel>
-                <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Rated at least" Style="{StaticResource RuleLabelStyle}" />
-                  <ComboBox Width="120" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.StarChoices}" DisplayMemberPath="Label"
+                <StackPanel Style="{StaticResource RuleFieldStyle}" Visibility="{DynamicResource StarsVisibility}">
+                  <TextBlock Text="{views:Phrase 'Rated at least'}" Style="{StaticResource RuleLabelStyle}" />
+                  <ComboBox HorizontalAlignment="Left" Width="120" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.StarChoices}" DisplayMemberPath="Label"
                             SelectedItem="{Binding RuleEditor.LeastStars}" />
                 </StackPanel>
-                <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Only liked songs" Style="{StaticResource RuleLabelStyle}" />
+                <StackPanel Style="{StaticResource RuleFieldStyle}" Visibility="{DynamicResource LikesVisibility}">
+                  <TextBlock Text="{views:Phrase 'Only liked songs'}" Style="{StaticResource RuleLabelStyle}" />
                   <CheckBox Style="{StaticResource ToggleSwitchStyle}" IsChecked="{Binding RuleEditor.IsLikedOnly}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Plays" Style="{StaticResource RuleLabelStyle}" />
-                  <ComboBox Width="160" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.PlayChoices}" DisplayMemberPath="Label"
+                  <TextBlock Text="{views:Phrase 'Plays'}" Style="{StaticResource RuleLabelStyle}" />
+                  <ComboBox HorizontalAlignment="Left" Width="160" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.PlayChoices}" DisplayMemberPath="Label"
                             SelectedItem="{Binding RuleEditor.Plays}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}"
                             Visibility="{Binding RuleEditor.ShowsNotPlayedFor, Converter={StaticResource BoolToVisibility}}">
-                  <TextBlock Text="Not played for (days)" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="140" Text="{Binding RuleEditor.NotPlayedForDays, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock Text="{views:Phrase 'Not played for (days)'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="140" Text="{Binding RuleEditor.NotPlayedForDays, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="Order" Style="{StaticResource RuleLabelStyle}" />
-                  <ComboBox Width="160" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.OrderChoices}" DisplayMemberPath="Label"
-                            SelectedItem="{Binding RuleEditor.Order}" />
+                  <TextBlock Text="{views:Phrase 'Order'}" Style="{StaticResource RuleLabelStyle}" />
+                  <ComboBox HorizontalAlignment="Left" Width="190" ItemsSource="{x:Static vm:AutoRuleEditorViewModel.OrderChoices}" DisplayMemberPath="Label"
+                            SelectedItem="{Binding RuleEditor.Order}">
+                    <ComboBox.ItemContainerStyle>
+                      <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Value}" Value="TopRated">
+                            <Setter Property="Visibility" Value="{DynamicResource StarsVisibility}" />
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Value}" Value="RecentlyLiked">
+                            <Setter Property="Visibility" Value="{DynamicResource LikesVisibility}" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </ComboBox.ItemContainerStyle>
+                  </ComboBox>
                 </StackPanel>
                 <StackPanel Style="{StaticResource RuleFieldStyle}">
-                  <TextBlock Text="At most (songs)" Style="{StaticResource RuleLabelStyle}" />
-                  <TextBox Width="100" Text="{Binding RuleEditor.Limit, UpdateSourceTrigger=PropertyChanged}" ToolTip="Leave empty for no limit" />
+                  <TextBlock Text="{views:Phrase 'At most (songs)'}" Style="{StaticResource RuleLabelStyle}" />
+                  <TextBox HorizontalAlignment="Left" Width="100" Text="{Binding RuleEditor.Limit, UpdateSourceTrigger=PropertyChanged}" ToolTip="{views:Phrase 'Leave empty for no limit'}" />
                 </StackPanel>
               </WrapPanel>
               <!-- Asked before the songs there are now are given up -->
               <StackPanel x:Name="ReshuffleQuestion" Margin="0,2,0,12"
                           Visibility="{Binding RuleEditor.IsAskingToReshuffle, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock Text="This makes a new mix with the rule above. The songs in the playlist now and their order can't be brought back." TextWrapping="Wrap" />
+                <TextBlock Text="{views:Phrase 'This makes a new mix with the rule above. The songs in the playlist now and their order can\'t be brought back.'}" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                  <Button Content="Make a new mix" Command="{Binding ReshuffleCommand}" Margin="0,0,8,0" />
-                  <Button Content="Keep this one" Command="{Binding RuleEditor.ToggleReshuffleQuestionCommand}" />
+                  <Button Content="{views:Phrase 'Make a new mix'}" Command="{Binding ReshuffleCommand}" Margin="0,0,8,0" />
+                  <Button Content="{views:Phrase 'Keep this one'}" Command="{Binding RuleEditor.ToggleReshuffleQuestionCommand}" />
                 </StackPanel>
               </StackPanel>
               <DockPanel LastChildFill="False">
                 <Button x:Name="ReshuffleButton" Style="{StaticResource IconButtonStyle}" Content="&#xE72C;" FontSize="14" Margin="-8,0,8,0"
-                        ToolTip="Make a new mix" Visibility="{Binding CanReshuffle, Converter={StaticResource BoolToVisibility}}"
+                        ToolTip="{views:Phrase 'Make a new mix'}" Visibility="{Binding CanReshuffle, Converter={StaticResource BoolToVisibility}}"
                         Command="{Binding RuleEditor.ToggleReshuffleQuestionCommand}"
                         views:RightClick.Command="{Binding RuleEditor.ToggleReshuffleQuestionCommand}" />
-                <Button DockPanel.Dock="Right" Content="Apply" Command="{Binding ApplyRuleCommand}" Margin="8,0,0,0" Padding="16,4" />
-                <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding ToggleRuleEditorCommand}" />
+                <Button DockPanel.Dock="Right" Content="{views:Phrase 'Apply'}" Command="{Binding ApplyRuleCommand}" Margin="8,0,0,0" Padding="16,4" />
+                <Button DockPanel.Dock="Right" Content="{views:Phrase 'Cancel'}" Command="{Binding ToggleRuleEditorCommand}" />
                 <StackPanel Orientation="Horizontal" Visibility="{Binding RuleEditor.HasRemovedSongs, Converter={StaticResource BoolToVisibility}}">
                   <TextBlock Text="{Binding RuleEditor.RemovedSummary}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
-                  <Button Content="Bring back" Command="{Binding RestoreRemovedCommand}" Margin="8,0,0,0" ToolTip="Lets them be picked again" />
+                  <Button Content="{views:Phrase 'Bring back'}" Command="{Binding RestoreRemovedCommand}" Margin="8,0,0,0" ToolTip="{views:Phrase 'Lets them be picked again'}" />
                 </StackPanel>
               </DockPanel>
             </StackPanel>
@@ -1082,21 +1097,21 @@
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListView.ContextMenu>
                 <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.AlbumEntries, Source={StaticResource Root}}">
-                  <MenuItem Header="Play from here" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding QueueRowsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Save to listen later" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to playlist"
+                  <MenuItem Header="{views:Phrase 'Play from here'}" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Play next'}" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to queue'}" InputGestureText="Shift+Enter" Command="{Binding QueueRowsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Save to listen later'}" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to playlist'}"
                             ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                             IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
                             DisplayMemberPath="Name"
                             ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-                  <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
+                  <MenuItem Header="{views:Phrase 'New playlist from these'}" Style="{StaticResource NewPlaylistFromAlbumsItemStyle}" />
                   <Separator />
-                  <MenuItem Header="Go to album" Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItem.Key, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Remove from playlist" InputGestureText="Delete" Command="{Binding RemoveCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Go to album'}" Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItem.Key, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Remove from playlist'}" InputGestureText="Delete" Command="{Binding RemoveCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Edit tags…'}" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Open folder'}" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 </ContextMenu>
               </ListView.ContextMenu>
               <ListView.InputBindings>
@@ -1168,23 +1183,23 @@
               </ListBox.Style>
               <ListBox.ContextMenu>
                 <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
-                  <MenuItem Header="Play from here" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to queue" InputGestureText="Shift+Enter" Command="{Binding QueueRowsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Save to listen later" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Add to playlist"
+                  <MenuItem Header="{views:Phrase 'Play from here'}" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Play next'}" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to queue'}" InputGestureText="Shift+Enter" Command="{Binding QueueRowsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Save to listen later'}" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Add to playlist'}"
                             ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                             IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
                             DisplayMemberPath="Name"
                             ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-                  <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistItemStyle}" />
-                  <MenuItem Header="Like / unlike" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Rating" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
+                  <MenuItem Header="{views:Phrase 'New playlist from these'}" Style="{StaticResource NewPlaylistItemStyle}" />
+                  <MenuItem Header="{views:Phrase 'Like / unlike'}" Visibility="{DynamicResource LikesVisibility}" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Rating'}" Visibility="{DynamicResource StarsVisibility}" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
                   <Separator />
-                  <MenuItem Header="Go to album" Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItem.AlbumKey, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Remove from playlist" InputGestureText="Delete" Command="{Binding RemoveCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                  <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Go to album'}" Command="{Binding Data.ShowAlbumCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItem.AlbumKey, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Remove from playlist'}" InputGestureText="Delete" Command="{Binding RemoveCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Edit tags…'}" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                  <MenuItem Header="{views:Phrase 'Open folder'}" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 </ContextMenu>
               </ListBox.ContextMenu>
               <ListBox.InputBindings>
@@ -1218,7 +1233,7 @@
                             Style="{StaticResource ChipButtonStyle}" Margin="-8,0,0,0" Padding="8" HorizontalAlignment="Left" VerticalAlignment="Center"
                             Focusable="False" Visibility="Collapsed"
                             Command="{Binding DataContext.ReplaceSongCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
-                            ToolTip="Take this song out and get another one" AutomationProperties.Name="Replace song" />
+                            ToolTip="{views:Phrase 'Take this song out and get another one'}" AutomationProperties.Name="{views:Phrase 'Replace song'}" />
 
                     <ContentPresenter Grid.Column="1" Content="{Binding Thumbnail, Mode=OneWay}" ContentTemplate="{StaticResource RowCoverTemplate}" />
 
@@ -1272,7 +1287,7 @@
                            RenderTransform="{Binding RenderTransform, ElementName=RightPanel}"
                            Visibility="{DynamicResource RightPanelVisibility}"
                            DragStarted="OnRightPanelDragStarted" DragDelta="OnRightPanelDragDelta" DragCompleted="OnPanelDragCompleted"
-                           ToolTip="Drag to resize; far to the right folds the panel away" />
+                           ToolTip="{views:Phrase 'Drag to resize; far to the right folds the panel away'}" />
 
       <!-- Right panel: now playing on top, queue below -->
       <Grid x:Name="RightPanel" Grid.Column="6" Background="{DynamicResource PanelBackgroundBrush}"
@@ -1293,7 +1308,7 @@
                                         ContentKey="{Binding TrackPath}"
                                         VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
           <Grid>
-            <TextBlock Text="Nothing playing" Foreground="{DynamicResource SecondaryTextBrush}"
+            <TextBlock Text="{views:Phrase 'Nothing playing'}" Foreground="{DynamicResource SecondaryTextBrush}"
                        HorizontalAlignment="Center" Margin="0,40,0,0">
               <TextBlock.Style>
                 <Style TargetType="TextBlock">
@@ -1398,14 +1413,14 @@
         <!-- Drag to share the height between now playing and the queue -->
         <controls:ResizeEdge Grid.Row="1" Style="{StaticResource RowResizeThumbStyle}"
                              DragDelta="OnQueueDragDelta" DragCompleted="OnPanelDragCompleted"
-                             ToolTip="Drag to resize" />
+                             ToolTip="{views:Phrase 'Drag to resize'}" />
 
         <!-- Queue -->
         <DockPanel x:Name="QueuePanel" Grid.Row="2" DataContext="{Binding Queue}" Margin="12,8,12,8">
           <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6">
-            <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearCommand}" Padding="10,2"
-                    ToolTip="Remove everything except the playing track" />
-            <TextBlock Text="Queue" FontSize="{DynamicResource HeaderFontSize}" FontWeight="{DynamicResource TitleFontWeight}" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Content="{views:Phrase 'Clear'}" Command="{Binding ClearCommand}" Padding="10,2"
+                    ToolTip="{views:Phrase 'Remove everything except the playing track'}" />
+            <TextBlock Text="{views:Phrase 'Queue'}" FontSize="{DynamicResource HeaderFontSize}" FontWeight="{DynamicResource TitleFontWeight}" VerticalAlignment="Center" />
             <TextBlock Text="{Binding Summary}" Margin="10,0,0,0" VerticalAlignment="Center"
                        Foreground="{DynamicResource SecondaryTextBrush}" />
           </DockPanel>
@@ -1421,25 +1436,25 @@
                    ItemContainerStyle="{StaticResource TrackRowContainerStyle}">
             <ListBox.ContextMenu>
               <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.TrackEntries, Source={StaticResource Root}}">
-                <MenuItem Header="Play" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Play next" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Remove from queue" InputGestureText="Delete" Command="{Binding RemoveRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Save to listen later" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Add to playlist"
+                <MenuItem Header="{views:Phrase 'Play'}" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Play next'}" InputGestureText="Ctrl+Enter" Command="{Binding PlayRowsNextCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Remove from queue'}" InputGestureText="Delete" Command="{Binding RemoveRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Save to listen later'}" Command="{Binding Data.Tools.SaveToListenLaterCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Add to playlist'}"
                           ItemsSource="{Binding Data.Playlists.ManualItems, Source={StaticResource Root}}"
                           IsEnabled="{Binding Data.Playlists.HasManualItems, Source={StaticResource Root}}"
                           DisplayMemberPath="Name"
                           ItemContainerStyle="{StaticResource AddToPlaylistItemStyle}" />
-                <MenuItem Header="New playlist from these" Style="{StaticResource NewPlaylistItemStyle}" />
-                <MenuItem Header="Like / unlike" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Rating" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
+                <MenuItem Header="{views:Phrase 'New playlist from these'}" Style="{StaticResource NewPlaylistItemStyle}" />
+                <MenuItem Header="{views:Phrase 'Like / unlike'}" Visibility="{DynamicResource LikesVisibility}" Command="{Binding Data.Tools.Ratings.ToggleLikesCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Rating'}" Visibility="{DynamicResource StarsVisibility}" ItemsSource="{x:Static vm:SongRatingsViewModel.StarChoices}" DisplayMemberPath="Label" ItemContainerStyle="{StaticResource RateItemStyle}" />
                 <Separator />
-                <MenuItem Header="Go to album" Command="{Binding ShowAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Edit tags…" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                <MenuItem Header="Open folder" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Go to album'}" Command="{Binding ShowAlbumCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Edit tags…'}" Command="{Binding Data.Tools.EditTagsCommand, Source={StaticResource Root}}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <MenuItem Header="{views:Phrase 'Open folder'}" Command="{Binding OpenFolderCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                 <Separator />
-                <MenuItem Header="Clear played" Command="{Binding ClearPlayedCommand}" />
-                <MenuItem Header="Clear queue" Command="{Binding ClearCommand}" />
+                <MenuItem Header="{views:Phrase 'Clear played'}" Command="{Binding ClearPlayedCommand}" />
+                <MenuItem Header="{views:Phrase 'Clear queue'}" Command="{Binding ClearCommand}" />
               </ContextMenu>
             </ListBox.ContextMenu>
             <ListBox.InputBindings>

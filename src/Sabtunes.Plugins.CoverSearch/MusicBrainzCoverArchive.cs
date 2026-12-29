@@ -12,7 +12,6 @@ public sealed partial class MusicBrainzCoverArchive : ICoverArchive, IDisposable
 {
     // MusicBrainz asks every app to say where its makers can be reached.
     private const string UserAgent = "Sabtunes/1.0 ( https://github.com/koseaishi/sabtunes )";
-    private const string UnreachableMessage = "The cover archive is busy or cannot be reached.";
     private const int MaximumResults = 24;
     private const int YearLength = 4;
     private const int Attempts = 4;
@@ -106,7 +105,7 @@ public sealed partial class MusicBrainzCoverArchive : ICoverArchive, IDisposable
         }
 
         var address = new Uri(SearchEndpoint, $"?fmt=json&limit={MaximumResults}&query={Uri.EscapeDataString(query)}");
-        var answer = await GetAsync(address, part: null, cancellationToken).ConfigureAwait(false) ?? throw new CoverArchiveException(UnreachableMessage);
+        var answer = await GetAsync(address, part: null, cancellationToken).ConfigureAwait(false) ?? throw new CoverArchiveException(CoverPhrase.Of("The cover archive is busy or cannot be reached."));
         try
         {
             using var json = JsonDocument.Parse(answer);
@@ -114,7 +113,7 @@ public sealed partial class MusicBrainzCoverArchive : ICoverArchive, IDisposable
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new CoverArchiveException("The cover archive gave an answer that makes no sense.", ex);
+            throw new CoverArchiveException(CoverPhrase.Of("The cover archive gave an answer that makes no sense."), ex);
         }
     }
 
@@ -163,7 +162,7 @@ public sealed partial class MusicBrainzCoverArchive : ICoverArchive, IDisposable
             || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             // The last one is the time limit running out, not the user stopping it.
-            throw new CoverArchiveException(UnreachableMessage, ex);
+            throw new CoverArchiveException(CoverPhrase.Of("The cover archive is busy or cannot be reached."), ex);
         }
     }
 

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Hotkeys;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Settings;
 
@@ -24,7 +25,7 @@ public sealed partial class HotkeysViewModel : ObservableObject
         _logger = logger;
         Groups = HotkeyCatalog.All
             .GroupBy(definition => definition.Group, definition => new HotkeyRowViewModel(definition))
-            .Select(group => new HotkeyGroup(group.Key, group.ToList()))
+            .Select(group => new HotkeyGroup(Phrase.Of(group.Key), group.ToList()))
             .ToList();
         _rows = Groups.SelectMany(group => group.Rows).ToList();
 
@@ -71,8 +72,8 @@ public sealed partial class HotkeysViewModel : ObservableObject
         if (previous is { } taken && taken != slot)
         {
             row.Notice = taken.Action == slot.Action
-                ? "Moved here from the other column."
-                : $"Taken from “{RowOf(taken).Title}”.";
+                ? Phrase.Of("Moved here from the other column.")
+                : Phrase.With("Taken from “{0}”.", RowOf(taken).Title);
         }
 
         await SaveAsync(row, () => _hotkeys.AssignAsync(slot, chord));
@@ -113,11 +114,11 @@ public sealed partial class HotkeysViewModel : ObservableObject
         // Windows sends these to Sabtunes already (SystemMediaSession); as hotkeys they would act twice.
         if (chord.Key is "MediaPlayPause" or "MediaNextTrack" or "MediaPreviousTrack")
         {
-            return "The media keys already work everywhere, so they need no hotkey.";
+            return Phrase.Of("The media keys already work everywhere, so they need no hotkey.");
         }
 
         return scope == HotkeyScope.Anywhere && !chord.IsUsableAnywhere
-            ? $"Other programs need {KeyChords.Describe(chord)} for typing and editing. Add Alt or Windows."
+            ? Phrase.With("Other programs need {0} for typing and editing. Add Alt or Windows.", KeyChords.Describe(chord))
             : null;
     }
 
@@ -129,7 +130,7 @@ public sealed partial class HotkeysViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            row.Notice = "This works until Sabtunes closes, but it could not be saved.";
+            row.Notice = Phrase.Of("This works until Sabtunes closes, but it could not be saved.");
             LogSaveFailed(ex);
         }
     }

@@ -91,9 +91,11 @@ public sealed partial class ConventionTests
         FilesWhere(text => text.Contains("Microsoft.Data.Sqlite", StringComparison.Ordinal), "src")
             .Where(path => !path.StartsWith("src/Sabtunes.Infrastructure/Data/", StringComparison.Ordinal)));
 
+    // XAML hands an IServiceProvider to every markup extension, whether it wants one or not.
     [Fact]
     public void Services_AreInjectedAndNotLookedUp() => AssertNone(
-        FilesWhere(text => ServiceLookup().IsMatch(text), "src").Where(path => !CompositionRoot().IsMatch(path)));
+        FilesWhere(text => ServiceLookup().IsMatch(text), "src")
+            .Where(path => !CompositionRoot().IsMatch(path) && !path.EndsWith("/PhraseExtension.cs", StringComparison.Ordinal)));
 
     [Fact]
     public void Regions_AreNotUsed() => AssertNone(FilesWhere(text => Region().IsMatch(text), "src", "tests"));

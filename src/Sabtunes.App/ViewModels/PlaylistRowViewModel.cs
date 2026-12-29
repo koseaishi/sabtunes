@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Artwork;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Domain;
@@ -27,8 +28,11 @@ public sealed partial class PlaylistRowViewModel : ObservableObject, IKeyedRow
         Duration = TimeFormat.Format(entry.Track.Duration);
         Plays = stats is { PlayCount: > 0 } ? stats.PlayCount.ToString(CultureInfo.InvariantCulture) : "";
         PlaysTip = stats is null
-            ? "Never played"
-            : string.Create(CultureInfo.CurrentCulture, $"Played {stats.PlayCount} times, last on {stats.LastPlayedUtc.ToLocalTime():d}");
+            ? Phrase.Of("Never played")
+            : Phrase.With(
+                "{0}, last on {1:d}",
+                Phrase.Count("Played {0:N0} time", "Played {0:N0} times", stats.PlayCount),
+                stats.LastPlayedUtc.ToLocalTime());
     }
 
     /// <summary>Creates the rows of a playlist.</summary>

@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Win32;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.Services;
 
@@ -8,8 +9,6 @@ namespace Sabtunes.App.Services;
 /// </summary>
 internal sealed class WpfPlaylistFiles : IPlaylistFiles
 {
-    private const string ImportFilter = "Playlists (*.m3u8;*.m3u)|*.m3u8;*.m3u|All files (*.*)|*.*";
-    private const string ExportFilter = "Playlist (*.m3u8)|*.m3u8";
     private const string Extension = ".m3u8";
 
     // Players read .m3u8 as UTF-8; the byte order mark keeps old ones from guessing the system code page.
@@ -17,7 +16,12 @@ internal sealed class WpfPlaylistFiles : IPlaylistFiles
 
     public IReadOnlyList<string> PickFilesToImport()
     {
-        var dialog = new OpenFileDialog { Filter = ImportFilter, Multiselect = true, Title = "Import playlists" };
+        var dialog = new OpenFileDialog
+        {
+            Filter = $"{Phrase.Of("Playlists")} (*.m3u8;*.m3u)|*.m3u8;*.m3u|{Phrase.Of("All files")} (*.*)|*.*",
+            Multiselect = true,
+            Title = Phrase.Of("Import playlists"),
+        };
         return dialog.ShowDialog() == true ? dialog.FileNames : [];
     }
 
@@ -27,10 +31,10 @@ internal sealed class WpfPlaylistFiles : IPlaylistFiles
         var safeName = new string(suggestedName.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
         var dialog = new SaveFileDialog
         {
-            Filter = ExportFilter,
+            Filter = $"{Phrase.Of("Playlists")} (*.m3u8)|*.m3u8",
             DefaultExt = Extension,
             FileName = safeName + Extension,
-            Title = "Export the playlist",
+            Title = Phrase.Of("Export the playlist"),
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }

@@ -46,13 +46,9 @@ internal static class ViewServiceCollectionExtensions
         services.AddTransient<ShownCoverViewModel>();
         services.AddTransient<SongTagsViewModel>();
         services.AddTransient<TagEditorViewModel>();
-        services.AddSingleton<AppearanceViewModel>();
-        services.AddSingleton<HotkeysViewModel>();
         services.AddSingleton<IHotkeyRegistrar, WindowsHotkeyRegistrar>();
         services.AddSingleton<GlobalHotkeys>();
         services.AddSingleton<WindowHotkeys>();
-        services.AddSingleton<LastFmViewModel>();
-        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<IToolWindows>(provider => new WpfToolWindows(
             provider.GetRequiredService<TagEditorViewModel>,
             provider.GetRequiredService<SettingsViewModel>,
@@ -69,7 +65,18 @@ internal static class ViewServiceCollectionExtensions
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
         services.AddSingleton<SystemMediaSession>();
-        return services.AddPluginViews().AddThemes();
+        return services.AddSettingsPages().AddPluginViews().AddThemes();
+    }
+
+    private static IServiceCollection AddSettingsPages(this IServiceCollection services)
+    {
+        services.AddSingleton<GeneralViewModel>();
+        services.AddSingleton<ImportViewModel>();
+        services.AddSingleton<AppearanceViewModel>();
+        services.AddSingleton<HotkeysViewModel>();
+        services.AddSingleton<LastFmViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        return services;
     }
 
     private static IServiceCollection AddPluginViews(this IServiceCollection services)
@@ -86,6 +93,7 @@ internal static class ViewServiceCollectionExtensions
     {
         services.AddSingleton<ThemeApplier>();
         services.AddSingleton<ThemeAutoSave>();
+        services.AddSingleton<PreferenceApplier>();
         services.AddSingleton<IThemeFiles, WpfThemeFiles>();
         services.AddTransient<ThemeStudioViewModel>();
         services.AddSingleton<ThemeStudioLauncher>();

@@ -42,6 +42,8 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
 
     public FakeSoundGraphStore SoundGraphs { get; } = new();
 
+    public FakeMusicBeePlaylists MusicBee { get; } = new();
+
     public FakeHotkeyRegistrar Hotkeys { get; } = new();
 
     public OffScreenPluginWindows PluginWindows { get; } = new();
@@ -134,6 +136,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         services.AddSingleton<IAudioEngine>(new FakeAudioEngine());
         services.AddSingleton<IAudioDecoder>(Decoder);
         services.AddSingleton<ISoundGraphStore>(SoundGraphs);
+        services.AddSingleton<IMusicBeePlaylists>(MusicBee);
         services.AddSingleton<IAudioFileSource>(Files);
         services.AddSingleton<ITagReader>(Tags);
         services.AddSingleton<IArtworkReader>(Artwork);

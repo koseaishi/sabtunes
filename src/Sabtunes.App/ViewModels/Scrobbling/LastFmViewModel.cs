@@ -1,7 +1,7 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.App.Services;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Scrobbling;
 
 namespace Sabtunes.App.ViewModels.Scrobbling;
@@ -11,9 +11,6 @@ namespace Sabtunes.App.ViewModels.Scrobbling;
 /// </summary>
 public sealed partial class LastFmViewModel : ObservableObject, IDisposable
 {
-    private const string ApproveHint = "Allow Sabtunes in the browser, then come back and press Finish.";
-    private const string NoBrowserHint = "The browser did not open.";
-
     // Where Last.fm hands out API keys.
     private static readonly Uri KeyPage = new("https://www.last.fm/api/account/create");
 
@@ -93,12 +90,9 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
         // The connection steps have their own messages.
         if (IsConnected && !IsAwaitingApproval)
         {
-            var waiting = status.WaitingCount switch
-            {
-                0 => "",
-                1 => "1 play is waiting to be sent.",
-                var count => string.Create(CultureInfo.CurrentCulture, $"{count:N0} plays are waiting to be sent."),
-            };
+            var waiting = status.WaitingCount == 0
+                ? ""
+                : Phrase.Count("{0:N0} play is waiting to be sent.", "{0:N0} plays are waiting to be sent.", status.WaitingCount);
             StatusText = string.Join(" ", new[] { status.Problem?.Message ?? "", waiting }.Where(text => text.Length > 0));
         }
     }
@@ -119,7 +113,7 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
         var token = await _client.GetTokenAsync(app, _closing.Token);
         _request = (app, token);
         IsAwaitingApproval = true;
-        StatusText = ApproveHint;
+        StatusText = Phrase.Of("Allow Sabtunes in the browser, then come back and press Finish.");
         ShowPage(_client.GetApprovalPage(app, token));
     });
 
@@ -168,7 +162,7 @@ public sealed partial class LastFmViewModel : ObservableObject, IDisposable
     {
         if (!_shell.OpenWebPage(page))
         {
-            StatusText = NoBrowserHint;
+            StatusText = Phrase.Of("The browser did not open.");
         }
     }
 

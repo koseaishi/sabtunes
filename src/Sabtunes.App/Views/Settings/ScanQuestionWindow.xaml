@@ -7,7 +7,7 @@
         xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ListeningViewModel}"
-        Title="Scan library"
+        Title="{views:Phrase 'Scan library'}"
         Width="440" SizeToContent="Height" ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
@@ -18,18 +18,18 @@
         FontSize="{DynamicResource BaseFontSize}">
   <StackPanel>
     <Border Height="{DynamicResource TitleBarHeight}" Background="{DynamicResource TitleBarBrush}">
-      <TextBlock Text="Scan library" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+      <TextBlock Text="{views:Phrase 'Scan library'}" Margin="14,0,0,0" VerticalAlignment="Center" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
     </Border>
     <StackPanel Margin="20,16,20,20">
-      <TextBlock Text="Also listen to your songs to find their moods?" FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
+      <TextBlock Text="{views:Phrase 'Also listen to your songs to find their moods?'}" FontWeight="{DynamicResource TitleFontWeight}" TextWrapping="Wrap" />
       <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SecondaryTextBrush}"
-                 Text="Auto-playlists use the moods and tags. Listening goes on in the background after the scan, and each song is heard only once." />
+                 Text="{views:Phrase 'Auto-playlists use the moods and tags. Listening goes on in the background after the scan, and each song is heard only once.'}" />
       <TextBlock Text="{Binding MissingSummary}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SecondaryTextBrush}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-        <Button Content="Cancel" IsCancel="True" Click="OnAnswered" Padding="14,5" />
-        <Button Content="Only scan" Command="{Binding ScanOnlyCommand}" Click="OnAnswered" Margin="8,0,0,0" Padding="14,5"
-                ToolTip="Also pauses listening until you scan with it or start Sabtunes again" />
-        <Button x:Name="ListenButton" Content="Scan and listen" IsDefault="True" Command="{Binding ScanAndListenCommand}" Click="OnAnswered" Margin="8,0,0,0" Padding="14,5" />
+        <Button Content="{views:Phrase 'Cancel'}" IsCancel="True" Click="OnAnswered" Padding="14,5" />
+        <Button Content="{views:Phrase 'Only scan'}" Command="{Binding ScanOnlyCommand}" Click="OnAnswered" Margin="8,0,0,0" Padding="14,5"
+                ToolTip="{views:Phrase 'Also stops listening to songs, if that is going on'}" />
+        <Button x:Name="ListenButton" Content="{views:Phrase 'Scan and listen'}" IsDefault="True" Command="{Binding ScanAndListenCommand}" Click="OnAnswered" Margin="8,0,0,0" Padding="14,5" />
       </StackPanel>
     </StackPanel>
   </StackPanel>

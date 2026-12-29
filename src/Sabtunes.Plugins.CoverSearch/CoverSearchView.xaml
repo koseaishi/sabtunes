@@ -28,22 +28,22 @@
         <ColumnDefinition />
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
-      <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="Artist"
-               AutomationProperties.Name="Artist" Margin="0,0,8,0" />
-      <TextBox Grid.Column="1" Text="{Binding Album, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="Album"
-               AutomationProperties.Name="Album" Margin="0,0,8,0" />
-      <Button Grid.Column="2" Content="Search" IsDefault="True" Command="{Binding SearchCommand}" Padding="16,5" />
+      <TextBox Text="{Binding Artist, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="{local:Phrase 'Artist'}"
+               AutomationProperties.Name="{local:Phrase 'Artist'}" Margin="0,0,8,0" />
+      <TextBox Grid.Column="1" Text="{Binding Album, UpdateSourceTrigger=PropertyChanged}" Style="{DynamicResource HintTextBoxStyle}" Tag="{local:Phrase 'Album'}"
+               AutomationProperties.Name="{local:Phrase 'Album'}" Margin="0,0,8,0" />
+      <Button Grid.Column="2" Content="{local:Phrase 'Search'}" IsDefault="True" Command="{Binding SearchCommand}" Padding="16,5" />
     </Grid>
 
     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-      <Button DockPanel.Dock="Right" Content="Use this cover" Command="{Binding UseCommand}" Padding="16,5" VerticalAlignment="Center" />
-      <Button DockPanel.Dock="Right" Content="Skip album" Command="{Binding SkipCommand}" Padding="16,5" Margin="8,0" VerticalAlignment="Center"
+      <Button DockPanel.Dock="Right" Content="{local:Phrase 'Use this cover'}" Command="{Binding UseCommand}" Padding="16,5" VerticalAlignment="Center" />
+      <Button DockPanel.Dock="Right" Content="{local:Phrase 'Skip album'}" Command="{Binding SkipCommand}" Padding="16,5" Margin="8,0" VerticalAlignment="Center"
               Visibility="{Binding HasMoreAlbums, Converter={StaticResource BoolToVisibility}}" />
       <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
         <DockPanel Visibility="{Binding CanAddToFolder, Converter={StaticResource BoolToVisibility}}">
           <CheckBox Style="{DynamicResource ToggleSwitchStyle}" IsChecked="{Binding AddsToFolder}"
-                    AutomationProperties.Name="Also save it in the album's folder" />
-          <TextBlock Text="Also save it in the album's folder" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    AutomationProperties.Name="{local:Phrase 'Also save it in the album\'s folder'}" />
+          <TextBlock Text="{local:Phrase 'Also save it in the album\'s folder'}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <TextBlock Text="{Binding FolderNote}" Style="{StaticResource OptionalTextStyle}" />
       </StackPanel>
@@ -61,16 +61,16 @@
             </Style.Triggers>
           </Style>
         </StackPanel.Style>
-        <Button Content="Try again" Command="{Binding RetryCommand}" Padding="12,3" />
+        <Button Content="{local:Phrase 'Try again'}" Command="{Binding RetryCommand}" Padding="12,3" />
         <Border Width="20" Height="20" CornerRadius="10" BorderThickness="1" Margin="8,0,0,0" VerticalAlignment="Center" Cursor="Help"
-                Background="Transparent" BorderBrush="{DynamicResource SecondaryTextBrush}" AutomationProperties.Name="What is going on?"
+                Background="Transparent" BorderBrush="{DynamicResource SecondaryTextBrush}" AutomationProperties.Name="{local:Phrase 'What is going on?'}"
                 ToolTipService.InitialShowDelay="0" ToolTipService.ShowDuration="60000">
           <Border.ToolTip>
             <ToolTip>
               <TextBlock MaxWidth="340" TextWrapping="Wrap">
-                <Run Text="Covers come from free online services (MusicBrainz and the Cover Art Archive) that are sometimes too busy to answer." />
+                <Run Text="{local:Phrase 'Covers come from free online services (MusicBrainz and the Cover Art Archive) that are sometimes too busy to answer.'}" />
                 <LineBreak />
-                <Run Text="It's probably not your music or Sabtunes. Try again in a moment, or check your internet connection." />
+                <Run Text="{local:Phrase 'It\'s probably not your music or Sabtunes. Try again in a moment, or check your internet connection.'}" />
               </TextBlock>
             </ToolTip>
           </Border.ToolTip>
@@ -120,7 +120,7 @@
               <Grid>
                 <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Padding="5,1" CornerRadius="3"
-                        Background="{DynamicResource MenuBackgroundBrush}" Opacity="0.9" ToolTip="The size of the picture you get, in pixels">
+                        Background="{DynamicResource MenuBackgroundBrush}" Opacity="0.9" ToolTip="{local:Phrase 'The size of the picture you get, in pixels'}">
                   <Border.Style>
                     <Style TargetType="Border">
                       <Style.Triggers>

@@ -13,7 +13,7 @@
   </UserControl.Resources>
 
   <Grid>
-    <Button x:Name="OpenButton" Content="&#xE9E9;" FontSize="14" ToolTip="View" Click="OnOpen" MouseRightButtonUp="OnOpen">
+    <Button x:Name="OpenButton" Content="&#xE9E9;" FontSize="14" ToolTip="{views:Phrase 'View'}" Click="OnOpen" MouseRightButtonUp="OnOpen">
       <Button.Style>
         <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
           <Style.Triggers>
@@ -35,12 +35,12 @@
         <StackPanel Width="280">
           <DockPanel Margin="0,0,0,8">
             <StackPanel x:Name="OnlyHere" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent" ToolTip="{Binding ScopeHint}">
-              <TextBlock Text="Only here" VerticalAlignment="Center" />
+              <TextBlock Text="{views:Phrase 'Only here'}" VerticalAlignment="Center" />
               <CheckBox Style="{StaticResource ToggleSwitchStyle}" Margin="10,0,0,0" VerticalAlignment="Center"
-                        AutomationProperties.Name="Only here" IsChecked="{Binding IsOwn, Mode=OneWay}" Command="{Binding ToggleOwnCommand}"
+                        AutomationProperties.Name="{views:Phrase 'Only here'}" IsChecked="{Binding IsOwn, Mode=OneWay}" Command="{Binding ToggleOwnCommand}"
                         views:RightClick.Command="{Binding ToggleOwnCommand}" />
             </StackPanel>
-            <TextBlock Text="Sort" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
+            <TextBlock Text="{views:Phrase 'Sort'}" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryTextBrush}" />
           </DockPanel>
           <ItemsControl x:Name="SortList" ItemsSource="{Binding SortChoices}" Margin="0,0,0,8">
             <ItemsControl.ItemsPanel>
@@ -69,23 +69,23 @@
 
           <DockPanel Margin="0,0,0,10" Visibility="{Binding IsPlaylist, Converter={StaticResource BoolToVisibility}}">
             <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" Margin="16,0,0,0" VerticalAlignment="Center"
-                      AutomationProperties.Name="Album view" IsChecked="{Binding View.ShowsAlbums, Mode=OneWay}" Command="{Binding ToggleAlbumsCommand}"
+                      AutomationProperties.Name="{views:Phrase 'Album view'}" IsChecked="{Binding View.ShowsAlbums, Mode=OneWay}" Command="{Binding ToggleAlbumsCommand}"
                       views:RightClick.Command="{Binding ToggleAlbumsCommand}" />
-            <TextBlock Text="Album view" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Text="{views:Phrase 'Album view'}" VerticalAlignment="Center" TextWrapping="Wrap" />
           </DockPanel>
 
           <StackPanel Visibility="{Binding CanHaveGroups, Converter={StaticResource BoolToVisibility}}">
             <DockPanel Margin="0,0,0,10">
               <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" Margin="16,0,0,0" VerticalAlignment="Center"
-                        AutomationProperties.Name="Group headers" IsChecked="{Binding View.ShowsGroups, Mode=OneWay}" Command="{Binding ToggleGroupsCommand}"
+                        AutomationProperties.Name="{views:Phrase 'Group headers'}" IsChecked="{Binding View.ShowsGroups, Mode=OneWay}" Command="{Binding ToggleGroupsCommand}"
                         views:RightClick.Command="{Binding ToggleGroupsCommand}" />
-              <TextBlock Text="Group headers" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Text="{views:Phrase 'Group headers'}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
             <DockPanel Margin="0,0,0,10" IsEnabled="{Binding View.ShowsGroups}">
               <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitchStyle}" Margin="16,0,0,0" VerticalAlignment="Center"
-                        AutomationProperties.Name="No headers when there are few albums" IsChecked="{Binding View.SkipsFewGroups, Mode=OneWay}" Command="{Binding ToggleFewGroupsCommand}"
+                        AutomationProperties.Name="{views:Phrase 'No headers when there are few albums'}" IsChecked="{Binding View.SkipsFewGroups, Mode=OneWay}" Command="{Binding ToggleFewGroupsCommand}"
                         views:RightClick.Command="{Binding ToggleFewGroupsCommand}" />
-              <TextBlock Text="No headers when there are few albums" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Text="{views:Phrase 'No headers when there are few albums'}" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
           </StackPanel>
         </StackPanel>

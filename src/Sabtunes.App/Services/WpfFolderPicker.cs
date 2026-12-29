@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.Services;
 
@@ -7,13 +8,11 @@ namespace Sabtunes.App.Services;
 /// </summary>
 internal sealed class WpfFolderPicker : IFolderPicker
 {
-    private const string DialogTitle = "Add music folders";
-
     public IReadOnlyList<string> PickFolders()
     {
         var dialog = new OpenFolderDialog
         {
-            Title = DialogTitle,
+            Title = Phrase.Of("Add music folders"),
             Multiselect = true,
         };
 

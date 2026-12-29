@@ -35,7 +35,7 @@ internal static class RowGlide
 
         var before = FindPlaces(list, e.OldValue as IReadOnlyList<IKeyedRow>);
         list.ItemsSource = e.NewValue as IReadOnlyList<IKeyedRow>;
-        if (before is not null && SystemParameters.ClientAreaAnimation)
+        if (before is not null && Motion.IsWanted((FrameworkElement)d))
         {
             // Normal priority runs before the next frame is drawn, so nobody sees the rows in their new places first.
             list.Dispatcher.BeginInvoke(DispatcherPriority.Normal, () => Glide(list, before));

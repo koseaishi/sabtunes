@@ -1,6 +1,6 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -20,7 +20,7 @@ public sealed partial class MissingFilesViewModel : ObservableObject
 
     public bool HasAny => Items.Count > 0;
 
-    public string Summary => string.Create(CultureInfo.CurrentCulture, $"{Items.Count} not in the library");
+    public string Summary => Phrase.With("{0:N0} not in the library", Items.Count);
 
     /// <summary>Follows the playlist. Without missing files the list closes.</summary>
     /// <param name="paths">The files.</param>

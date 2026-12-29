@@ -1,6 +1,7 @@
 <UserControl x:Class="Sabtunes.App.Views.SoundPicturePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Sabtunes.App.Views"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:Sabtunes.App.Controls"
@@ -34,11 +35,11 @@
 
   <DockPanel Background="{DynamicResource ToolbarBackgroundBrush}">
     <controls:ResizeEdge DockPanel.Dock="Top" Style="{StaticResource RowResizeThumbStyle}"
-                         DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted" ToolTip="Drag to resize" />
+                         DragDelta="OnResizeDragDelta" DragCompleted="OnResizeDragCompleted" ToolTip="{views:Phrase 'Drag to resize'}" />
 
     <DockPanel DockPanel.Dock="Top" Margin="12,4,6,4">
       <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="28" Height="26" FontSize="11"
-              Content="&#xE711;" ToolTip="Close the audio picture" Command="{Binding Sound.TogglePictureCommand}" />
+              Content="&#xE711;" ToolTip="{views:Phrase 'Close the audio picture'}" Command="{Binding Sound.TogglePictureCommand}" />
       <ItemsControl DockPanel.Dock="Right" Focusable="False" VerticalAlignment="Center" Margin="0,0,8,0"
                     ItemsSource="{Binding Sound.PictureColors}" ItemTemplate="{StaticResource OptionTemplate}"
                     ItemsPanel="{StaticResource OptionRow}" />
@@ -51,7 +52,7 @@
 
     <Grid Margin="12,0,12,8">
       <controls:SoundPicture x:Name="Picture"
-                             AutomationProperties.Name="Audio picture"
+                             AutomationProperties.Name="{views:Phrase 'Audio picture'}"
                              IsNew="{Binding Sound.IsNew}"
                              IsWaiting="{Binding Sound.IsWaiting}"
                              Spectrum="{Binding Sound.Spectrum}"

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Sabtunes.App.Views;
 
 namespace Sabtunes.App.Controls;
 
@@ -118,7 +119,7 @@ public sealed class GlidingSlider : Slider
 
     private void Follow()
     {
-        if (_isDraggingKnob || !IsLoaded || !IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (_isDraggingKnob || !IsLoaded || !IsVisible || !Motion.IsWanted(this))
         {
             StopGliding();
             Show(ValueShare);

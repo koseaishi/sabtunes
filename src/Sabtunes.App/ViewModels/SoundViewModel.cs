@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.Core.Application.Appearance;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Playback;
 using Sabtunes.Core.Application.Sound;
 
@@ -14,9 +15,6 @@ namespace Sabtunes.App.ViewModels;
 /// <remarks>How they look and whether they are shown is part of the theme, like the other panels.</remarks>
 public sealed partial class SoundViewModel : ObservableObject, IDisposable
 {
-    private const string NothingPlaying = "Nothing is playing";
-    private const string NotReadable = "This song could not be read";
-
     // The last song stays this long. A stored graph is there sooner, and takes its place without a flash of nothing.
     // While songs are skipped faster than this, it stays until that ends.
     private static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(150);
@@ -46,7 +44,7 @@ public sealed partial class SoundViewModel : ObservableObject, IDisposable
 
     /// <summary>What to say in place of a picture; empty while there is one.</summary>
     [ObservableProperty]
-    private string _pictureStatus = NothingPlaying;
+    private string _pictureStatus = Phrase.Of("Nothing is playing");
 
     public SoundViewModel(
         PlaybackService playback,
@@ -159,7 +157,7 @@ public sealed partial class SoundViewModel : ObservableObject, IDisposable
         _songChange = new CancellationTokenSource();
         if (_path is null)
         {
-            Clear(NothingPlaying);
+            Clear(Phrase.Of("Nothing is playing"));
             return;
         }
 
@@ -172,7 +170,7 @@ public sealed partial class SoundViewModel : ObservableObject, IDisposable
             var first = await Task.WhenAny(loading, Task.Delay(Patience, cancellationToken));
             if (first != loading && !cancellationToken.IsCancellationRequested)
             {
-                Clear("Reading the song…");
+                Clear(Phrase.Of("Reading the song…"));
             }
 
             found = await loading;
@@ -184,7 +182,7 @@ public sealed partial class SoundViewModel : ObservableObject, IDisposable
                 IsNew = found?.IsNew == true;
                 Waveform = found?.Graph.Waveform;
                 Spectrum = found?.Graph.Spectrum;
-                PictureStatus = found is null ? NotReadable : "";
+                PictureStatus = found is null ? Phrase.Of("This song could not be read") : "";
                 IsWaiting = false;
             }
         }

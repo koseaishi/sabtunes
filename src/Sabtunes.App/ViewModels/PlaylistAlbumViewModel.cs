@@ -1,5 +1,5 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -9,18 +9,16 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed class PlaylistAlbumViewModel : ObservableObject
 {
-    private const string UnknownAlbumTitle = "Unknown album";
-
     public PlaylistAlbumViewModel(AlbumSummary album, IReadOnlyList<PlaylistRowViewModel> rows, string groupName)
     {
         ArgumentNullException.ThrowIfNull(album);
 
         Key = album.Key;
-        Title = album.Title.Length > 0 ? album.Title : UnknownAlbumTitle;
+        Title = album.Title.Length > 0 ? album.Title : Phrase.Of("Unknown album");
         Artist = album.AlbumArtist;
         Rows = rows;
         GroupName = groupName;
-        var count = string.Create(CultureInfo.CurrentCulture, $"{rows.Count:N0} {(rows.Count == 1 ? "song" : "songs")}");
+        var count = Phrase.Count("{0:N0} song", "{0:N0} songs", rows.Count);
         SongCount = Artist.Length > 0 ? " · " + count : count;
     }
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -9,9 +10,6 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class AlbumTileViewModel : ObservableObject
 {
-    private const string UnknownAlbumTitle = "Unknown album";
-    private const string UnknownArtistName = "Unknown artist";
-
     // Whether the page marks it as played, as among the albums saved to listen to later. Set with each new album list.
     [ObservableProperty]
     private bool _isPlayed;
@@ -22,10 +20,10 @@ public sealed partial class AlbumTileViewModel : ObservableObject
 
         Album = album;
         AlbumId = album.Id;
-        Title = album.Title.Length > 0 ? album.Title : UnknownAlbumTitle;
+        Title = album.Title.Length > 0 ? album.Title : Phrase.Of("Unknown album");
         Thumbnail = new ThumbnailReference(thumbnailPath);
 
-        Artist = album.AlbumArtist.Length > 0 ? album.AlbumArtist : UnknownArtistName;
+        Artist = album.AlbumArtist.Length > 0 ? album.AlbumArtist : Phrase.Of("Unknown artist");
         YearSuffix = album.Year > 0 ? string.Create(CultureInfo.InvariantCulture, $" · {album.Year}") : "";
     }
 

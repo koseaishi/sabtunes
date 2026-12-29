@@ -35,6 +35,13 @@ Sabtunes draws its own UI chrome; stock Windows visuals are placeholders only.
 - Use `{Binding Mode=OneWay}` for read-only data; `OneTime` for values that never change (album title in a tile).
 - Watch the Output window for binding errors; a binding error is a bug.
 
+## Texts and languages
+
+- Texts are written in English where they are used and looked up when shown: `{views:Phrase 'Play next'}` in XAML, `Phrase.Of`, `Phrase.With` (values) and `Phrase.Count` (a number) in code. Pass them literals, so that `TranslationTests` finds them.
+- The translations are in `src/Sabtunes.Core/Application/Languages/phrases.*.json`, by English text. A plugin has files of its own. Japanese has one form for a number, Russian three.
+- Never keep a translated text in a static field, and never compare one or use it as a key: the language is only known after startup. Lists that are static hold the English text and translate it in a property.
+- Leave room: Russian is about a third longer than English.
+
 ## Threading in the UI
 
 - The UI thread owns all `DependencyObject`s. Do not create or modify them from background threads.

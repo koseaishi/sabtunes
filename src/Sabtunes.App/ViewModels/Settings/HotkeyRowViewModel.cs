@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Hotkeys;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Settings;
 
@@ -19,7 +20,7 @@ public sealed partial class HotkeyRowViewModel : ObservableObject
 
     public HotkeyRowViewModel(HotkeyDefinition definition)
     {
-        Title = definition.Title;
+        Title = Phrase.Of(definition.Title);
         Action = definition.Action;
         InApp = new HotkeySlotViewModel(new HotkeySlot(definition.Action, HotkeyScope.InApp));
         Anywhere = new HotkeySlotViewModel(new HotkeySlot(definition.Action, HotkeyScope.Anywhere));

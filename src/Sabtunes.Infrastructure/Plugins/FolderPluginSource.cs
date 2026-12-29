@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Plugins;
 using Sabtunes.Plugins;
 
@@ -60,7 +61,7 @@ internal sealed partial class FolderPluginSource : IPluginSource
     {
         if (!File.Exists(assemblyPath))
         {
-            throw new PluginLoadException($"{Path.GetFileName(assemblyPath)} is missing.");
+            throw new PluginLoadException(Phrase.With("{0} is missing.", Path.GetFileName(assemblyPath)));
         }
 
         try
@@ -70,11 +71,11 @@ internal sealed partial class FolderPluginSource : IPluginSource
                 .ToList();
             return types is [var type] && type.GetConstructor(Type.EmptyTypes) is not null
                 ? type
-                : throw new PluginLoadException($"{Path.GetFileName(assemblyPath)} does not hold exactly one plugin.");
+                : throw new PluginLoadException(Phrase.With("{0} does not hold exactly one plugin.", Path.GetFileName(assemblyPath)));
         }
         catch (Exception ex) when (ex is BadImageFormatException or IOException or TypeLoadException or ReflectionTypeLoadException)
         {
-            throw new PluginLoadException($"{Path.GetFileName(assemblyPath)} or a file it needs is missing or damaged.", ex);
+            throw new PluginLoadException(Phrase.With("{0} or a file it needs is missing or damaged.", Path.GetFileName(assemblyPath)), ex);
         }
     }
 

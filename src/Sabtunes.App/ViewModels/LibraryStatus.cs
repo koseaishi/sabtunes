@@ -1,4 +1,4 @@
-using System.Globalization;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Library;
 
 namespace Sabtunes.App.ViewModels;
@@ -8,14 +8,14 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 internal static class LibraryStatus
 {
-    public const string Loading = "Loading library…";
-    public const string LookingForChanges = "Scanning library…";
-    public const string ScanCancelled = "Scan cancelled";
-    public const string ReadingTags = "Scanning: reading tags";
-    public const string UpdatingArtwork = "Scanning: updating artwork";
-    public const string ReadingNames = "Scanning: reading artist names…";
+    public static string Loading => Phrase.Of("Loading library…");
+    public static string LookingForChanges => Phrase.Of("Scanning library…");
+    public static string ScanCancelled => Phrase.Of("Scan cancelled");
+    public static string ReadingTags => Phrase.Of("Scanning: reading tags");
+    public static string UpdatingArtwork => Phrase.Of("Scanning: updating artwork");
+    public static string ReadingNames => Phrase.Of("Scanning: reading artist names…");
 
-    private const string NoFolders = "Add a music folder in Settings";
+    private static string NoFolders => Phrase.Of("Add a music folder in Settings");
 
     /// <summary>Describes how many albums are shown.</summary>
     /// <param name="shown">The albums in the grid.</param>
@@ -31,25 +31,25 @@ internal static class LibraryStatus
 
         return shown == total
             ? CountAlbums(total)
-            : string.Create(CultureInfo.CurrentCulture, $"{shown:N0} of {total:N0} albums");
+            : Phrase.With("{0:N0} of {1:N0} albums", shown, total);
     }
 
     /// <summary>Counts albums.</summary>
     /// <param name="count">How many.</param>
     /// <returns>The number with the word for them.</returns>
     public static string CountAlbums(int count) =>
-        string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? "album" : "albums")}");
+        Phrase.Count("{0:N0} album", "{0:N0} albums", count);
 
     /// <summary>Counts artists.</summary>
     /// <param name="count">How many.</param>
     /// <returns>The number with the word for them.</returns>
     public static string CountArtists(int count) =>
-        string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? "artist" : "artists")}");
+        Phrase.Count("{0:N0} artist", "{0:N0} artists", count);
 
     /// <summary>Describes how far something is.</summary>
     /// <param name="activity">What is being done.</param>
     /// <param name="progress">How far it is.</param>
     /// <returns>The status line.</returns>
     public static string DescribeProgress(string activity, ScanProgress progress) =>
-        string.Create(CultureInfo.CurrentCulture, $"{activity}… {progress.Processed:N0} of {progress.Total:N0}");
+        Phrase.With("{0}… {1:N0} of {2:N0}", activity, progress.Processed, progress.Total);
 }

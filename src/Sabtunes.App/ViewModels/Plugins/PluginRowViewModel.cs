@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Plugins;
 
 namespace Sabtunes.App.ViewModels.Plugins;
@@ -31,9 +32,13 @@ public sealed partial class PluginRowViewModel : ObservableObject
         // All three live as long as the app, so the subscription is never removed.
         _menus.PageEntries.CollectionChanged += (_, _) => ShowActions();
         Id = manifest.Id;
-        Name = manifest.Name;
-        Description = manifest.Description;
-        Details = origin == PluginOrigin.BuiltIn ? $"Version {manifest.Version}" : $"Version {manifest.Version} · added by you";
+
+        // Those of the built-in plugins have translations.
+        Name = Phrase.Of(manifest.Name);
+        Description = Phrase.Of(manifest.Description);
+        Details = origin == PluginOrigin.BuiltIn
+            ? Phrase.With("Version {0}", manifest.Version)
+            : Phrase.With("Version {0} · added by you", manifest.Version);
     }
 
     public string Id { get; }

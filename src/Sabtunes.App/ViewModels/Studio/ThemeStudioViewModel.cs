@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Sabtunes.App.Services;
 using Sabtunes.Core.Application.Appearance;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Studio;
 
@@ -13,7 +14,6 @@ namespace Sabtunes.App.ViewModels.Studio;
 /// </summary>
 public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEditor, IDisposable
 {
-    private const string ThemesPageName = "Themes";
     private const string ThemesPageIcon = "\uE8F1";
     private static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(3);
 
@@ -95,7 +95,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
 
     public bool IsThemesPageVisible => !IsSearching && SelectedSection.IsThemesPage;
 
-    public string DrawerTitle => IsSearching ? "Search" : SelectedSection.Name;
+    public string DrawerTitle => IsSearching ? Phrase.Of("Search") : SelectedSection.Name;
 
     /// <summary>Gets the groups the drawer shows: the selected section's, or every match of the search.</summary>
     public IReadOnlyList<ParameterGroupViewModel> VisibleGroups => IsSearching ? Search(SearchText) : SelectedSection.Groups;
@@ -144,7 +144,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
     private void OpenSaveAs()
     {
         var name = _themes.Current.Name;
-        SaveAsName = IsBuiltInName(name) ? $"My {name}" : name;
+        SaveAsName = IsBuiltInName(name) ? Phrase.With("My {0}", name) : name;
         IsSaveAsOpen = true;
     }
 
@@ -174,13 +174,13 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
         }
         else
         {
-            ShowNotice($"\"{card.Name}\" could not be opened.");
+            ShowNotice(Phrase.With("\"{0}\" could not be opened.", card.Name));
             RefreshSavedThemes();
             return;
         }
 
         UpdateDirty();
-        ShowNotice($"Using \"{card.Name}\". Ctrl+Z goes back.");
+        ShowNotice(Phrase.With("Using \"{0}\". Ctrl+Z goes back.", card.Name));
     }
 
     [RelayCommand]
@@ -194,11 +194,11 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
         if (!card.IsConfirmingDelete)
         {
             card.IsConfirmingDelete = true;
-            ShowNotice($"Click Delete again to remove \"{card.Name}\".");
+            ShowNotice(Phrase.With("Click Delete again to remove \"{0}\".", card.Name));
             return;
         }
 
-        TryFileAction(() => _themes.DeleteSaved(card.Name), $"Deleted \"{card.Name}\". The theme in use is unchanged.");
+        TryFileAction(() => _themes.DeleteSaved(card.Name), Phrase.With("Deleted \"{0}\". The theme in use is unchanged.", card.Name));
         RefreshSavedThemes();
     }
 
@@ -214,11 +214,11 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
         {
             _baseline = _themes.Current;
             UpdateDirty();
-            ShowNotice($"Imported \"{_themes.Current.Name}\". Save it to keep it in your themes.");
+            ShowNotice(Phrase.With("Imported \"{0}\". Save it to keep it in your themes.", _themes.Current.Name));
         }
         else
         {
-            ShowNotice("That file is not a Sabtunes theme.");
+            ShowNotice(Phrase.Of("That file is not a Sabtunes theme."));
         }
     }
 
@@ -227,7 +227,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
     {
         if (_files.PickExportPath(_themes.Current.Name) is { } path)
         {
-            TryFileAction(() => _themes.Export(path), "Exported.");
+            TryFileAction(() => _themes.Export(path), Phrase.Of("Exported."));
         }
     }
 
@@ -235,7 +235,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
     private void ResetAll()
     {
         _themes.Use(Theme.Default.WithName(_themes.Current.Name));
-        ShowNotice("Everything is back to the defaults. Ctrl+Z goes back.");
+        ShowNotice(Phrase.Of("Everything is back to the defaults. Ctrl+Z goes back."));
     }
 
     [RelayCommand]
@@ -243,7 +243,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
 
     private void SaveUnder(string name)
     {
-        if (TryFileAction(() => _themes.SaveAs(name), $"Saved \"{name}\"."))
+        if (TryFileAction(() => _themes.SaveAs(name), Phrase.With("Saved \"{0}\".", name)))
         {
             _baseline = _themes.Current;
             UpdateDirty();
@@ -262,7 +262,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogThemeFileFailed(ex);
-            ShowNotice($"That did not work: {ex.Message}");
+            ShowNotice(Phrase.With("That did not work: {0}", ex.Message));
             return false;
         }
     }
@@ -315,12 +315,12 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
             var groups = ThemeCatalog.Parameters
                 .Where(parameter => parameter.Section == sectionName)
                 .GroupBy(parameter => parameter.Group)
-                .Select(group => new ParameterGroupViewModel(group.Key, group.Select(parameter => CreateEditor(parameter, theme)).ToList()))
+                .Select(group => new ParameterGroupViewModel(Phrase.Of(group.Key), group.Select(parameter => CreateEditor(parameter, theme)).ToList()))
                 .ToList();
-            sections.Add(new StudioSectionViewModel(sectionName, SectionIcons.GetValueOrDefault(sectionName, "\uE713"), groups));
+            sections.Add(new StudioSectionViewModel(Phrase.Of(sectionName), SectionIcons.GetValueOrDefault(sectionName, "\uE713"), groups));
         }
 
-        sections.Add(new StudioSectionViewModel(ThemesPageName, ThemesPageIcon, [], IsThemesPage: true));
+        sections.Add(new StudioSectionViewModel(Phrase.Of("Themes"), ThemesPageIcon, [], IsThemesPage: true));
         return sections;
     }
 
@@ -343,7 +343,7 @@ public sealed partial class ThemeStudioViewModel : ObservableObject, IThemeEdito
         var terms = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return _parameters
             .Where(parameter => terms.All(term => parameter.SearchText.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
-            .GroupBy(parameter => $"{parameter.Parameter.Section} · {parameter.Parameter.Group}")
+            .GroupBy(parameter => parameter.Headline)
             .Select(group => new ParameterGroupViewModel(group.Key, group.ToList()))
             .ToList();
     }

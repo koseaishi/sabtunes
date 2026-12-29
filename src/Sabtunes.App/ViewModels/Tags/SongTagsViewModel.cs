@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Tagging;
 using Sabtunes.Core.Domain;
 
@@ -76,7 +77,7 @@ public sealed partial class SongTagsViewModel : ObservableObject
 
     private void ShowHint() => Hint = Tags.Count > 0
         ? ""
-        : _paths.Count > 1 ? "No tag that all of these songs have." : "Nothing heard yet.";
+        : _paths.Count > 1 ? Phrase.Of("No tag that all of these songs have.") : Phrase.Of("Nothing heard yet.");
 
     // Can always run: the Enter key would save the music files otherwise.
     [RelayCommand(AllowConcurrentExecutions = true)]

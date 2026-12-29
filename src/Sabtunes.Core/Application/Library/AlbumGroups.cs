@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.Core.Application.Library;
@@ -12,10 +13,10 @@ public static class AlbumGroups
     public const string NumbersAndSymbols = "#";
 
     /// <summary>The group for names in scripts without a simple index letter, and kanji names whose reading is not known.</summary>
-    public const string Other = "Other";
+    public static string Other => Phrase.Of("Other");
 
     /// <summary>The group for albums without a year.</summary>
-    public const string UnknownYear = "Unknown year";
+    public static string UnknownYear => Phrase.Of("Unknown year");
 
     // The first hiragana of each row of the kana table (あかさたなはまやらわ), and where each row starts.
     private static readonly (char Start, string Row)[] KanaRows =

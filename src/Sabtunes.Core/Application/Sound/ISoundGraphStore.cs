@@ -34,6 +34,10 @@ public interface ISoundGraphStore
     /// <param name="paths">The audio files.</param>
     void Delete(IReadOnlyCollection<string> paths);
 
+    /// <summary>Deletes every graph but those of some files.</summary>
+    /// <param name="paths">The audio files whose graphs stay.</param>
+    void DeleteOthers(IReadOnlyCollection<string> paths);
+
     /// <summary>Finds out when <see cref="DeleteUnused"/> last went through all graphs.</summary>
     /// <returns>The time in UTC, or <see langword="null"/> if it never did.</returns>
     DateTime? FindLastCleanUp();

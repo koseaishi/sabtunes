@@ -461,7 +461,7 @@ public sealed class SoundPicture : FrameworkElement
     private void ShowPosition()
     {
         FollowPosition();
-        if (!IsVisible || !SystemParameters.ClientAreaAnimation)
+        if (!IsVisible || !Views.Motion.IsWanted(this))
         {
             _shown.Settle();
         }

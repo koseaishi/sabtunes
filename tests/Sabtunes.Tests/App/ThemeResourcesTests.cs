@@ -91,9 +91,14 @@ public sealed partial class ThemeResourcesTests
     [InlineData("Views/Settings/LastFmPage.xaml")]
     [InlineData("Views/Settings/HotkeysPage.xaml")]
     [InlineData("Views/Settings/AppearancePage.xaml")]
+    [InlineData("Views/Settings/GeneralPage.xaml")]
+    [InlineData("Views/Settings/SetupPage.xaml")]
+    [InlineData("Views/Settings/SetupWindow.xaml")]
     public void EveryDynamicResourceKey_IsProvidedByTheTheme(string relativePath)
     {
-        var provided = ThemeResources.All.Select(resource => resource.Key).ToHashSet(StringComparer.Ordinal);
+        var provided = ThemeResources.All.Select(resource => resource.Key)
+            .Concat([PreferenceApplier.LikesVisibilityKey, PreferenceApplier.StarsVisibilityKey])
+            .ToHashSet(StringComparer.Ordinal);
         var xaml = File.ReadAllText(Path.Join(AppSourceDirectory(), relativePath));
 
         var missing = DynamicResourceKey().Matches(xaml)

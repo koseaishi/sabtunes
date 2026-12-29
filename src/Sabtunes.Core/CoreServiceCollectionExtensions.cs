@@ -37,6 +37,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<SoundAnalysisService>();
         services.AddSingleton<SoundGraphExpiry>();
         services.AddSingleton<UpcomingSoundService>();
+        services.AddSingleton<LowStorageService>();
         services.AddSingleton<SongTagService>();
         services.AddSingleton<SongSoundService>();
         services.AddSingleton<SongRatingService>();
@@ -49,6 +50,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<ScrobbleService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<UserSettingsService>();
+        services.AddSingleton<PreferencesService>();
         services.AddSingleton<HotkeyService>();
         services.AddSingleton<PluginService>();
         return services;

@@ -9,9 +9,6 @@ namespace Sabtunes.Plugins.CoverSearch;
 /// </summary>
 public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
 {
-    private const string SearchingStatus = "Searching…";
-    private const string NothingFoundStatus = "No covers found. Try fewer words, or only the album's name.";
-
     // Kind to a free service, and enough to fill the window quickly.
     private const int ParallelDownloads = 4;
 
@@ -31,6 +28,9 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
     private readonly CancellationToken _closed;
     private CancellationTokenSource? _search;
     private int _albumIndex;
+
+    // Whether the status still says so.
+    private bool _tellsOfSearch;
 
     [ObservableProperty]
     private string _artist = "";
@@ -111,7 +111,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
         var album = _albums[index];
         Artist = album.Artist;
         Album = album.Title;
-        Heading = _albums.Count > 1 ? $"Album {index + 1} of {_albums.Count}: {album.Title}" : "";
+        Heading = _albums.Count > 1 ? CoverPhrase.With("Album {0} of {1}: {2}", index + 1, _albums.Count, album.Title) : "";
 
         // Off until the folder has been looked at.
         CanAddToFolder = false;
@@ -147,7 +147,8 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
         _search = search;
         Covers.Clear();
         SelectedCover = null;
-        StatusText = SearchingStatus;
+        StatusText = CoverPhrase.Of("Searching…");
+        _tellsOfSearch = true;
         try
         {
             var found = await _archive.SearchAsync(Artist, Album, search.Token);
@@ -249,7 +250,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
     private async Task ShowOutcomeAsync(IReadOnlyList<Task<string>> previews)
     {
         var problem = (await Task.WhenAll(previews)).FirstOrDefault(text => text.Length > 0) ?? "";
-        if (StatusText != SearchingStatus)
+        if (!_tellsOfSearch)
         {
             // It is about a cover picked in the meantime: being saved, or why that failed.
             return;
@@ -261,10 +262,14 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StatusText = Covers.Count == 0 ? NothingFoundStatus : "";
+        StatusText = Covers.Count == 0 ? CoverPhrase.Of("No covers found. Try fewer words, or only the album's name.") : "";
     }
 
-    partial void OnStatusTextChanged(string value) => RetryCommand = null;
+    partial void OnStatusTextChanged(string value)
+    {
+        RetryCommand = null;
+        _tellsOfSearch = false;
+    }
 
     private void ShowProblem(string problem, IAsyncRelayCommand retry)
     {
@@ -285,7 +290,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StatusText = "Downloading the cover…";
+        StatusText = CoverPhrase.Of("Downloading the cover…");
         IsSaving = true;
         var isDone = false;
         try
@@ -298,7 +303,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            StatusText = $"The cover could not be saved: {ex.Message}";
+            StatusText = CoverPhrase.With("The cover could not be saved: {0}", ex.Message);
         }
         catch (OperationCanceledException)
         {
@@ -321,7 +326,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
         var picture = await _archive.DownloadAsync(cover, CoverSize.Full, _closed);
         if (picture is null || await Task.Run(() => Pictures.Decode(picture, CheckDecodeWidth), _closed) is null)
         {
-            StatusText = "This cover could not be downloaded. Try another one.";
+            StatusText = CoverPhrase.Of("This cover could not be downloaded. Try another one.");
             return false;
         }
 
@@ -331,7 +336,7 @@ public sealed partial class CoverSearchViewModel : ObservableObject, IDisposable
         await _library.SetAlbumCoverAsync(album.Tracks, path);
         if (isMissingFromFolder)
         {
-            StatusText = "Sabtunes shows the cover now, but it could not be saved in the album's folder.";
+            StatusText = CoverPhrase.Of("Sabtunes shows the cover now, but it could not be saved in the album's folder.");
             CanAddToFolder = false;
         }
 

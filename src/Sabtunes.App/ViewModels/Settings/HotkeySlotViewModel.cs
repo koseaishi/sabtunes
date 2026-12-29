@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Hotkeys;
+using Sabtunes.Core.Application.Languages;
 
 namespace Sabtunes.App.ViewModels.Settings;
 
@@ -8,7 +9,6 @@ namespace Sabtunes.App.ViewModels.Settings;
 /// </summary>
 public sealed partial class HotkeySlotViewModel : ObservableObject
 {
-    private const string Waiting = "Press keys…";
     private const string Empty = "–";
 
     [ObservableProperty]
@@ -27,5 +27,5 @@ public sealed partial class HotkeySlotViewModel : ObservableObject
     public HotkeySlot Slot { get; }
 
     /// <summary>Gets what the button says.</summary>
-    public string Label => IsWaiting ? Waiting : Keys ?? Empty;
+    public string Label => IsWaiting ? Phrase.Of("Press keys…") : Keys ?? Empty;
 }

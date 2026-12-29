@@ -42,6 +42,22 @@ public sealed class SoundGraphStoreTests : IDisposable
     }
 
     [Fact]
+    public void DeleteOthers_KeepsTheSongsNamed_AlsoWhileTheyAreWritten()
+    {
+        var graph = CreateGraph();
+        _store.Save(Song, Stamp, graph);
+        _store.Save("other", Stamp, graph);
+        var written = _store.GetGraphPath(Song) + ".tmp";
+        File.WriteAllBytes(written, []);
+
+        _store.DeleteOthers([Song.ToLowerInvariant()]);
+
+        Assert.True(_store.Contains(Song, Stamp));
+        Assert.True(File.Exists(written));
+        Assert.False(_store.Contains("other", Stamp));
+    }
+
+    [Fact]
     public void Save_FourMinutes_StaysFarBelowAMegabyte()
     {
         _store.Save(Song, Stamp, CreateGraph());

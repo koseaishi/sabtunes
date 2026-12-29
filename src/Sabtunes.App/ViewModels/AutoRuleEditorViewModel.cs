@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -102,7 +103,7 @@ public sealed partial class AutoRuleEditorViewModel : ObservableObject
     public bool HasRemovedSongs => RemovedCount > 0;
 
     public string RemovedSummary =>
-        string.Create(CultureInfo.CurrentCulture, $"{RemovedCount:N0} {(RemovedCount == 1 ? "song" : "songs")} taken out");
+        Phrase.Count("{0:N0} song taken out", "{0:N0} songs taken out", RemovedCount);
 
     /// <summary>Fills the fields from a rule.</summary>
     /// <param name="rule">The rule.</param>

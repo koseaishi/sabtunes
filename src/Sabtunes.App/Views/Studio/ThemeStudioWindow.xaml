@@ -10,7 +10,7 @@
         xmlns:appearance="clr-namespace:Sabtunes.Core.Application.Appearance;assembly=Sabtunes.Core"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=studio:ThemeStudioViewModel}"
-        Title="Theme Studio"
+        Title="{views:Phrase 'Theme Studio'}"
         Width="660" Height="880" MinWidth="560" MinHeight="480"
         ShowInTaskbar="False"
         WindowStartupLocation="Manual"
@@ -41,7 +41,7 @@
       <!-- Editors, picked by the parameter's type -->
       <DataTemplate DataType="{x:Type studio:ColorParameterViewModel}">
         <StackPanel Orientation="Horizontal">
-          <ToggleButton x:Name="Swatch" IsChecked="{Binding IsPickerOpen}" ToolTip="Open the colour picker"
+          <ToggleButton x:Name="Swatch" IsChecked="{Binding IsPickerOpen}" ToolTip="{views:Phrase 'Open the colour picker'}"
                         Background="{Binding Color, Converter={StaticResource ColorToBrush}}">
             <ToggleButton.Style>
               <!-- While the picker is open a click outside closes it; the swatch must not reopen it on the same click. -->
@@ -56,14 +56,14 @@
           </ToggleButton>
           <TextBox Width="112" Margin="8,0,0,0" FontFamily="Consolas" VerticalContentAlignment="Center"
                    Text="{Binding Hex, UpdateSourceTrigger=PropertyChanged}" LostKeyboardFocus="OnHexLostFocus"
-                   ToolTip="Hex (#RRGGBB or #AARRGGBB) or rgb(r, g, b)" />
+                   ToolTip="{views:Phrase 'Hex (#RRGGBB or #AARRGGBB) or rgb(r, g, b)'}" />
           <Popup IsOpen="{Binding IsPickerOpen}" StaysOpen="False" PlacementTarget="{Binding ElementName=Swatch}"
                  Placement="Bottom" VerticalOffset="6" AllowsTransparency="True" PopupAnimation="Fade">
             <Border Background="{DynamicResource StudioCardHighBrush}" BorderBrush="{DynamicResource SeparatorBrush}"
                     BorderThickness="1" CornerRadius="12" Padding="14">
               <StackPanel Width="256">
                 <controls:ColorPicker SelectedColor="{Binding Color, Converter={StaticResource ThemeColorToColor}}" />
-                <TextBlock Text="THEME COLOURS" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,14,0,6" />
+                <TextBlock Text="{views:Phrase 'THEME COLOURS'}" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,14,0,6" />
                 <ItemsControl ItemsSource="{Binding Palette.ThemeColors}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -79,8 +79,8 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="RECENT" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,8,0,6" />
-                <TextBlock Text="Colours you pick show up here." Foreground="{DynamicResource SecondaryTextBrush}"
+                <TextBlock Text="{views:Phrase 'RECENT'}" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,8,0,6" />
+                <TextBlock Text="{views:Phrase 'Colours you pick show up here.'}" Foreground="{DynamicResource SecondaryTextBrush}"
                            Visibility="{Binding Palette.RecentColors.Count, Converter={StaticResource ZeroToVisibleConverter}}" />
                 <ItemsControl ItemsSource="{Binding Palette.RecentColors}">
                   <ItemsControl.ItemsPanel>
@@ -116,7 +116,7 @@
           <controls:ScrubNumberBox Grid.Column="1" Margin="10,0,0,0"
                                    Value="{Binding Number}" Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
                                    Step="{Binding Step}" Unit="{Binding Unit}"
-                                   ToolTip="Drag left or right (Shift: faster, Ctrl: finer), or click to type" />
+                                   ToolTip="{views:Phrase 'Drag left or right (Shift: faster, Ctrl: finer), or click to type'}" />
         </Grid>
       </DataTemplate>
 
@@ -189,7 +189,7 @@
           </TextBlock>
           <ContentControl Grid.Column="1" Content="{Binding}" Focusable="False" VerticalAlignment="Center" />
           <Button Grid.Column="2" Style="{StaticResource StudioMiniButtonStyle}" Content="&#xE7A7;"
-                  ToolTip="Back to the default" Command="{Binding ResetCommand}"
+                  ToolTip="{views:Phrase 'Back to the default'}" Command="{Binding ResetCommand}"
                   Visibility="{Binding IsModified, Converter={StaticResource BoolToVisibility}}" />
           <Border Grid.Column="3" Style="{StaticResource TipBadgeStyle}" ToolTip="{Binding Tip}"
                   Visibility="{Binding HasTip, Converter={StaticResource BoolToVisibility}}">
@@ -214,7 +214,7 @@
         <Grid Width="236" Margin="0,0,10,10">
           <Button Style="{StaticResource ThemeCardButtonStyle}"
                   Command="{Binding DataContext.UseThemeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                  CommandParameter="{Binding}" ToolTip="Use this theme">
+                  CommandParameter="{Binding}" ToolTip="{views:Phrase 'Use this theme'}">
             <StackPanel>
               <Border Height="58" CornerRadius="8" Background="{Binding Background, Converter={StaticResource ColorToBrush}}" Padding="12,8">
                 <StackPanel>
@@ -239,7 +239,7 @@
           </Button>
           <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Padding="8,2"
                   Command="{Binding DataContext.DeleteThemeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                  CommandParameter="{Binding}" ToolTip="Delete this saved theme">
+                  CommandParameter="{Binding}" ToolTip="{views:Phrase 'Delete this saved theme'}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Content" Value="✕" />
@@ -248,7 +248,7 @@
                     <Setter Property="Visibility" Value="Collapsed" />
                   </DataTrigger>
                   <DataTrigger Binding="{Binding IsConfirmingDelete}" Value="True">
-                    <Setter Property="Content" Value="Delete" />
+                    <Setter Property="Content" Value="{views:Phrase 'Delete'}" />
                     <Setter Property="Background" Value="{DynamicResource CloseHoverBrush}" />
                     <Setter Property="Foreground" Value="White" />
                   </DataTrigger>
@@ -271,25 +271,25 @@
 
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0"
                     shell:WindowChrome.IsHitTestVisibleInChrome="True">
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE7A7;" ToolTip="Undo  (Ctrl+Z)" Command="{Binding UndoCommand}" />
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE7A6;" ToolTip="Redo  (Ctrl+Y)" Command="{Binding RedoCommand}" />
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE7A7;" ToolTip="{views:Phrase 'Undo  (Ctrl+Z)'}" Command="{Binding UndoCommand}" />
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE7A6;" ToolTip="{views:Phrase 'Redo  (Ctrl+Y)'}" Command="{Binding RedoCommand}" />
           <Border Style="{StaticResource StudioTopSeparatorStyle}" />
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE74E;" ToolTip="Save  (Ctrl+S)" Command="{Binding SaveCommand}" />
-          <Button x:Name="SaveAsButton" Style="{StaticResource StudioTopButtonStyle}" Content="&#xE792;" ToolTip="Save as a new theme…"
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE74E;" ToolTip="{views:Phrase 'Save  (Ctrl+S)'}" Command="{Binding SaveCommand}" />
+          <Button x:Name="SaveAsButton" Style="{StaticResource StudioTopButtonStyle}" Content="&#xE792;" ToolTip="{views:Phrase 'Save as a new theme…'}"
                   Command="{Binding OpenSaveAsCommand}" />
           <Border Style="{StaticResource StudioTopSeparatorStyle}" />
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE8B5;" ToolTip="Import a theme file…" Command="{Binding ImportCommand}" />
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xEDE1;" ToolTip="Export this theme to a file…" Command="{Binding ExportCommand}" />
-          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE72C;" ToolTip="Reset everything to the defaults" Command="{Binding ResetAllCommand}" />
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE8B5;" ToolTip="{views:Phrase 'Import a theme file…'}" Command="{Binding ImportCommand}" />
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xEDE1;" ToolTip="{views:Phrase 'Export this theme to a file…'}" Command="{Binding ExportCommand}" />
+          <Button Style="{StaticResource StudioTopButtonStyle}" Content="&#xE72C;" ToolTip="{views:Phrase 'Reset everything to the defaults'}" Command="{Binding ResetAllCommand}" />
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,8,0">
-          <TextBlock Text="THEME STUDIO" FontWeight="Heavy" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{views:Phrase 'THEME STUDIO'}" FontWeight="Heavy" FontSize="12" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
           <Border Style="{StaticResource StudioTopSeparatorStyle}" Margin="12,0" />
           <TextBlock Text="{Binding ThemeName}" FontWeight="SemiBold" Foreground="{DynamicResource StudioCreamBrush}"
-                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" ToolTip="The theme in use" />
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" ToolTip="{views:Phrase 'The theme in use'}" />
           <Ellipse Width="7" Height="7" Margin="6,1,0,0" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"
-                   ToolTip="Changed since it was last saved"
+                   ToolTip="{views:Phrase 'Changed since it was last saved'}"
                    Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
       </DockPanel>
@@ -302,18 +302,18 @@
       <Border Width="300" Background="{DynamicResource StudioCardHighBrush}" BorderBrush="{DynamicResource SeparatorBrush}"
               BorderThickness="1" CornerRadius="12" Padding="14">
         <StackPanel>
-          <TextBlock Text="SAVE AS" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,0,0,8" />
+          <TextBlock Text="{views:Phrase 'SAVE AS'}" Style="{StaticResource StudioSectionTitleStyle}" Margin="0,0,0,8" />
           <TextBox x:Name="SaveAsNameBox" Text="{Binding SaveAsName, UpdateSourceTrigger=PropertyChanged}">
             <TextBox.InputBindings>
               <KeyBinding Key="Enter" Command="{Binding ConfirmSaveAsCommand}" />
               <KeyBinding Key="Escape" Command="{Binding CancelSaveAsCommand}" />
             </TextBox.InputBindings>
           </TextBox>
-          <TextBlock Text="Built-in theme names are taken; pick your own." Margin="0,6,0,0" TextWrapping="Wrap"
+          <TextBlock Text="{views:Phrase 'Built-in theme names are taken; pick your own.'}" Margin="0,6,0,0" TextWrapping="Wrap"
                      Foreground="{DynamicResource SecondaryTextBrush}" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="Cancel" Command="{Binding CancelSaveAsCommand}" />
-            <Button Content="Save" Margin="8,0,0,0" Style="{StaticResource StudioPrimaryButtonStyle}" Command="{Binding ConfirmSaveAsCommand}" />
+            <Button Content="{views:Phrase 'Cancel'}" Command="{Binding CancelSaveAsCommand}" />
+            <Button Content="{views:Phrase 'Save'}" Margin="8,0,0,0" Style="{StaticResource StudioPrimaryButtonStyle}" Command="{Binding ConfirmSaveAsCommand}" />
           </StackPanel>
         </StackPanel>
       </Border>
@@ -340,7 +340,7 @@
     <DockPanel Background="{DynamicResource PanelBackgroundBrush}">
       <DockPanel DockPanel.Dock="Top" Margin="18,14,14,8">
         <TextBox x:Name="FindBox" DockPanel.Dock="Right" Width="210" Style="{StaticResource SearchBoxStyle}"
-                 Tag="Find a setting  (Ctrl+F)" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                 Tag="{views:Phrase 'Find a setting  (Ctrl+F)'}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
           <TextBox.InputBindings>
             <KeyBinding Key="Escape" Command="{Binding ClearSearchCommand}" />
           </TextBox.InputBindings>
@@ -378,7 +378,7 @@
           </controls:SmoothScrollViewer.Style>
           <StackPanel>
             <ItemsControl ItemsSource="{Binding VisibleGroups}" ItemTemplate="{StaticResource GroupTemplate}" Focusable="False" />
-            <TextBlock Text="No setting matches that." Margin="6,8" Foreground="{DynamicResource SecondaryTextBrush}"
+            <TextBlock Text="{views:Phrase 'No setting matches that.'}" Margin="6,8" Foreground="{DynamicResource SecondaryTextBrush}"
                        Visibility="{Binding VisibleGroups.Count, Converter={StaticResource ZeroToVisibleConverter}}" />
           </StackPanel>
         </controls:SmoothScrollViewer>
@@ -388,7 +388,7 @@
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18,0,8,12"
                       Visibility="{Binding IsThemesPageVisible, Converter={StaticResource BoolToVisibility}}">
           <StackPanel>
-            <TextBlock Text="BUILT IN" Style="{StaticResource StudioSectionTitleStyle}" />
+            <TextBlock Text="{views:Phrase 'BUILT IN'}" Style="{StaticResource StudioSectionTitleStyle}" />
             <ItemsControl ItemsSource="{Binding BuiltInThemes}" ItemTemplate="{StaticResource ThemeCardTemplate}" Focusable="False">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -397,8 +397,8 @@
               </ItemsControl.ItemsPanel>
             </ItemsControl>
 
-            <TextBlock Text="YOUR THEMES" Style="{StaticResource StudioSectionTitleStyle}" Margin="2,14,0,10" />
-            <TextBlock Text="Nothing saved yet. Press Save (Ctrl+S) to keep the theme you are making here."
+            <TextBlock Text="{views:Phrase 'YOUR THEMES'}" Style="{StaticResource StudioSectionTitleStyle}" Margin="2,14,0,10" />
+            <TextBlock Text="{views:Phrase 'Nothing saved yet. Press Save (Ctrl+S) to keep the theme you are making here.'}"
                        Margin="2,0,0,12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
                        Visibility="{Binding SavedThemes.Count, Converter={StaticResource ZeroToVisibleConverter}}" />
             <ItemsControl ItemsSource="{Binding SavedThemes}" ItemTemplate="{StaticResource ThemeCardTemplate}" Focusable="False">
@@ -410,13 +410,13 @@
             </ItemsControl>
 
             <WrapPanel Margin="0,10,0,0">
-              <Button Content="Save as…" Command="{Binding OpenSaveAsCommand}" Style="{StaticResource StudioPrimaryButtonStyle}" Margin="0,0,8,8" />
-              <Button Content="Import…" Command="{Binding ImportCommand}" Margin="0,0,8,8" />
-              <Button Content="Export…" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
-              <Button Content="Open themes folder" Command="{Binding OpenThemesFolderCommand}" Margin="0,0,8,8" />
+              <Button Content="{views:Phrase 'Save as…'}" Command="{Binding OpenSaveAsCommand}" Style="{StaticResource StudioPrimaryButtonStyle}" Margin="0,0,8,8" />
+              <Button Content="{views:Phrase 'Import…'}" Command="{Binding ImportCommand}" Margin="0,0,8,8" />
+              <Button Content="{views:Phrase 'Export…'}" Command="{Binding ExportCommand}" Margin="0,0,8,8" />
+              <Button Content="{views:Phrase 'Open themes folder'}" Command="{Binding OpenThemesFolderCommand}" Margin="0,0,8,8" />
             </WrapPanel>
             <TextBlock Margin="2,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
-                       Text="Themes are small JSON files. Share one by exporting it; import a file someone sent you to try it. Every change is live and Ctrl+Z steps back through them." />
+                       Text="{views:Phrase 'Themes are small JSON files. Share one by exporting it; import a file someone sent you to try it. Every change is live and Ctrl+Z steps back through them.'}" />
           </StackPanel>
         </controls:SmoothScrollViewer>
       </Grid>

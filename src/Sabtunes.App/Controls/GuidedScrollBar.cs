@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Sabtunes.App.Views;
 
 namespace Sabtunes.App.Controls;
 
@@ -179,7 +180,7 @@ public sealed class GuidedScrollBar : ScrollBar
 
         _isShown = isShown;
         IsHitTestVisible = isShown;
-        var duration = !IsLoaded || !SystemParameters.ClientAreaAnimation ? TimeSpan.Zero : isShown ? AppearDuration : DisappearDuration;
+        var duration = !IsLoaded || !Motion.IsWanted(this) ? TimeSpan.Zero : isShown ? AppearDuration : DisappearDuration;
         BeginAnimation(OpacityProperty, new DoubleAnimation(isShown ? 1 : 0, duration));
     }
 }

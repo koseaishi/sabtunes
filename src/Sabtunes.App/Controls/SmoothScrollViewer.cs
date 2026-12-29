@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Sabtunes.App.Views;
 
 namespace Sabtunes.App.Controls;
 
@@ -99,6 +100,13 @@ public class SmoothScrollViewer : ScrollViewer
         }
 
         _glide.Target = Math.Clamp(target, 0, ScrollableHeight);
+        if (Motion.IsReduced(this))
+        {
+            StopGliding();
+            ScrollToVerticalOffset(_glide.Target);
+            return;
+        }
+
         if (IsGliding || _glide.IsFinished)
         {
             return;

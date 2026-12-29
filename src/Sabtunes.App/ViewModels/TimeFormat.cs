@@ -1,4 +1,5 @@
 using System.Globalization;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -24,8 +25,8 @@ internal static class TimeFormat
     {
         var minutes = (long)Math.Round(Math.Max(0, time.TotalMinutes));
         return minutes >= 60
-            ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60} h {minutes % 60} min")
-            : string.Create(CultureInfo.InvariantCulture, $"{minutes} min");
+            ? Phrase.With("{0} h {1} min", minutes / 60, minutes % 60)
+            : Phrase.With("{0} min", minutes);
     }
 
     public static string FormatSeconds(double seconds) =>
@@ -37,6 +38,6 @@ internal static class TimeFormat
     public static string DescribeSongs(IReadOnlyCollection<Track> tracks)
     {
         var length = TimeSpan.FromTicks(tracks.Sum(track => track.Duration.Ticks));
-        return string.Create(CultureInfo.CurrentCulture, $"{tracks.Count} {(tracks.Count == 1 ? "song" : "songs")} · {FormatLong(length)}");
+        return $"{Phrase.Count("{0:N0} song", "{0:N0} songs", tracks.Count)} · {FormatLong(length)}";
     }
 }

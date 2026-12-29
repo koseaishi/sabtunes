@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Sabtunes.Core.Application.Languages;
 using Sabtunes.Core.Application.Settings;
 using Sabtunes.Plugins;
 
@@ -11,8 +12,6 @@ namespace Sabtunes.Core.Application.Plugins;
 /// <remarks>UI-thread-affine: call it there. Plugins start and stop on the UI thread.</remarks>
 public sealed partial class PluginService : IDisposable
 {
-    private const string OtherVersionProblem = "Made for another version of Sabtunes.";
-
     private readonly IPluginSource _source;
     private readonly IPluginHostFactory _hosts;
     private readonly UserSettingsService _settings;
@@ -109,7 +108,7 @@ public sealed partial class PluginService : IDisposable
         if (plugin.Manifest.ApiVersion != PluginApi.Version)
         {
             LogOtherVersion(id, plugin.Manifest.ApiVersion, PluginApi.Version);
-            SetState(id, isRunning: false, OtherVersionProblem);
+            SetState(id, isRunning: false, Phrase.Of("Made for another version of Sabtunes."));
             return;
         }
 
@@ -129,7 +128,7 @@ public sealed partial class PluginService : IDisposable
         {
             // A boundary: this is other people's code, and it can fail in any way.
             LogStartFailed(ex, id);
-            SetState(id, isRunning: false, $"Could not start: {ex.Message}");
+            SetState(id, isRunning: false, Phrase.With("Could not start: {0}", ex.Message));
             return;
         }
 

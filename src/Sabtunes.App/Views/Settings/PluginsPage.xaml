@@ -13,8 +13,8 @@
 
   <StackPanel>
     <TextBlock TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource SecondaryTextBrush}"
-               Text="Plugins add things Sabtunes does not do by itself. Each one is off until you turn it on." />
-    <TextBlock Text="None installed yet." Margin="0,0,0,12"
+               Text="{views:Phrase 'Plugins add things Sabtunes does not do by itself. Each one is off until you turn it on.'}" />
+    <TextBlock Text="{views:Phrase 'None installed yet.'}" Margin="0,0,0,12"
                Visibility="{Binding Rows.Count, Converter={StaticResource ZeroToVisible}}" />
 
     <ItemsControl x:Name="PluginList" ItemsSource="{Binding Rows}" Focusable="False">
@@ -59,9 +59,9 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <TextBlock Text="Your own plugins" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,16,0,8" />
+    <TextBlock Text="{views:Phrase 'Your own plugins'}" FontWeight="{DynamicResource TitleFontWeight}" Margin="0,16,0,8" />
     <TextBlock TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-               Text="Put a plugin's folder in the plugins folder and start Sabtunes again. A plugin can do anything a program on your computer can, so only add ones you trust." />
-    <Button Content="Open plugins folder" HorizontalAlignment="Left" Command="{Binding OpenFolderCommand}" />
+               Text="{views:Phrase 'Put a plugin\'s folder in the plugins folder and start Sabtunes again. A plugin can do anything a program on your computer can, so only add ones you trust.'}" />
+    <Button Content="{views:Phrase 'Open plugins folder'}" HorizontalAlignment="Left" Command="{Binding OpenFolderCommand}" />
   </StackPanel>
 </UserControl>

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sabtunes.Core.Application.Playlists;
 using Sabtunes.Core.Application.Ratings;
+using Sabtunes.Core.Application.Settings;
 using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
@@ -15,15 +16,17 @@ public sealed partial class SongRatingsViewModel : ObservableObject, IDisposable
     private readonly SongRatingService _ratings;
     private readonly LikeService _likes;
     private readonly TrackResolver _resolver;
+    private readonly PreferencesService _preferences;
 
     // One for each song that was shown, so a heart changes everywhere at once.
     private readonly Dictionary<string, RatedSongViewModel> _songs = new(StringComparer.OrdinalIgnoreCase);
 
-    public SongRatingsViewModel(SongRatingService ratings, LikeService likes, TrackResolver resolver)
+    public SongRatingsViewModel(SongRatingService ratings, LikeService likes, TrackResolver resolver, PreferencesService preferences)
     {
         _ratings = ratings;
         _likes = likes;
         _resolver = resolver;
+        _preferences = preferences;
         _ratings.RatingsChanged += OnRatingsChanged;
     }
 
@@ -32,6 +35,9 @@ public sealed partial class SongRatingsViewModel : ObservableObject, IDisposable
         .Reverse()
         .Select(stars => new Choice<int>(stars == 0 ? "No rating" : new string('★', stars), stars))
         .ToList();
+
+    /// <summary>Gets whether songs can be liked, which the user can turn off.</summary>
+    public bool CanLike => _preferences.Current.ShowsLikes;
 
     /// <summary>Loads the ratings.</summary>
     /// <returns>A task that completes once they are shown.</returns>
