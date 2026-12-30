@@ -79,10 +79,13 @@ public partial class App : Application
         _host.Services.GetRequiredService<LowStorageService>();
         _host.Services.GetRequiredService<PluginStartup>().Attach();
 
-        var window = _host.Services.GetRequiredService<MainWindow>();
-        MainWindow = window;
-        window.Show();
-        _ = _host.Services.GetRequiredService<FileOpening>().RunAsync(_handover.Files, window.BringForward);
+        if (files.Count > 0)
+        {
+            // Started for a song, not for the library. Before the window is built, so it is small from the start.
+            _host.Services.GetRequiredService<NowPlayingPageViewModel>().OpenCompact();
+        }
+
+        ShowMainWindow(_host.Services, _handover);
         _ = _host.Services.GetRequiredService<SoundGraphExpiry>().StartAsync();
         _ = _host.Services.GetRequiredService<SongSoundService>().StartAsync();
     }
@@ -123,6 +126,14 @@ public partial class App : Application
         {
             handover.Add(ownFiles);
         }
+    }
+
+    private void ShowMainWindow(IServiceProvider services, FileHandover handover)
+    {
+        var window = services.GetRequiredService<MainWindow>();
+        MainWindow = window;
+        window.Show();
+        _ = services.GetRequiredService<FileOpening>().RunAsync(handover.Files, window.BringForward);
     }
 
     private void AskForPreferences(GeneralViewModel viewModel, WelcomeService welcome)

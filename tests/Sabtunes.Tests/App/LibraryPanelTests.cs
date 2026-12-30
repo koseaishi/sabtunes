@@ -25,6 +25,17 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     public void Dispose() => _library.Dispose();
 
     [Fact]
+    public Task AlbumPanel_CoverLoaded_HidesTheThumbnailBeneath() => _library.RunAsync((window, _) =>
+    {
+        window.AlbumPanelCover.Source = null;
+        Assert.Equal(Visibility.Visible, window.AlbumPanelThumbnail.Visibility);
+
+        window.AlbumPanelCover.Source = new DrawingImage();
+        Assert.Equal(Visibility.Hidden, window.AlbumPanelThumbnail.Visibility);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Toggle_ClosesAndOpensThePanel_BesideTheAlbums() => RunAsync((window, _) =>
     {
         var width = window.AlbumGrid.ActualWidth;
@@ -217,7 +228,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
             await _library.Playlists.CreateAsync();
         }
 
-        viewModel.Layout.ResizeLibraryPanel(360 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(360 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         OffScreen.Flush(window);
         var places = Places();
         Assert.Equal(places[0].Y, places[1].Y);
@@ -233,7 +244,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
         var coverSize = Math.Round(wpf.Themes.Current.GetNumber(ThemeKeys.GridArtSize) * 0.75);
         for (var width = 500; width >= 120; width -= 20)
         {
-            viewModel.Layout.ResizeLibraryPanel(width - window.LibraryPanel.ActualWidth);
+            viewModel.Layout.ResizeLibraryPanel(width - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
             OffScreen.Flush(window);
             Assert.Equal(width, window.LibraryPanel.ActualWidth);
 
@@ -280,7 +291,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
             await _library.Playlists.CreateAsync($"Playlist {i}");
         }
 
-        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         OffScreen.Flush(window);
         await SwitchAsync();
         Assert.False(viewModel.Layout.IsPlaylistGrid);
@@ -310,13 +321,13 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     {
         await _library.Playlists.CreateAsync("One");
         await _library.Playlists.CreateAsync("Two");
-        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         OffScreen.Flush(window);
         await WaitForRestAsync();
         var before = DrawnAt();
 
         // Too much room for two: they stay on the left.
-        viewModel.Layout.ResizeLibraryPanel(350 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(350 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         window.UpdateLayout();
         Assert.Equal(before.X, DrawnAt().X, 1);
         Assert.True(LaidOutAt().X < before.X - 5);
@@ -333,7 +344,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     public Task GridAndList_KeepThePlaylistAtTheTop_AndComeBackToWhereTheyWere() => RunAsync(async (window, viewModel) =>
     {
         await CreatePlaylistsAsync(60);
-        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         OffScreen.Flush(window);
         var list = window.LibraryPanel.PlaylistList;
         var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(list)!;
@@ -371,7 +382,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     public Task GridAndList_TopPlaylistDraggedAway_StaysAtTheTop() => RunAsync(async (window, viewModel) =>
     {
         await CreatePlaylistsAsync(60);
-        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(window.LibraryPanel.PlaylistList)!;
         scroller.ScrollToTop();
         OffScreen.Flush(window);
@@ -390,7 +401,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
     public Task PlaylistGrid_WidenedAtTheEnd_CoversSetOffFromWhereTheyWereDrawn() => RunAsync(async (window, viewModel) =>
     {
         await CreatePlaylistsAsync(30);
-        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(320 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         OffScreen.Flush(window);
         var list = window.LibraryPanel.PlaylistList;
         var scroller = VisualTreeSearch.FindDescendant<ScrollViewer>(list)!;
@@ -401,7 +412,7 @@ public sealed class LibraryPanelTests(WpfApplicationFixture wpf) : IDisposable
         var before = Tops();
 
         // Three next to each other instead of two leave less to scroll.
-        viewModel.Layout.ResizeLibraryPanel(520 - window.LibraryPanel.ActualWidth);
+        viewModel.Layout.ResizeLibraryPanel(520 - window.LibraryPanel.ActualWidth, window.LibraryPanel.ActualWidth, window.LibraryPanel.MaxWidth);
         window.UpdateLayout();
         Assert.True(scroller.VerticalOffset < offset - 100);
         Assert.All(Tops().Zip(before), pair => Assert.Equal(pair.Second, pair.First, tolerance: 1));

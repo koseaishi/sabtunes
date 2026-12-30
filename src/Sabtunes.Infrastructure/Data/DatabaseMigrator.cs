@@ -175,6 +175,9 @@ internal static class DatabaseMigrator
         ALTER TABLE tracks ADD COLUMN format INTEGER;
         ALTER TABLE albums ADD COLUMN formats INTEGER NOT NULL DEFAULT 0;
         """,
+
+        // 13 -> 14: thumbnails lost what was see-through in a cover. The next start makes them all once more.
+        "UPDATE albums SET artwork_checked_ticks = NULL;",
     ];
 
     public static void Migrate(SqliteConnection connection)

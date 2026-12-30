@@ -235,6 +235,8 @@ public static class ThemeCatalog
             tip: "You can also drag the line above the queue."),
         Toggle(LayoutSection, ThemeKeys.ShowQualityBadge, "Now playing and queue", "Quality badge", true),
         Toggle(LayoutSection, ThemeKeys.ShowDetails, "Now playing and queue", "File details", true),
+        Toggle(LayoutSection, ThemeKeys.ShowLights, "Now playing page", "Lights", true,
+            "Behind the cover, in its colours. They move with the music and the mood of the song."),
         Number(LayoutSection, ThemeKeys.PanelPadding, "Now playing and queue", "Panel padding", "16", 4, 40),
         Number(LayoutSection, ThemeKeys.VolumeWidth, "Player bar", "Volume width", "130", 60, 400),
         Number(LayoutSection, ThemeKeys.TransportPadding, "Player bar", "Padding", "5", 2, 24),

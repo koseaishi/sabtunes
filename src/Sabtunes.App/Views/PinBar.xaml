@@ -12,7 +12,7 @@
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
     <!-- As high as a line of text, so the bar is no higher than without pins -->
-    <Style x:Key="PinCoverStyle" TargetType="Border">
+    <Style x:Key="PinCoverStyle" TargetType="Border" BasedOn="{StaticResource CoverFrameStyle}">
       <Setter Property="Width" Value="16" />
       <Setter Property="Height" Value="16" />
       <Setter Property="Margin" Value="0,0,6,0" />
@@ -51,8 +51,8 @@
           </TextBlock>
         </Button.ToolTip>
         <StackPanel Orientation="Horizontal">
-          <Border Style="{StaticResource PinCoverStyle}" Background="{DynamicResource TilePlaceholderBrush}">
-            <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneTime}" />
+          <Border Style="{StaticResource PinCoverStyle}" Tag="{Binding Source, ElementName=Cover}">
+            <Image x:Name="Cover" Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneTime}" />
           </Border>
           <TextBlock Text="{Binding Title, Mode=OneTime}" Style="{StaticResource PinNameStyle}" />
         </StackPanel>
@@ -72,8 +72,8 @@
           </Style>
         </Button.Style>
         <StackPanel Orientation="Horizontal">
-          <Border Style="{StaticResource PinCoverStyle}" Visibility="{Binding HasCover, Converter={StaticResource BoolToVisibility}}">
-            <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Cover}" />
+          <Border Style="{StaticResource PinCoverStyle}" Tag="{Binding Source, ElementName=Cover}" Visibility="{Binding HasCover, Converter={StaticResource BoolToVisibility}}">
+            <Image x:Name="Cover" Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Cover}" />
           </Border>
           <TextBlock Text="{Binding Name}" Style="{StaticResource PinNameStyle}" />
         </StackPanel>

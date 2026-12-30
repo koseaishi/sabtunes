@@ -131,10 +131,10 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
             OffScreen.Flush(window);
             Assert.Equal(before + 12, window.RightPanelColumn.ActualWidth, 1);
 
-            // More than one drag, because the caption can take fewer lines as the panel gets wider.
-            for (var i = 0; i < 3; i++)
+            // In small steps: far past the end, the page with the playing song opens.
+            for (var i = 0; i < 30; i++)
             {
-                DragRightPanelEdge(window, -1000);
+                DragRightPanelEdge(window, -60);
                 OffScreen.Flush(window);
             }
 
@@ -146,7 +146,7 @@ public sealed class MainWindowTests(WpfApplicationFixture wpf) : IDisposable
 
             var layouts = 0;
             window.AlbumGrid.SizeChanged += (_, _) => layouts++;
-            DragRightPanelEdge(window, -100);
+            DragRightPanelEdge(window, -60);
             OffScreen.Flush(window);
             Assert.Equal(0, layouts);
         }

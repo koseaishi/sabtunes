@@ -33,6 +33,7 @@
   <ItemGroup>
     <BuiltInPlugin Include="Sabtunes.Plugins.CoverSearch" Folder="cover-search" Framework="net8.0-windows" />
     <BuiltInPlugin Include="Sabtunes.Plugins.Converter" Folder="converter" Framework="net8.0-windows" />
+    <BuiltInPlugin Include="Sabtunes.Plugins.NowPlaying" Folder="now-playing" Framework="net8.0" />
     <ProjectReference Include="@(BuiltInPlugin->'..\%(Identity)\%(Identity).csproj')" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PlatformTarget" />
   </ItemGroup>
 

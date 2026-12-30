@@ -8,7 +8,7 @@ using Sabtunes.Core.Application.Playlists;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// What can be done with any list of albums or songs besides playing it (listening later, rating, the tag editor, plugins), and the settings.
+/// What can be done with any list of albums or songs besides playing it (listening later, rating, the tag editor, plugins), the settings and the lights.
 /// </summary>
 public sealed partial class LibraryToolsViewModel : ObservableObject
 {
@@ -22,7 +22,8 @@ public sealed partial class LibraryToolsViewModel : ObservableObject
         ToListenService toListen,
         PluginMenus plugins,
         SongRatingsViewModel ratings,
-        ListeningViewModel listening)
+        ListeningViewModel listening,
+        LightsViewModel lights)
     {
         _resolver = resolver;
         _windows = windows;
@@ -30,6 +31,7 @@ public sealed partial class LibraryToolsViewModel : ObservableObject
         Plugins = plugins;
         Ratings = ratings;
         Listening = listening;
+        Lights = lights;
     }
 
     /// <summary>Gets the menu entries plugins added.</summary>
@@ -40,6 +42,9 @@ public sealed partial class LibraryToolsViewModel : ObservableObject
 
     /// <summary>Gets how far listening for moods is, and the question before a scan.</summary>
     public ListeningViewModel Listening { get; }
+
+    /// <summary>Gets the lights on the page with the playing song.</summary>
+    public LightsViewModel Lights { get; }
 
     /// <summary>Tells whether the app has to stay open because tags are being saved, and shows that.</summary>
     /// <returns><see langword="true"/> while files are being written.</returns>

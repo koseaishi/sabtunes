@@ -19,11 +19,11 @@ namespace Sabtunes.App.Services;
 public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, IRecipient<ArtworkUpdatedMessage>,
     IRecipient<TagsChangedMessage>
 {
-    // Sharp at the panel's widest on a 2x display, without holding a 3000 px scan in memory.
-    private const int DecodePixelWidth = 800;
+    // Sharp on the page with the playing song in a large window, without holding a 3000 px scan in memory.
+    private const int LargestPixelWidth = 1200;
 
-    // About 2.5 MB each at 800 px; enough for clicking back and forth between nearby albums.
-    private const int CacheCapacity = 16;
+    // At most about 6 MB each; enough for clicking back and forth between nearby albums.
+    private const int CacheCapacity = 8;
 
     private readonly LruCache<string, ImageSource> _cache = new(CacheCapacity);
     private int _cacheGeneration;
@@ -131,7 +131,11 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, I
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = DecodePixelWidth;
+            if (WidthOf(stream) > LargestPixelWidth)
+            {
+                image.DecodePixelWidth = LargestPixelWidth;
+            }
+
             image.StreamSource = stream;
             image.EndInit();
 
@@ -144,6 +148,14 @@ public sealed partial class CoverImageLoader : IRecipient<CoverChosenMessage>, I
             LogCoverUndecodable(trackPath, ex.Message);
             return null;
         }
+    }
+
+    // Reads only the header. A smaller cover is left as it is: enlarging it takes memory and shows nothing more.
+    private static int WidthOf(MemoryStream stream)
+    {
+        var width = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).PixelWidth;
+        stream.Position = 0;
+        return width;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not decode the cover of {Path}: {Reason}")]

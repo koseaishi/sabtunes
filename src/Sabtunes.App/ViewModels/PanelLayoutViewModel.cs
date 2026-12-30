@@ -13,19 +13,21 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
 {
     private const double PercentScale = 100;
 
-    // How far past its narrowest the right panel has to be dragged to fold away.
-    private const double FoldDistance = 100;
+    // How far past its narrowest the right panel has to be dragged to fold away, or past its widest to fill the window.
+    private const double PastEndDistance = 100;
 
     // What dragging leaves of a playlist's title and album.
     private const double MinPlaylistTextWidth = 60;
 
     private readonly ThemeService _themeService;
+    private readonly NowPlayingPageViewModel _nowPlaying;
 
-    // The width to come back with when a drag ends up folding the panel.
+    // The width to come back with when a drag ends up folding the panel or opening the page.
     private string? _rightPanelWidthBeforeDrag;
 
-    public PanelLayoutViewModel(ThemeService themeService)
+    public PanelLayoutViewModel(ThemeService themeService, NowPlayingPageViewModel nowPlaying)
     {
+        _nowPlaying = nowPlaying;
         _themeService = themeService;
         _themeService.ThemeChanged += OnThemeChanged;
     }
@@ -36,19 +38,21 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     public void Dispose() => _themeService.ThemeChanged -= OnThemeChanged;
 
     /// <summary>Widens (positive) or narrows the playlists panel.</summary>
-    /// <param name="delta">The change in pixels.</param>
-    public void ResizeLibraryPanel(double delta) => Nudge(ThemeKeys.LibraryPanelWidth, delta);
+    /// <param name="distance">How far the pointer is to the right of the panel's edge.</param>
+    /// <param name="shownWidth">The panel's width as last laid out.</param>
+    /// <param name="widest">The widest it can be in the window as it is.</param>
+    public void ResizeLibraryPanel(double distance, double shownWidth, double widest) =>
+        Resize(ThemeKeys.LibraryPanelWidth, distance, shownWidth, widest);
 
     /// <summary>Opens or closes the playlists panel.</summary>
     public void ToggleLibraryPanel() => Toggle(ThemeKeys.ShowLibraryPanel);
 
     /// <summary>Widens (positive) or narrows the album panel.</summary>
-    /// <param name="delta">The change in pixels.</param>
-    public void ResizeAlbumPanel(double delta) => Nudge(ThemeKeys.AlbumPanelWidth, delta);
-
-    /// <summary>Widens (positive) or narrows the now playing and queue panel.</summary>
-    /// <param name="delta">The change in pixels.</param>
-    public void ResizeRightPanel(double delta) => Nudge(ThemeKeys.RightPanelWidth, delta);
+    /// <param name="distance">How far the pointer is to the right of the panel's edge.</param>
+    /// <param name="shownWidth">The panel's width as last laid out.</param>
+    /// <param name="widest">The widest it can be in the window as it is.</param>
+    public void ResizeAlbumPanel(double distance, double shownWidth, double widest) =>
+        Resize(ThemeKeys.AlbumPanelWidth, distance, shownWidth, widest);
 
     /// <summary>Remembers the right panel's width before its edge is dragged.</summary>
     public void BeginRightPanelResize() =>
@@ -58,8 +62,27 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     /// <param name="distancePastEdge">How far the pointer is to the right of the panel's edge.</param>
     /// <returns><see langword="true"/> to fold it.</returns>
     public bool IsDraggedToFold(double distancePastEdge) =>
-        distancePastEdge >= FoldDistance
+        distancePastEdge >= PastEndDistance
         && _themeService.Current.GetNumber(ThemeKeys.RightPanelWidth) <= ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Minimum;
+
+    /// <summary>Widens (positive) or narrows the right panel, up to where its cover stops growing.</summary>
+    /// <param name="distance">How far the pointer is to the left of the panel's edge.</param>
+    /// <param name="roomForCover">How much wider the cover can still get.</param>
+    /// <param name="shownWidth">The panel's width as last laid out.</param>
+    /// <returns><see langword="true"/> when the pointer is so far past the widest panel that the page opened instead.</returns>
+    public bool WidenRightPanel(double distance, double roomForCover, double shownWidth)
+    {
+        var room = Math.Min(roomForCover, ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Maximum - shownWidth);
+        if (distance - Math.Max(0, room) >= PastEndDistance)
+        {
+            RestoreRightPanelWidth();
+            _nowPlaying.Open();
+            return true;
+        }
+
+        Resize(ThemeKeys.RightPanelWidth, distance, shownWidth, shownWidth + roomForCover);
+        return false;
+    }
 
     /// <summary>Folds the now playing and queue panel into the player bar.</summary>
     public void FoldRightPanel() => SetRightPanelShown(bool.FalseString);
@@ -76,6 +99,11 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     public void FoldRightPanelAfterDrag()
     {
         FoldRightPanel();
+        RestoreRightPanelWidth();
+    }
+
+    private void RestoreRightPanelWidth()
+    {
         if (_rightPanelWidthBeforeDrag is { } width)
         {
             _themeService.Set(ThemeKeys.RightPanelWidth, width);
@@ -162,8 +190,13 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     /// <summary>Stores the theme once a drag ends.</summary>
     public void FinishResize() => _themeService.SaveActive();
 
+    // It would come up behind the page.
     [RelayCommand]
-    private void UnfoldRightPanel() => SetRightPanelShown(bool.TrueString);
+    private void UnfoldRightPanel()
+    {
+        _nowPlaying.Close();
+        SetRightPanelShown(bool.TrueString);
+    }
 
     private void SetRightPanelShown(string value)
     {
@@ -207,6 +240,13 @@ public sealed partial class PanelLayoutViewModel : ObservableObject, IDisposable
     // Unlike Math.Clamp, for limits that can cross when there is hardly any room.
     private static double Limit(double value, double minimum, double maximum) => Math.Max(minimum, Math.Min(maximum, value));
 
-    private void Nudge(string key, double delta) =>
-        _themeService.Set(key, ThemeCatalog.FormatNumber(_themeService.Current.GetNumber(key) + delta));
+    // From what is shown, not from the width it was given: in a narrow window a panel can be narrower than that, and gets
+    // its width back when there is room again.
+    private void Resize(string key, double distance, double shownWidth, double widest)
+    {
+        if (distance < 0 || shownWidth < widest)
+        {
+            _themeService.Set(key, ThemeCatalog.FormatNumber(Math.Min(shownWidth + distance, Math.Max(shownWidth, widest))));
+        }
+    }
 }

@@ -1,4 +1,5 @@
-﻿using System.Windows.Media;
+﻿using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Sabtunes.Core.Application.Artwork;
@@ -53,6 +54,20 @@ public sealed class JpegThumbnailStoreTests : IDisposable
         Assert.False(File.Exists(path + ".tmp"));
     }
 
+    [Theory]
+    [InlineData(0x80)]
+    [InlineData(0xFF)]
+    public void Save_KeepsWhatIsSeeThrough(byte solidity)
+    {
+        _store.Save(AlbumKey, CreatePng(width: 300, height: 300, solidity));
+
+        var frame = BitmapFrame.Create(new Uri(_store.GetThumbnailPath(AlbumKey)), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        var pixel = new byte[4];
+        new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0).CopyPixels(new Int32Rect(100, 100, 1, 1), pixel, 4, 0);
+        Assert.Equal(solidity, pixel[3]);
+        Assert.Equal(solidity == byte.MaxValue, frame.Decoder is JpegBitmapDecoder);
+    }
+
     [Fact]
     public void Save_InvalidBytes_ReportsUndecodableAndWritesNothing()
     {
@@ -72,11 +87,16 @@ public sealed class JpegThumbnailStoreTests : IDisposable
         Assert.False(File.Exists(_store.GetThumbnailPath(AlbumKey)));
     }
 
-    private static byte[] CreatePng(int width, int height)
+    private static byte[] CreatePng(int width, int height, byte solidity = byte.MaxValue)
     {
         const int BytesPerPixel = 4;
         var pixels = new byte[width * height * BytesPerPixel];
         Array.Fill<byte>(pixels, 0x80);
+        for (var i = BytesPerPixel - 1; i < pixels.Length; i += BytesPerPixel)
+        {
+            pixels[i] = solidity;
+        }
+
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * BytesPerPixel);
 
         var encoder = new PngBitmapEncoder();

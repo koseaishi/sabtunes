@@ -51,6 +51,9 @@ internal static class ThemeResources
     // Fits two lines but not three, for fonts with a line spacing between 1.07 and 1.6.
     private const double TwoLinesPerFontSize = 3.2;
 
+    // Beside a cover that fills the window, the title would look lost at the size it has in the panel.
+    private const double PageTitleScale = 1.4;
+
     // The scrollbar template keeps this much space between the thumb and the edge.
     private const double ScrollBarInset = 2;
 
@@ -99,6 +102,8 @@ internal static class ThemeResources
         ("AlbumTitleFontSize", theme => theme.GetNumber(ThemeKeys.AlbumTitleSize)),
         ("NowPlayingTitleFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingTitleSize)),
         ("NowPlayingTitleMaxHeight", theme => theme.GetNumber(ThemeKeys.NowPlayingTitleSize) * TwoLinesPerFontSize),
+        ("NowPlayingPageTitleFontSize", theme => PageTitleSize(theme)),
+        ("NowPlayingPageTitleMaxHeight", theme => PageTitleSize(theme) * TwoLinesPerFontSize),
         ("NowPlayingArtistFontSize", theme => theme.GetNumber(ThemeKeys.NowPlayingArtistSize)),
         ("HeaderFontSize", theme => theme.GetNumber(ThemeKeys.HeaderSize)),
 
@@ -129,6 +134,7 @@ internal static class ThemeResources
         ("AlbumButtonsMargin", AlbumButtonsMargin),
         ("AlbumCoverSize", theme => theme.GetNumber(ThemeKeys.AlbumCoverSize)),
         ("RightPanelWidth", theme => new GridLength(theme.GetToggle(ThemeKeys.ShowRightPanel) ? theme.GetNumber(ThemeKeys.RightPanelWidth) : 0)),
+        ("PageQueueWidth", theme => theme.GetNumber(ThemeKeys.RightPanelWidth)),
         ("RightPanelVisibility", theme => Visible(theme, ThemeKeys.ShowRightPanel)),
         ("BarSongWidth", theme => BarSongWidth(theme)),
         ("BarSongSlotWidth", theme => theme.GetToggle(ThemeKeys.ShowRightPanel) ? 0d : BarSongWidth(theme)),
@@ -248,6 +254,8 @@ internal static class ThemeResources
     // The width of the playlists panel that two covers next to each other do not get.
     private static double BesidePlaylistCovers(Theme theme) =>
         (4 * RowSidePadding) + (2 * LibraryPanelSidePadding) + theme.GetNumber(ThemeKeys.ScrollBarWidth) + ScrollBarInset;
+
+    private static double PageTitleSize(Theme theme) => theme.GetNumber(ThemeKeys.NowPlayingTitleSize) * PageTitleScale;
 
     private static double AboveDefault(Theme theme, string key) =>
         Math.Max(theme.GetNumber(key) - Theme.Default.GetNumber(key), 0);

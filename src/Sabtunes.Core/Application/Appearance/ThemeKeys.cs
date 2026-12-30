@@ -200,6 +200,9 @@ public static class ThemeKeys
     /// <summary>Show the quality badge.</summary>
     public const string ShowQualityBadge = "layout.showQualityBadge";
 
+    /// <summary>Whether lights move with the music on the page with the playing song.</summary>
+    public const string ShowLights = "layout.showLights";
+
     /// <summary>Volume slider width.</summary>
     public const string VolumeWidth = "layout.volumeWidth";
 

@@ -236,7 +236,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanShowArtist(string? artist) =>
         !string.IsNullOrEmpty(artist)
-        && (Playlists.IsPlaylistShown || !string.Equals(artist, Pages.ShownArtist, StringComparison.OrdinalIgnoreCase));
+        && (Playlists.IsPlaylistShown || Pages.NowPlaying.IsOpen || !string.Equals(artist, Pages.ShownArtist, StringComparison.OrdinalIgnoreCase));
 
     // From an album's name, or its cover in a playlist. The page stays: only the panel opens, and a grid that has the album
     // shows where it is.
@@ -255,6 +255,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         else
         {
+            Pages.NowPlaying.Close();
             AlbumDetails.OpenCommand.Execute(tile);
         }
     }

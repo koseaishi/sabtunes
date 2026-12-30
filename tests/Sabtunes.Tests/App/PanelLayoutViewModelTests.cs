@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Sabtunes.App.ViewModels;
 using Sabtunes.Core.Application.Appearance;
+using Sabtunes.Core.Application.Settings;
 using Sabtunes.Tests.Fakes;
 
 namespace Sabtunes.Tests.App;
@@ -11,7 +12,7 @@ public sealed class PanelLayoutViewModelTests
     public void ResizeQueue_StoresTheHeightAsAShareWhateverItWasBefore()
     {
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
 
         layout.ResizeQueue(queueHeight: 600, sharedHeight: 800);
         Assert.Equal(75, themes.Current.GetNumber(ThemeKeys.QueueShare));
@@ -24,7 +25,7 @@ public sealed class PanelLayoutViewModelTests
     public void FoldRightPanel_ComesBackWithTheSameWidth()
     {
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
         themes.Set(ThemeKeys.RightPanelWidth, "500");
 
         layout.FoldRightPanel();
@@ -40,13 +41,13 @@ public sealed class PanelLayoutViewModelTests
     {
         const double FarPast = 150;
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
         themes.Set(ThemeKeys.RightPanelWidth, "500");
 
         layout.BeginRightPanelResize();
         Assert.False(layout.IsDraggedToFold(FarPast));
 
-        layout.ResizeRightPanel(-1000);
+        layout.WidenRightPanel(-1000, roomForCover: 0, shownWidth: 500);
         Assert.False(layout.IsDraggedToFold(20));
         Assert.True(layout.IsDraggedToFold(FarPast));
         var preview = layout.PreviewFoldAfterDrag();
@@ -64,7 +65,7 @@ public sealed class PanelLayoutViewModelTests
     {
         var widths = new PlaylistColumnWidths(Title: 31, Album: 47, Plays: 100, Length: 56);
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
 
         layout.MovePlaylistAlbumEdge(widths, distance);
         var album = themes.Current.GetNumber(ThemeKeys.PlaylistAlbumShare) / 100 * (widths.Title + widths.Album);
@@ -80,7 +81,7 @@ public sealed class PanelLayoutViewModelTests
     {
         var widths = new PlaylistColumnWidths(Title: 0, Album: 0, Plays: 180, Length: 60);
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
 
         layout.MovePlaylistAlbumEdge(widths, 20);
         layout.MovePlaylistPlaysEdge(widths, 20);
@@ -92,7 +93,7 @@ public sealed class PanelLayoutViewModelTests
     public void MovePlaylistLengthEdge_OnlyTradesWidthWithThePlays()
     {
         var themes = CreateThemes();
-        var layout = new PanelLayoutViewModel(themes);
+        var layout = new PanelLayoutViewModel(themes, new NowPlayingPageViewModel(new UserSettingsService(new InMemoryUserSettingsStore())));
 
         layout.MovePlaylistLengthEdge(new PlaylistColumnWidths(Title: 300, Album: 200, Plays: 100, Length: 60), -20);
 

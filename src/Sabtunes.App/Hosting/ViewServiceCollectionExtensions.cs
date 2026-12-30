@@ -58,6 +58,8 @@ internal static class ViewServiceCollectionExtensions
             provider.GetRequiredService<ThemeStudioLauncher>()));
         services.AddSingleton<AlbumCatalog>();
         services.AddSingleton<AlbumPageHeaderViewModel>();
+        services.AddSingleton<NowPlayingPageViewModel>();
+        services.AddSingleton<LightsViewModel>();
         services.AddSingleton<LibraryPagesViewModel>();
         services.AddSingleton<PinsViewModel>();
         services.AddSingleton<SessionSaver>();

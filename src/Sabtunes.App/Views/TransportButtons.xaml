@@ -1,0 +1,28 @@
+<UserControl x:Class="Sabtunes.App.Views.TransportButtons"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
+             xmlns:views="clr-namespace:Sabtunes.App.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:PlayerViewModel}">
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource PreviousIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+            AutomationProperties.Name="{views:Phrase 'Previous'}" Command="{Binding PreviousCommand}" />
+    <Button Command="{Binding PlayPauseCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}" AutomationProperties.Name="{views:Phrase 'Play / pause'}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource PlayPauseButtonStyle}">
+          <Setter Property="Content" Value="{StaticResource PlayIcon}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+              <Setter Property="Content" Value="{StaticResource PauseIcon}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+    <Button Style="{StaticResource IconButtonStyle}" Content="{StaticResource NextIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+            AutomationProperties.Name="{views:Phrase 'Next'}" Command="{Binding NextCommand}" />
+  </StackPanel>
+</UserControl>

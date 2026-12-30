@@ -14,7 +14,7 @@ internal static class TestImages
         var pixels = new byte[width * height * BytesPerPixel];
         for (var i = 0; i < pixels.Length; i += BytesPerPixel)
         {
-            (pixels[i], pixels[i + 1], pixels[i + 2]) = (color.B, color.G, color.R);
+            (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = (color.B, color.G, color.R, color.A);
         }
 
         return Encode(new PngBitmapEncoder(), pixels, width, height, metadata: null);
@@ -31,7 +31,7 @@ internal static class TestImages
         {
             var color = quarters[(i / Side / (Side / 2) * 2) + (i % Side / (Side / 2))];
             var at = i * BytesPerPixel;
-            (pixels[at], pixels[at + 1], pixels[at + 2]) = (color.B, color.G, color.R);
+            (pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]) = (color.B, color.G, color.R, color.A);
         }
 
         var metadata = new BitmapMetadata("jpg");
@@ -41,7 +41,7 @@ internal static class TestImages
 
     private static byte[] Encode(BitmapEncoder encoder, byte[] pixels, int width, int height, BitmapMetadata? metadata)
     {
-        var picture = BitmapSource.Create(width, height, Dpi, Dpi, PixelFormats.Bgr32, null, pixels, width * BytesPerPixel);
+        var picture = BitmapSource.Create(width, height, Dpi, Dpi, PixelFormats.Bgra32, null, pixels, width * BytesPerPixel);
         encoder.Frames.Add(BitmapFrame.Create(picture, null, metadata, null));
         using var stream = new MemoryStream();
         encoder.Save(stream);

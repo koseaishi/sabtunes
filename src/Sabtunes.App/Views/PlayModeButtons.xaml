@@ -1,0 +1,46 @@
+<UserControl x:Class="Sabtunes.App.Views.PlayModeButtons"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
+             xmlns:views="clr-namespace:Sabtunes.App.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:PlayerViewModel}">
+  <StackPanel Orientation="Horizontal">
+    <Button Command="{Binding ToggleShuffleCommand}" Content="{StaticResource ShuffleIcon}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+            views:RightClick.Command="{Binding ToggleShuffleCommand}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+          <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle: off'}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding IsShuffled}" Value="True">
+              <Setter Property="ToolTip" Value="{views:Phrase 'Shuffle: on'}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+    <Button Command="{Binding CycleRepeatCommand}" ContentTemplate="{StaticResource PlayerIconTemplate}"
+            views:RightClick.Command="{Binding CycleRepeatBackCommand}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+          <Setter Property="Content" Value="{StaticResource RepeatQueueIcon}" />
+          <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: off'}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Repeat}" Value="All">
+              <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: whole queue'}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Repeat}" Value="One">
+              <Setter Property="Content" Value="{StaticResource RepeatSongIcon}" />
+              <Setter Property="ToolTip" Value="{views:Phrase 'Repeat: this song'}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+  </StackPanel>
+</UserControl>

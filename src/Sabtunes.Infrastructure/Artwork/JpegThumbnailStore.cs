@@ -6,7 +6,7 @@ namespace Sabtunes.Infrastructure.Artwork;
 
 /// <summary>
 /// Stores 200 px JPEG thumbnails at <c>thumbs\&lt;xx&gt;\&lt;hash&gt;.jpg</c>, sharded by the first two hash
-/// characters so no folder holds more than a few hundred files.
+/// characters so no folder holds more than a few hundred files. See-through covers are PNGs inside; see <see cref="CoverFile"/>.
 /// </summary>
 internal sealed partial class JpegThumbnailStore : IThumbnailStore
 {
@@ -47,7 +47,7 @@ internal sealed partial class JpegThumbnailStore : IThumbnailStore
 
         try
         {
-            WriteAtomically(path, thumbnail);
+            CoverFile.Write(path, thumbnail, JpegQuality);
             return ThumbnailSaveResult.Saved;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -91,21 +91,6 @@ internal sealed partial class JpegThumbnailStore : IThumbnailStore
         image.EndInit();
         image.Freeze();
         return image;
-    }
-
-    private static void WriteAtomically(string path, BitmapSource thumbnail)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporaryPath = path + ".tmp";
-
-        using (var file = File.Create(temporaryPath))
-        {
-            var encoder = new JpegBitmapEncoder { QualityLevel = JpegQuality };
-            encoder.Frames.Add(BitmapFrame.Create(thumbnail));
-            encoder.Save(file);
-        }
-
-        File.Move(temporaryPath, path, overwrite: true);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Cover image for album {AlbumKey} could not be decoded: {Reason}")]

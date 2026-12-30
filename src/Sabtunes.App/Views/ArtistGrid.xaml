@@ -60,8 +60,8 @@
                       views:TextLink.Command="{Binding DataContext.ShowArtistCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
                       views:TextLink.Parameter="{Binding Name, Mode=OneTime}">
             <Border Width="{DynamicResource TileArtSize}" Height="{DynamicResource TileArtSize}"
-                    Background="{DynamicResource TilePlaceholderBrush}" views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
-              <Image Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneTime}" />
+                    Style="{StaticResource CoverFrameStyle}" Tag="{Binding Source, ElementName=Cover}" views:RoundedClip.CornerRadius="{DynamicResource TileArtCornerRadius}">
+              <Image x:Name="Cover" Style="{StaticResource SquareCoverStyle}" views:AlbumArt.Source="{Binding Thumbnail, Mode=OneTime}" />
             </Border>
             <!-- Always shown, unlike the albums' texts: a cover alone does not say whose it is -->
             <StackPanel Margin="{DynamicResource TileTextMargin}">

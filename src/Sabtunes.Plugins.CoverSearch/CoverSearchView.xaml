@@ -116,7 +116,18 @@
       <ListBox.ItemTemplate>
         <DataTemplate DataType="{x:Type local:CoverTileViewModel}">
           <StackPanel Width="150">
-            <Border Width="150" Height="150" Background="{DynamicResource TilePlaceholderBrush}">
+            <Border Width="150" Height="150">
+              <!-- The tile only stands for a missing picture: it would show through a see-through one -->
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Background" Value="Transparent" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Preview}" Value="{x:Null}">
+                      <Setter Property="Background" Value="{DynamicResource TilePlaceholderBrush}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
               <Grid>
                 <Image Source="{Binding Preview}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4" Padding="5,1" CornerRadius="3"

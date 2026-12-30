@@ -20,13 +20,13 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
     internal const int MaxCovers = 7;
 
     // Part of the file name's hash. Raise it when covers are drawn differently, so old files are not used again.
-    private const byte DrawingVersion = 3;
+    private const byte DrawingVersion = 4;
 
     private const int JpegQuality = 90;
     private const int HashHexLength = 32;
     private const double Dpi = 96;
 
-    private static readonly PixelFormat Pixels = PixelFormats.Bgr32;
+    private static readonly PixelFormat Pixels = PixelFormats.Pbgra32;
     private static readonly int BytesPerPixel = Pixels.BitsPerPixel / 8;
 
     private readonly string _root;
@@ -56,7 +56,7 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
             var path = Path.Join(_root, FilePrefix(playlistId) + HashOf(covers) + ".jpg");
             if (!File.Exists(path))
             {
-                WriteAtomically(path, Draw(covers.Select(cover => cover.Image).ToList()));
+                CoverFile.Write(path, Draw(covers.Select(cover => cover.Image).ToList()), JpegQuality);
             }
 
             DeleteAllExcept(playlistId, path);
@@ -177,20 +177,6 @@ internal sealed partial class PlaylistCoverStore : IPlaylistCoverStore
         image.StreamSource = stream;
         image.EndInit();
         return PictureOrientation.Turn(image, orientation);
-    }
-
-    private static void WriteAtomically(string path, BitmapSource picture)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporaryPath = path + ".tmp";
-        using (var file = File.Create(temporaryPath))
-        {
-            var encoder = new JpegBitmapEncoder { QualityLevel = JpegQuality };
-            encoder.Frames.Add(BitmapFrame.Create(picture));
-            encoder.Save(file);
-        }
-
-        File.Move(temporaryPath, path, overwrite: true);
     }
 
     // An old picture can still be open for reading. It then goes the next time; the new one is fine without that.

@@ -18,6 +18,7 @@ public sealed partial class TranslationTests
 {
     private const string CoverSearchFolder = "Sabtunes.Plugins.CoverSearch";
     private const string ConverterFolder = "Sabtunes.Plugins.Converter";
+    private const string NowPlayingFolder = "Sabtunes.Plugins.NowPlaying";
     private const string SetupFolder = "Sabtunes.Setup";
     private const int RussianFormCount = 3;
 
@@ -134,6 +135,7 @@ public sealed partial class TranslationTests
         "Title", "Artist", "Album artist", "Album", "Genre", "Year", "Track number", "Disc number",
         .. DescribePlugin(CoverSearchFolder),
         .. DescribePlugin(ConverterFolder),
+        .. DescribePlugin(NowPlayingFolder),
     ];
 
     private static List<string> DescribePlugin(string folder)

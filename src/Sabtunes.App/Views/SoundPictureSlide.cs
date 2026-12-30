@@ -93,9 +93,10 @@ internal sealed class SoundPictureSlide
     {
         // From where it is now, which is somewhere on the way if it was still moving.
         var from = _panel.Visibility == Visibility.Visible ? _slide.Y : PictureHeight;
-        var slide = _isOpen
-            ? new DoubleAnimation(from, 0, OpenDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
-            : new DoubleAnimation(from, PictureHeight, CloseDuration) { EasingFunction = new SineEase { EasingMode = EasingMode.EaseIn } };
+        var to = _isOpen ? 0 : PictureHeight;
+        var duration = _isOpen ? OpenDuration : CloseDuration;
+        IEasingFunction ease = _isOpen ? new CubicEase { EasingMode = EasingMode.EaseOut } : new SineEase { EasingMode = EasingMode.EaseIn };
+        var slide = new DoubleAnimation(from, to, duration) { EasingFunction = ease };
         slide.Completed += (_, _) =>
         {
             if (_moving == slide)
@@ -110,15 +111,23 @@ internal sealed class SoundPictureSlide
         _panel.Visibility = Visibility.Visible;
         _panel.Margin = new Thickness(0, -PictureHeight, 0, 0);
         MakeRoom(0);
+        _side.Page.BeginAnimation(FrameworkElement.MarginProperty, null);
+        _side.Page.Margin = Above(from);
         _window.UpdateLayout();
         _slide.BeginAnimation(TranslateTransform.YProperty, slide);
+        _side.Page.BeginAnimation(FrameworkElement.MarginProperty, new ThicknessAnimation(Above(from), Above(to), duration) { EasingFunction = ease });
     }
+
+    // Leaves free what the picture covers when it is moved down by this much.
+    private Thickness Above(double slide) => new(0, 0, 0, Math.Max(0, PictureHeight - slide));
 
     private void Settle()
     {
         _panel.Visibility = _isOpen ? Visibility.Visible : Visibility.Collapsed;
         _panel.Margin = default;
         _slide.BeginAnimation(TranslateTransform.YProperty, null);
+        _side.Page.BeginAnimation(FrameworkElement.MarginProperty, null);
+        _side.Page.Margin = default;
         MakeRoom(_isOpen ? PictureHeight : 0);
     }
 
@@ -167,6 +176,10 @@ internal sealed class SoundPictureSlide
     /// <param name="NowPlayingRow">The row of now playing.</param>
     /// <param name="QueueRow">The row of the queue.</param>
     /// <param name="Queue">What is in that row.</param>
+    /// <param name="Page">
+    /// The page with the playing song, which covers the panel. It makes room along with the picture: there is little on it to lay
+    /// out.
+    /// </param>
     public sealed record QueueSide(
-        FrameworkElement Panel, RowDefinition NowPlayingRow, RowDefinition QueueRow, FrameworkElement Queue);
+        FrameworkElement Panel, RowDefinition NowPlayingRow, RowDefinition QueueRow, FrameworkElement Queue, FrameworkElement Page);
 }

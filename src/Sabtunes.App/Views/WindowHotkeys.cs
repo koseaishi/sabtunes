@@ -85,6 +85,8 @@ public sealed class WindowHotkeys
         };
         _actions[HotkeyAction.GoToSearch] = () =>
         {
+            // The small window has no search box.
+            viewModel.Pages.NowPlaying.LeaveCompactCommand.Execute(null);
             window.BringForward();
             window.SearchBox.Focus();
             window.SearchBox.SelectAll();
@@ -99,11 +101,7 @@ public sealed class WindowHotkeys
             window.ShowLibraryPanel();
             GoTo(window, window.LibraryPanel.PlaylistList);
         };
-        _actions[HotkeyAction.GoToQueue] = () =>
-        {
-            viewModel.Layout.UnfoldRightPanelCommand.Execute(null);
-            GoTo(window, window.QueueList);
-        };
+        _actions[HotkeyAction.GoToQueue] = () => GoToQueue(window, viewModel);
         _actions[HotkeyAction.ToggleLibraryPanel] = window.ToggleLibraryPanel;
         _actions[HotkeyAction.TogglePlaylistGrid] = () => viewModel.Layout.TogglePlaylistGridCommand.Execute(null);
         _actions[HotkeyAction.ToggleRightPanel] = window.ToggleRightPanel;
@@ -117,6 +115,24 @@ public sealed class WindowHotkeys
                 viewModel.Tools.Listening.AskToScanCommand.Execute(null);
             }
         };
+    }
+
+    private static void GoToQueue(MainWindow window, MainViewModel viewModel)
+    {
+        // The page with the playing song has the queue too.
+        if (viewModel.Pages.NowPlaying.IsOpen)
+        {
+            viewModel.Pages.NowPlaying.ShowQueue();
+
+            // While it is still coming up there is no row to go to.
+            window.NowPlayingPage.SideQueueLayout.ShowAtOnce();
+        }
+        else
+        {
+            viewModel.Layout.UnfoldRightPanelCommand.Execute(null);
+        }
+
+        GoTo(window, window.QueueList);
     }
 
     private static void GoTo(MainWindow window, ListBox list)

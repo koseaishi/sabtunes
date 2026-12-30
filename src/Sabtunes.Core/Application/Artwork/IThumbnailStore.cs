@@ -7,7 +7,7 @@ public interface IThumbnailStore
 {
     /// <summary>
     /// Gets where an album's thumbnail lives. The path is derived from the key, so it needs no lookup;
-    /// the file may not exist.
+    /// the file may not exist. Go by its content, not its name: see-through covers are PNGs, the others JPEGs.
     /// </summary>
     /// <param name="albumKey">The album key.</param>
     /// <returns>The full thumbnail path.</returns>

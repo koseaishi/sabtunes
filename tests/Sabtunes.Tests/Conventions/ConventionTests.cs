@@ -7,6 +7,7 @@ using Sabtunes.Infrastructure;
 using Sabtunes.Plugins;
 using Sabtunes.Plugins.Converter;
 using Sabtunes.Plugins.CoverSearch;
+using Sabtunes.Plugins.NowPlaying;
 
 namespace Sabtunes.Tests.Conventions;
 
@@ -30,7 +31,7 @@ public sealed partial class ConventionTests
     [
         typeof(PlaybackService).Assembly, typeof(InfrastructureServiceCollectionExtensions).Assembly,
         typeof(MainWindow).Assembly, typeof(IPlugin).Assembly, typeof(CoverSearchViewModel).Assembly,
-        typeof(ConverterViewModel).Assembly,
+        typeof(ConverterViewModel).Assembly, typeof(NowPlayingPlugin).Assembly,
     ];
 
     private static readonly string Root = FindRoot();

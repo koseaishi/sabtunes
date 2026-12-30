@@ -57,6 +57,21 @@ public sealed class PlaylistCoverStoreTests : IDisposable
     }
 
     [Fact]
+    public void GetOrCreate_SeeThroughCover_StaysSeeThrough()
+    {
+        AddCover("a", Color.FromArgb(0, 0, 0, byte.MaxValue));
+        AddCover("b", Colors.Red);
+
+        var picture = Read(_store.GetOrCreate(PlaylistId, null, ["a", "b"]));
+
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        new FormatConvertedBitmap(picture, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, picture.PixelWidth * 4, 0);
+        var solidity = pixels.Where((_, i) => i % 4 == 3).ToList();
+        Assert.Contains((byte)0, solidity);
+        Assert.Contains(byte.MaxValue, solidity);
+    }
+
+    [Fact]
     public void PickAlbums_SkipsMissingAndEqualCovers_AndStopsAtTheCount()
     {
         AddCover("a", Colors.Red);

@@ -12,11 +12,12 @@ public sealed class ArtworkServiceTests
     private readonly InMemoryLibraryRepository _repository = new();
     private readonly FakeArtworkReader _reader = new();
     private readonly FakeThumbnailStore _store = new();
+    private readonly FakeAudioFileSource _files = new();
     private readonly ArtworkService _service;
 
     public ArtworkServiceTests()
     {
-        _service = new ArtworkService(_repository, _reader, _store, NullLogger<ArtworkService>.Instance);
+        _service = new ArtworkService(_repository, _reader, _store, _files, NullLogger<ArtworkService>.Instance);
     }
 
     [Fact]
@@ -51,6 +52,20 @@ public sealed class ArtworkServiceTests
 
         Assert.Equal(1, changed);
         Assert.False(_store.Existing.ContainsKey("a"));
+    }
+
+    [Fact]
+    public void UpdateThumbnails_DriveUnplugged_KeepsTheThumbnailAndTriesAgainLater()
+    {
+        AddAlbum("a", withCover: false);
+        _store.Existing["a"] = true;
+        _files.UnavailableRoots.Add(@"C:\M\a");
+
+        var changed = _service.UpdateThumbnails(progress: null, CancellationToken.None);
+
+        Assert.Equal(0, changed);
+        Assert.True(_store.Existing.ContainsKey("a"));
+        Assert.Empty(_repository.ArtworkChecked);
     }
 
     [Fact]

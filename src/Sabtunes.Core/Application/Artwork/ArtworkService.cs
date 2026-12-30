@@ -19,22 +19,26 @@ public sealed partial class ArtworkService
     private readonly ILibraryRepository _repository;
     private readonly IArtworkReader _artworkReader;
     private readonly IThumbnailStore _thumbnailStore;
+    private readonly IAudioFileSource _fileSource;
     private readonly ILogger<ArtworkService> _logger;
 
     /// <summary>Initializes a new instance of the <see cref="ArtworkService"/> class.</summary>
     /// <param name="repository">Stores albums.</param>
     /// <param name="artworkReader">Reads cover images.</param>
     /// <param name="thumbnailStore">Stores thumbnails.</param>
+    /// <param name="fileSource">Tells whether an album's folder can be reached.</param>
     /// <param name="logger">The logger.</param>
     public ArtworkService(
         ILibraryRepository repository,
         IArtworkReader artworkReader,
         IThumbnailStore thumbnailStore,
+        IAudioFileSource fileSource,
         ILogger<ArtworkService> logger)
     {
         _repository = repository;
         _artworkReader = artworkReader;
         _thumbnailStore = thumbnailStore;
+        _fileSource = fileSource;
         _logger = logger;
     }
 
@@ -98,6 +102,12 @@ public sealed partial class ArtworkService
             var cover = _artworkReader.ReadCover(album.CoverTrackPath);
             if (cover is null)
             {
+                // On an unplugged drive the cover is only out of reach: its thumbnail stays until the drive is back.
+                if (Path.GetDirectoryName(album.CoverTrackPath) is { } folder && !_fileSource.IsAvailable(folder))
+                {
+                    return new ArtworkOutcome(IsSettled: false, ImageChanged: false);
+                }
+
                 return new ArtworkOutcome(IsSettled: false, ImageChanged: _thumbnailStore.Delete(album.AlbumKey));
             }
 

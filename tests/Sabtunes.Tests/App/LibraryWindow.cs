@@ -60,6 +60,9 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     /// <summary>Gets where the plugins that come with the app are; by default there are none.</summary>
     public string? BuiltInPluginRoot { get; init; }
 
+    /// <summary>Gets or sets what happens after the view model was made and before the window is.</summary>
+    public Action<MainViewModel> BeforeWindow { get; set; } = _ => { };
+
     public string DataRoot => _directory.Path;
 
     /// <summary>Gets the playlists of the window that is open.</summary>
@@ -99,6 +102,7 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         _playlists = services.GetRequiredService<PlaylistService>();
         var theme = wpf.Themes.Current;
         var viewModel = services.GetRequiredService<MainViewModel>();
+        BeforeWindow(viewModel);
         var window = services.GetRequiredService<MainWindow>();
         OffScreen.Show(window);
         try

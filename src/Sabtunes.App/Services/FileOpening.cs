@@ -7,7 +7,7 @@ using Sabtunes.Core.Application.Playback;
 namespace Sabtunes.App.Services;
 
 /// <summary>
-/// Plays the files that are opened with Sabtunes, once the last session is back.
+/// Plays the files that are opened with Sabtunes, once the last session is back, and shows the page with the playing song.
 /// </summary>
 internal sealed partial class FileOpening
 {
@@ -33,6 +33,7 @@ internal sealed partial class FileOpening
         {
             try
             {
+                _main.Pages.NowPlaying.Open();
                 showWindow();
                 await _opened.OpenAsync(paths);
             }

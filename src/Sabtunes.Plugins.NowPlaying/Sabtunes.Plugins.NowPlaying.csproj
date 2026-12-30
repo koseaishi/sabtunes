@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A built-in plugin: Sabtunes.App copies the output to its plugins folder and loads it from there. -->
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The app has the contract already, so the plugin does not bring a copy. -->
+    <ProjectReference Include="..\Sabtunes.Plugins\Sabtunes.Plugins.csproj" Private="false" ExcludeAssets="runtime" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Sabtunes.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\Sabtunes.App\Sabtunes.App.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.Plugins.CoverSearch\Sabtunes.Plugins.CoverSearch.csproj" />
     <ProjectReference Include="..\..\src\Sabtunes.Plugins.Converter\Sabtunes.Plugins.Converter.csproj" />
+    <ProjectReference Include="..\..\src\Sabtunes.Plugins.NowPlaying\Sabtunes.Plugins.NowPlaying.csproj" />
     <!-- Only built and copied: the tests load it from its folder, as the app does. -->
     <ProjectReference Include="..\Sabtunes.SamplePlugin\Sabtunes.SamplePlugin.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PlatformTarget" />
   </ItemGroup>

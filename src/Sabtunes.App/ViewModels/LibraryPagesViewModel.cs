@@ -68,6 +68,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         ViewMenuViewModel viewMenu,
         ToListenService toListen,
         AlbumPageHeaderViewModel header,
+        NowPlayingPageViewModel nowPlaying,
         ILogger<LibraryPagesViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(catalog);
@@ -82,6 +83,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         _toListen = toListen;
         _logger = logger;
         Header = header;
+        NowPlaying = nowPlaying;
 
         // All live as long as the app, so the subscriptions are never removed.
         ViewMenu.ViewChanged += (_, _) => FilterChanged?.Invoke(this, EventArgs.Empty);
@@ -89,6 +91,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         _playlists.PropertyChanged += OnPlaylistsPropertyChanged;
         _playlists.LibraryRequested += (_, _) => ShowEveryAlbum();
         _toListen.Changed += OnListenLaterChanged;
+        NowPlaying.PropertyChanged += OnNowPlayingChanged;
     }
 
     /// <summary>
@@ -105,6 +108,9 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
 
     /// <summary>Gets the menu that says how the page is shown.</summary>
     public ViewMenuViewModel ViewMenu { get; }
+
+    /// <summary>Gets the page with the playing song. It covers all the others, and going to one of them closes it.</summary>
+    public NowPlayingPageViewModel NowPlaying { get; }
 
     /// <summary>Gets how many artists are shown, in words.</summary>
     public string ArtistCount => LibraryStatus.CountArtists(Artists.Count);
@@ -126,6 +132,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
     {
         _visit++;
         IsOnArtists = false;
+        NowPlaying.Close();
     }
 
     /// <summary>Leaves an artist's or the saved albums for all of them.</summary>
@@ -160,6 +167,12 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
     {
         var filter = new AlbumFilter(search, "", _views.Get(PageKeys.Artists));
         var isOther = filter != _filter;
+        if (IsOnArtists && search.Length > 0 && search != _filter.Search)
+        {
+            // What was found is on their page. Searching among albums goes to those, which closes it as well.
+            NowPlaying.Close();
+        }
+
         _filter = filter;
         if (!IsOnArtists && isOther)
         {
@@ -185,6 +198,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         IsOnArtists = true;
         IsOnListenLater = false;
         ShownArtist = "";
+        NowPlaying.Close();
         return RefreshArtistsAsync(_filter.Search);
     }
 
@@ -224,6 +238,7 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         AlbumsFound?.Invoke(this, new FoundAlbums(tiles, IsNewPage: true));
         _playlists.SelectedItem = null;
         IsOnArtists = false;
+        NowPlaying.Close();
     }
 
     [RelayCommand(CanExecute = nameof(HasPlayed))]
@@ -285,11 +300,25 @@ public sealed partial class LibraryPagesViewModel : ObservableObject
         }
     }
 
+    private void OnNowPlayingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Gone to like any other page, so one that is still being opened must not come after it.
+        if (e.PropertyName == nameof(NowPlayingPageViewModel.IsOpen) && NowPlaying.IsOpen)
+        {
+            _visit++;
+        }
+    }
+
     private void OnPlaylistsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PlaylistsViewModel.IsLibraryShown))
         {
             _visit++;
+            if (_playlists.IsPlaylistShown)
+            {
+                NowPlaying.Close();
+            }
+
             OnPropertyChanged(nameof(IsArtistsShown));
             OnPropertyChanged(nameof(IsAlbumsShown));
             OnPropertyChanged(nameof(IsAllAlbumsShown));

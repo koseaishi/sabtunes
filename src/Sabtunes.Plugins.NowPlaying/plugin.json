@@ -1,0 +1,8 @@
+{
+  "id": "now-playing",
+  "name": "Now playing for OBS",
+  "description": "Sends the current song to Saber on this computer, for its stream overlay.",
+  "version": "1.0",
+  "assembly": "Sabtunes.Plugins.NowPlaying.dll",
+  "apiVersion": 1
+}

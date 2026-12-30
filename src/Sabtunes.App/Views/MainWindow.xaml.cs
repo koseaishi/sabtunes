@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
+using Sabtunes.App.Controls;
 using Sabtunes.App.Services;
 using Sabtunes.App.Theming;
 using Sabtunes.App.ViewModels;
@@ -16,13 +16,12 @@ namespace Sabtunes.App.Views;
 /// </summary>
 public partial class MainWindow : ChromeWindow
 {
-    // At least this much of the title bar must be on a screen for a saved position to be used.
-    private const double MinimumVisibleTitleBar = 120;
-
     private readonly MainViewModel _viewModel;
     private readonly SystemMediaSession _mediaSession;
     private readonly AlbumGridPosition _gridPosition;
     private readonly PanelFold _panelFold;
+    private readonly MainWindowPlacement _placement;
+    private readonly NowPlayingReveal _nowPlayingReveal;
 
     public MainWindow(
         MainViewModel viewModel,
@@ -42,20 +41,21 @@ public partial class MainWindow : ChromeWindow
         DataContext = viewModel;
         _gridPosition = new AlbumGridPosition(AlbumGrid, viewModel);
         AlbumPeek = new AlbumPeek(this, AlbumGrid, viewModel.AlbumDetails);
+        Panels.Attach(new PanelsGrid.Parts(LibraryPanel, AlbumPanel, PageColumn, RightPanelColumn));
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
         _ = new PagePush(this, AlbumPanel, PlaylistPage, PlaylistTrackList);
         PictureSlide = new SoundPictureSlide(
-            this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel));
+            this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel, NowPlayingPage));
         AlbumArt.SetLoader(this, thumbnailLoader);
         CoverArt.SetLoader(this, coverLoader);
-        RestorePlacement(settings.Current.Window);
-
-        // handledEventsToo: with IsMoveToPointEnabled the slider handles clicks on its track itself,
-        // so ordinary handlers would never see the press that starts a seek.
-        SeekBar.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnSeekBarMouseDown), handledEventsToo: true);
-        SeekBar.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(OnSeekBarMouseUp), handledEventsToo: true);
-        SeekBar.PreviewMouseMove += OnSeekBarMouseMove;
-        SeekBar.LostMouseCapture += OnSeekBarLostMouseCapture;
+        _placement = new MainWindowPlacement(this, settings.Current.Window);
+        _nowPlayingReveal = new NowPlayingReveal(NowPlayingPage, viewModel.Pages.NowPlaying);
+        _ = new SeekHold(SeekBar, viewModel.Player);
+        _ = new SeekHold(CompactPlayer.SeekBar, viewModel.Player);
+        _ = new QueuePlace(viewModel.Pages.NowPlaying, QueuePanel, NowPlayingPage.SideQueue);
+        viewModel.Pages.NowPlaying.PropertyChanged += OnNowPlayingPageChanged;
+        ShowCompactOrWhole();
+        KeepOnTop();
 
         PreviewMouseLeftButtonDown += OnPressed;
 
@@ -80,10 +80,21 @@ public partial class MainWindow : ChromeWindow
     /// <summary>Gets what opens and closes the audio picture.</summary>
     internal SoundPictureSlide PictureSlide { get; }
 
-    /// <summary>Folds the now playing and queue panel into the player bar, or brings it back.</summary>
+    /// <summary>
+    /// Folds the now playing and queue panel into the player bar, or brings it back. On the page with the playing song that is
+    /// only the queue.
+    /// </summary>
     internal void ToggleRightPanel()
     {
-        if (RightPanel.IsVisible)
+        if (_viewModel.Pages.NowPlaying.IsCompact)
+        {
+            _viewModel.Pages.NowPlaying.ShowQueue();
+        }
+        else if (_viewModel.Pages.NowPlaying.IsOpen)
+        {
+            _viewModel.Pages.NowPlaying.ToggleQueueCommand.Execute(null);
+        }
+        else if (RightPanel.IsVisible)
         {
             FoldRightPanel();
         }
@@ -133,13 +144,14 @@ public partial class MainWindow : ChromeWindow
         }
 
         _viewModel.CancelBackgroundWork();
-        _viewModel.SaveSession(CapturePlacement());
+        _viewModel.SaveSession(_placement.Capture());
         _mediaSession.Dispose();
     }
 
     /// <summary>Opens the playlists panel if it is closed.</summary>
     internal void ShowLibraryPanel()
     {
+        _viewModel.Pages.NowPlaying.Close();
         if (LibraryPanel.Visibility != Visibility.Visible)
         {
             ToggleLibraryPanel();
@@ -149,6 +161,13 @@ public partial class MainWindow : ChromeWindow
     /// <summary>Opens or closes the playlists panel. The album looked at stays at its height, though its row changes.</summary>
     internal void ToggleLibraryPanel()
     {
+        // Out of sight behind the page with the playing song, so it can only be meant to be shown.
+        if (_viewModel.Pages.NowPlaying.IsOpen)
+        {
+            ShowLibraryPanel();
+            return;
+        }
+
         // Out of a panel that is about to disappear, or the hotkeys would have nowhere to arrive.
         if (LibraryPanel.IsKeyboardFocusWithin)
         {
@@ -176,14 +195,49 @@ public partial class MainWindow : ChromeWindow
     }
 
     // Panel edges: each drag step goes into the theme (see PanelLayoutViewModel).
-    private void OnLibraryPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeLibraryPanel(e.HorizontalChange);
+    private void OnLibraryPanelDragDelta(object sender, DragDeltaEventArgs e) =>
+        _viewModel.Layout.ResizeLibraryPanel(e.HorizontalChange, LibraryPanel.ActualWidth, LibraryPanel.MaxWidth);
 
-    private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) => _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange);
+    private void OnAlbumPanelDragDelta(object sender, DragDeltaEventArgs e) =>
+        _viewModel.Layout.ResizeAlbumPanel(e.HorizontalChange, AlbumPanel.ActualWidth, AlbumPanel.MaxWidth);
 
     // The selected albums are always the same list, so the menu does not notice that others are in it.
     private void OnAlbumMenuOpening(object sender, ContextMenuEventArgs e) => _viewModel.Pins.RefreshCommands();
 
-    private void OnFoldRightPanel(object sender, RoutedEventArgs e) => FoldRightPanel();
+    private void OnNowPlayingPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NowPlayingPageViewModel.IsCompact))
+        {
+            ShowCompactOrWhole();
+        }
+
+        KeepOnTop();
+    }
+
+    private void KeepOnTop() => Topmost = _viewModel.Pages.NowPlaying is { IsCompact: true, IsPinned: true };
+
+    // What is not shown goes first: the album grid must not be laid out in the small window.
+    private void ShowCompactOrWhole()
+    {
+        if (_viewModel.Pages.NowPlaying.IsCompact)
+        {
+            MainLayout.Visibility = Visibility.Collapsed;
+            _placement.Shrink();
+
+            // It has no title bar: it is dragged by whatever is not a button.
+            CaptionHeight = 0;
+            CompactPlayer.Visibility = Visibility.Visible;
+        }
+        else if (CompactPlayer.Visibility == Visibility.Visible)
+        {
+            CompactPlayer.Visibility = Visibility.Collapsed;
+            _placement.Grow();
+            SetResourceReference(CaptionHeightProperty, "TitleBarHeight");
+            MainLayout.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OnFoldRightPanel(object sender, RoutedEventArgs e) => ToggleRightPanel();
 
     private void FoldRightPanel() =>
         _panelFold.SlideAway(_viewModel.Layout.FoldRightPanel, (double)FindResource("BarSongWidth"));
@@ -203,8 +257,9 @@ public partial class MainWindow : ChromeWindow
         _viewModel.Layout.BeginRightPanelResize();
     }
 
-    // Widening stops where the now playing cover stops growing: past that the panel would only add empty space
-    // beside it. A panel that is wider already, in a short window, stays as it is.
+    // Widening stops where the window has no more room, or the now playing cover stops growing: past that the panel would
+    // only add empty space beside it. A panel that is wider already, in a short window, stays as it is. Going on opens the
+    // page.
     private void OnRightPanelDragDelta(object sender, DragDeltaEventArgs e)
     {
         if (_viewModel.Layout.IsDraggedToFold(e.HorizontalChange))
@@ -216,8 +271,12 @@ public partial class MainWindow : ChromeWindow
 
         // The change is measured from where the edge was last laid out. Several can arrive before the next layout,
         // so each one replaces what the earlier ones asked for.
-        var widening = Math.Min(-e.HorizontalChange, FindRoomForCover());
-        _viewModel.Layout.ResizeRightPanel(RightPanelColumn.ActualWidth + widening - RightPanelColumn.Width.Value);
+        _nowPlayingReveal.ComeFrom(RightPanelEdge.TranslatePoint(default, (UIElement)RightPanelEdge.Parent).X);
+        var room = Math.Min(FindRoomForCover(), RightPanelColumn.MaxWidth - RightPanelColumn.ActualWidth);
+        if (_viewModel.Layout.WidenRightPanel(-e.HorizontalChange, room, RightPanelColumn.ActualWidth))
+        {
+            ((Thumb)sender).CancelDrag();
+        }
     }
 
     // How much wider the cover can still get before the height of its row stops it. Worked out rather than tried: a
@@ -254,49 +313,8 @@ public partial class MainWindow : ChromeWindow
         // The last movement still belongs to the drag, also when it is not laid out yet.
         UpdateLayout();
         SetFollowingDrag(false);
+        _nowPlayingReveal.ComeFromNowhere();
         _viewModel.Layout.FinishResize();
-    }
-
-    private void RestorePlacement(WindowPlacement? placement)
-    {
-        if (placement is null)
-        {
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            return;
-        }
-
-        var screen = new Rect(
-            SystemParameters.VirtualScreenLeft,
-            SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth,
-            SystemParameters.VirtualScreenHeight);
-        var titleBar = new Rect(placement.Left, placement.Top, placement.Width, MinimumVisibleTitleBar);
-        titleBar.Intersect(screen);
-
-        // A monitor that was unplugged leaves the saved position off screen: fall back to centred.
-        if (titleBar.IsEmpty || titleBar.Width < MinimumVisibleTitleBar)
-        {
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        }
-        else
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual;
-            Left = placement.Left;
-            Top = placement.Top;
-        }
-
-        Width = Math.Max(MinWidth, placement.Width);
-        Height = Math.Max(MinHeight, placement.Height);
-        if (placement.IsMaximized)
-        {
-            WindowState = WindowState.Maximized;
-        }
-    }
-
-    private WindowPlacement CapturePlacement()
-    {
-        var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
-        return new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, WindowState == WindowState.Maximized);
     }
 
     // "Add to playlist" submenu: adds what is selected in the list the menu was opened on.
@@ -334,46 +352,5 @@ public partial class MainWindow : ChromeWindow
         }
 
         return node is System.Windows.Controls.ContextMenu menu ? MenuSelection.Of(menu) : null;
-    }
-
-    // While the seek bar is held, playback position updates must not move it; the seek happens on release.
-    private void OnSeekBarMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        _viewModel.Player.BeginSeek();
-
-        // Capture so the release reaches us even off the bar. Grabbing the thumb takes the capture over.
-        SeekBar.CaptureMouse();
-    }
-
-    // Dragging after clicking the track (not the thumb) keeps scrubbing.
-    private void OnSeekBarMouseMove(object sender, MouseEventArgs e)
-    {
-        if (!SeekBar.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed
-            || SeekBar.Template.FindName("PART_Track", SeekBar) is not Track track)
-        {
-            return;
-        }
-
-        SeekBar.Value = track.ValueFromPoint(e.GetPosition(track));
-    }
-
-    private void OnSeekBarMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (SeekBar.IsMouseCaptured)
-        {
-            SeekBar.ReleaseMouseCapture();
-        }
-
-        _viewModel.Player.CommitSeek();
-    }
-
-    // Capture lost without a release (e.g. Alt+Tab mid-drag): finish the seek rather than freeze the bar. Its own knob
-    // taking the capture over is still the same drag.
-    private void OnSeekBarLostMouseCapture(object sender, MouseEventArgs e)
-    {
-        if (Mouse.Captured is not Visual holder || !SeekBar.IsAncestorOf(holder))
-        {
-            _viewModel.Player.CommitSeek();
-        }
     }
 }

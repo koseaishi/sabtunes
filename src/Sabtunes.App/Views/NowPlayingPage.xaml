@@ -1,0 +1,111 @@
+<UserControl x:Class="Sabtunes.App.Views.NowPlayingPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Sabtunes.App.Controls"
+             xmlns:vm="clr-namespace:Sabtunes.App.ViewModels"
+             xmlns:views="clr-namespace:Sabtunes.App.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
+             Focusable="True" FocusVisualStyle="{x:Null}" KeyboardNavigation.TabNavigation="Cycle">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+    <!-- In the middle below the cover, and starting at it when beside it -->
+    <Style x:Key="NameStyle" TargetType="TextBlock">
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsBeside, ElementName=Song}" Value="True">
+          <Setter Property="HorizontalAlignment" Value="Left" />
+          <Setter Property="TextAlignment" Value="Left" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+
+  <!-- Tab goes round in here: the lists behind the page cannot be seen -->
+  <Grid Background="{DynamicResource PanelBackgroundBrush}">
+    <controls:CoverLights x:Name="Lights" Cover="{Binding Source, ElementName=Cover}" Mood="{Binding Tools.Lights.Mood}"
+                          Spectrum="{Binding Player.Sound.Spectrum}" PositionSource="{Binding Player.ReadPosition}"
+                          IsActive="{Binding Player.IsPlaying}" IsStill="{DynamicResource ReducesMotion}" NoCoverBrush="{DynamicResource AccentBrush}"
+                          Visibility="{Binding Tools.Lights.IsOn, Converter={StaticResource BoolToVisibility}}" />
+
+    <TextBlock Text="{views:Phrase 'Nothing playing'}" Foreground="{DynamicResource SecondaryTextBrush}"
+               HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding NowPlaying.HasTrack}" Value="True">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+
+    <controls:SideQueueLayout x:Name="SideQueueLayout" QueueWidth="{DynamicResource PageQueueWidth}" Focusable="True" FocusVisualStyle="{x:Null}"
+                              IsUp="{Binding Pages.NowPlaying.IsQueueUp}" KeyboardNavigation.IsTabStop="False">
+      <controls:CoverAndNames x:Name="Song" Margin="24,24,24,12"
+                              Visibility="{Binding NowPlaying.HasTrack, Converter={StaticResource BoolToVisibility}}">
+        <!-- The whole cover, also one that is not square -->
+        <Grid>
+          <Border Style="{StaticResource NoCoverStyle}" Tag="{Binding Source, ElementName=Cover}"
+                  Background="{DynamicResource TilePlaceholderBrush}" CornerRadius="{DynamicResource CoverCornerRadius}" />
+          <Image x:Name="Cover" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                 views:CoverArt.TrackPath="{Binding NowPlaying.TrackPath}" views:RoundedClip.CornerRadius="{DynamicResource CoverCornerRadius}" />
+        </Grid>
+
+        <!-- The styles come from the main window, which this is part of: they are not there yet when this is read -->
+        <StackPanel MaxWidth="900" DataContext="{Binding NowPlaying}">
+          <TextBlock Text="{Binding Title}" Style="{StaticResource NameStyle}" FontSize="{DynamicResource NowPlayingPageTitleFontSize}" FontWeight="{DynamicResource TitleFontWeight}"
+                     MaxHeight="{DynamicResource NowPlayingPageTitleMaxHeight}" TextWrapping="Wrap"
+                     ToolTip="{Binding Title}" />
+          <TextBlock Text="{Binding Artist}" Style="{StaticResource NameStyle}" Margin="0,4,0,0" FontSize="{DynamicResource NowPlayingArtistFontSize}"
+                     views:TextLink.Command="{Binding DataContext.ShowArtistCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                     views:TextLink.Parameter="{Binding Artist}" ToolTip="{Binding Artist}" />
+          <TextBlock Text="{Binding Album}" Style="{StaticResource NameStyle}" Margin="0,2,0,0" Foreground="{DynamicResource SecondaryTextBrush}"
+                     views:TextLink.Command="{Binding DataContext.ShowAlbumCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                     views:TextLink.Parameter="{Binding AlbumKey}" ToolTip="{Binding Album}" />
+          <views:RatedSong x:Name="Rating" Path="{Binding TrackPath}" Margin="0,6,0,0"
+                           Ratings="{Binding DataContext.Tools.Ratings, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                           ContentTemplate="{DynamicResource NowPlayingRatingTemplate}">
+            <views:RatedSong.Style>
+              <Style TargetType="views:RatedSong">
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsBeside, ElementName=Song}" Value="True">
+                    <Setter Property="HorizontalAlignment" Value="Left" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </views:RatedSong.Style>
+          </views:RatedSong>
+        </StackPanel>
+      </controls:CoverAndNames>
+
+      <!-- Gets the queue of the right panel while the page is open (QueuePlace). The button for the small window is above it. -->
+      <Border x:Name="SideQueue" Margin="12,56,12,8" />
+    </controls:SideQueueLayout>
+
+    <Button x:Name="LightsButton" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Content="&#xE706;"
+            Command="{Binding Tools.Lights.ToggleCommand}" views:RightClick.Command="{Binding Tools.Lights.ToggleCommand}">
+      <Button.Style>
+        <Style TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+          <Setter Property="ToolTip" Value="{views:Phrase 'Lights: off'}" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Tools.Lights.IsOn}" Value="True">
+              <Setter Property="ToolTip" Value="{views:Phrase 'Lights: on'}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Button.Style>
+    </Button>
+
+    <Button x:Name="CompactButton" Style="{StaticResource IconButtonStyle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+            Content="&#xE73F;" ToolTip="{views:Phrase 'Small window'}" Command="{Binding Pages.NowPlaying.OpenCompactCommand}" />
+  </Grid>
+</UserControl>

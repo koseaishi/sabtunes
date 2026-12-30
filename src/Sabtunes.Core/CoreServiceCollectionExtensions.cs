@@ -44,6 +44,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton<SongSoundService>();
         services.AddSingleton<SongRatingService>();
         services.AddSingleton<PlaylistService>();
+        services.AddSingleton<SongMoodService>();
         services.AddSingleton<LikeService>();
         services.AddSingleton<ToListenService>();
         services.AddSingleton<PageViewService>();

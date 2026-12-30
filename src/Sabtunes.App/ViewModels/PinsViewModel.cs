@@ -20,6 +20,7 @@ public sealed partial class PinsViewModel : ObservableObject
 {
     private readonly AlbumCatalog _catalog;
     private readonly PlaylistsViewModel _playlists;
+    private readonly NowPlayingPageViewModel _nowPlaying;
     private readonly UserSettingsService _settings;
     private readonly PinnedAlbumFollower _follower;
     private readonly IMessenger _messenger;
@@ -33,6 +34,7 @@ public sealed partial class PinsViewModel : ObservableObject
     public PinsViewModel(
         AlbumCatalog catalog,
         PlaylistsViewModel playlists,
+        NowPlayingPageViewModel nowPlaying,
         UserSettingsService settings,
         PinnedAlbumFollower follower,
         IMessenger messenger,
@@ -43,6 +45,7 @@ public sealed partial class PinsViewModel : ObservableObject
 
         _catalog = catalog;
         _playlists = playlists;
+        _nowPlaying = nowPlaying;
         _settings = settings;
         _follower = follower;
         _messenger = messenger;
@@ -89,6 +92,9 @@ public sealed partial class PinsViewModel : ObservableObject
         if (item is PlaylistItemViewModel playlist)
         {
             _playlists.SelectedItem = playlist;
+
+            // It may have been open already, behind the page.
+            _nowPlaying.Close();
         }
         else if (item is AlbumTileViewModel album)
         {

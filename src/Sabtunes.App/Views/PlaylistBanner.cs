@@ -231,7 +231,8 @@ public sealed class PlaylistBanner : FrameworkElement
 
     private static SolidColorBrush FindColor(BitmapSource image)
     {
-        var bitmap = new FormatConvertedBitmap(image, PixelFormats.Bgr32, null, 0);
+        // What is see-through counts as black, not as the colour hidden in it.
+        var bitmap = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
         var stride = bitmap.PixelWidth * bitmap.Format.BitsPerPixel / 8;
         var pixels = new byte[stride * bitmap.PixelHeight];
         bitmap.CopyPixels(pixels, stride, 0);
