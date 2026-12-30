@@ -42,13 +42,37 @@ public sealed class AlbumPeekTests(WpfApplicationFixture wpf) : IDisposable
         Assert.Same(viewModel.Albums[0], viewModel.SelectedAlbum);
     });
 
+    // Looked at another album, or at the whole of the same one.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task ShiftReleased_PartOfAnAlbumWasOpen_ShowsOnlyThatPartAgain(int peeked)
+    {
+        using var library = new LibraryWindow(wpf) { SongsPerAlbum = 3 };
+        await library.RunAsync(async (window, viewModel) =>
+        {
+            var details = viewModel.AlbumDetails;
+            var album = viewModel.Albums[0];
+            var song = library.Get<ILibraryRepository>().GetAlbumTracks(album.AlbumId)[1];
+            await details.ShowPartCommand.ExecuteAsync(new AlbumPart(album, [song.Path]));
+            window.AlbumPeek.PointAt(viewModel.Albums[peeked], default);
+            await LibraryWindow.WaitUntilAsync(() => details.Tracks.Count == 3);
+
+            ReleaseShift(window);
+
+            await LibraryWindow.WaitUntilAsync(() => details.Tracks.Count == 1);
+            Assert.Equal(song.Path, details.Tracks[0].Track.Path);
+            Assert.Same(album, details.ShownAlbum);
+        });
+    }
+
     [Fact]
     public Task ShiftReleased_BeforeTheAlbumLoaded_NeverOpens() => _library.RunAsync(async (window, viewModel) =>
     {
         window.AlbumPeek.PointAt(viewModel.Albums[2], default);
         ReleaseShift(window);
 
-        await Task.WhenAll(viewModel.AlbumDetails.ShowCommand.ExecutionTask ?? Task.CompletedTask, Task.Delay(100));
+        await Task.WhenAll(viewModel.AlbumDetails.ShowPartCommand.ExecutionTask ?? Task.CompletedTask, Task.Delay(100));
 
         Assert.False(viewModel.AlbumDetails.HasAlbum);
     });

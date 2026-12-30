@@ -7,7 +7,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-                    xmlns:controls="clr-namespace:Sabtunes.App.Controls">
+                    xmlns:controls="clr-namespace:Sabtunes.App.Controls"
+                    xmlns:views="clr-namespace:Sabtunes.App.Views">
 
   <ResourceDictionary.MergedDictionaries>
     <ResourceDictionary Source="/Sabtunes;component/Themes/PlayerIcons.xaml" />
@@ -971,9 +972,11 @@
           <Grid.Style>
             <Style TargetType="Grid">
               <Style.Triggers>
-                <!-- A page that is not divided is one group without a name -->
+                <!-- A page that is not divided is one group without a name. In its place is only the room a list wants there. -->
                 <DataTrigger Binding="{Binding Name}" Value="">
-                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Setter Property="Height" Value="{Binding Path=(views:TopFade.Room), RelativeSource={RelativeSource Self}}" />
+                  <Setter Property="Opacity" Value="0" />
+                  <Setter Property="IsHitTestVisible" Value="False" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>

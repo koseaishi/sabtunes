@@ -20,7 +20,7 @@ internal sealed class AlbumPeek
     private readonly Window _window;
     private readonly ListBox _grid;
     private readonly AlbumDetailsViewModel _panel;
-    private AlbumTileViewModel? _before;
+    private AlbumPart? _before;
     private AlbumTileViewModel? _shown;
     private Point _pointer;
     private Point? _openedAt;
@@ -64,7 +64,7 @@ internal sealed class AlbumPeek
 
         if (!IsPeeking)
         {
-            _before = _panel.ShownAlbum;
+            _before = _panel.ShownPart;
         }
 
         _shown = album;
@@ -75,9 +75,13 @@ internal sealed class AlbumPeek
     internal void End()
     {
         // Something else, such as "Go to album" in the queue, may have opened another album meanwhile.
-        if (IsPeeking && IsSame(_panel.ShownAlbum, _shown) && !IsSame(_before, _shown))
+        if (IsPeeking && IsSame(_panel.ShownAlbum, _shown))
         {
-            _panel.ShowCommand.Execute(FindCurrent(_before));
+            var before = _before is { } part && FindCurrent(part.Album) is { } album ? part.In(album) : null;
+            if (before is null || !before.IsSameAs(_panel.ShownPart))
+            {
+                _panel.ShowPartCommand.Execute(before);
+            }
         }
 
         Keep();
@@ -96,8 +100,8 @@ internal sealed class AlbumPeek
 
     private static bool IsShift(KeyEventArgs e) => KeyChords.MainKeyOf(e) is Key.LeftShift or Key.RightShift;
 
-    private AlbumTileViewModel? FindCurrent(AlbumTileViewModel? album) =>
-        album is null ? null : _grid.Items.OfType<AlbumTileViewModel>().FirstOrDefault(tile => IsSame(tile, album));
+    private AlbumTileViewModel? FindCurrent(AlbumTileViewModel album) =>
+        _grid.Items.OfType<AlbumTileViewModel>().FirstOrDefault(tile => IsSame(tile, album));
 
     private AlbumTileViewModel? FindTile(object source) =>
         source is DependencyObject element && ItemsControl.ContainerFromElement(_grid, element) is ListBoxItem { DataContext: AlbumTileViewModel album }

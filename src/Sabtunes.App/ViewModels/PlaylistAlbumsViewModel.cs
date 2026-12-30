@@ -2,6 +2,7 @@ using System.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sabtunes.Core.Application.Library;
 using Sabtunes.Core.Application.Playlists;
+using Sabtunes.Core.Domain;
 
 namespace Sabtunes.App.ViewModels;
 
@@ -10,11 +11,17 @@ namespace Sabtunes.App.ViewModels;
 /// </summary>
 public sealed partial class PlaylistAlbumsViewModel : ObservableObject
 {
+    private IReadOnlyList<PlaylistRowViewModel> _rows = [];
+
     [ObservableProperty]
     private bool _isShown;
 
     [ObservableProperty]
     private IReadOnlyList<PlaylistAlbumViewModel> _items = [];
+
+    // Whether they are divided by letters, years or the like.
+    [ObservableProperty]
+    private bool _hasGroups;
 
     /// <summary>Puts songs in place of the albums that stand for them.</summary>
     /// <param name="selection">What a command was given: one item, or a list's selected items.</param>
@@ -26,6 +33,16 @@ public sealed partial class PlaylistAlbumsViewModel : ObservableObject
         _ => selection,
     };
 
+    /// <summary>Finds the playlist's songs from one album.</summary>
+    /// <param name="item">The album, or any of its songs in the playlist.</param>
+    /// <returns>The songs; none for anything that is not from the playlist.</returns>
+    public IReadOnlyList<Track> FindSongs(object? item) => item switch
+    {
+        PlaylistAlbumViewModel album => album.Rows.Select(row => row.Track).ToList(),
+        PlaylistRowViewModel song => _rows.Where(row => row.AlbumKey == song.AlbumKey).Select(row => row.Track).ToList(),
+        _ => [],
+    };
+
     /// <summary>Follows the playlist.</summary>
     /// <param name="rows">Its songs.</param>
     /// <param name="view">How it is shown.</param>
@@ -33,7 +50,9 @@ public sealed partial class PlaylistAlbumsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(view);
 
+        _rows = rows;
         Items = view.ShowsAlbums ? Create(rows, view) : [];
+        HasGroups = Items.Any(album => album.GroupName.Length > 0);
         IsShown = view.ShowsAlbums;
     }
 

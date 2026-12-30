@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Sabtunes.App.ViewModels;
 using Sabtunes.App.Views;
 using Sabtunes.Core.Application.Library;
@@ -72,6 +73,42 @@ public sealed class PlaylistAlbumViewTests(WpfApplicationFixture wpf) : IDisposa
     });
 
     [Fact]
+    public Task Albums_FadeOutUnderTheHeader_AndRestBelowTheFade() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var view = await OpenAsync(viewModel, "All", tracks => tracks);
+        await view.ViewMenu.ToggleAlbumsCommand.ExecuteAsync(null);
+        OffScreen.Flush(window);
+        var content = VisualTreeSearch.FindDescendant<ScrollContentPresenter>(window.PlaylistAlbumGrid)!;
+
+        var fade = Assert.IsType<LinearGradientBrush>(content.OpacityMask);
+        var frame = OffScreen.Descendants<Border>(Tiles(window)[0]).First(border => border.Child is Image);
+        var top = frame.TranslatePoint(default, content).Y;
+        Assert.InRange(top, fade.EndPoint.Y * 0.75, fade.EndPoint.Y);
+
+        var buttons = window.PlaylistPageHeader.ViewMenu;
+        Assert.True(window.PlaylistAlbumGrid.TranslatePoint(default, buttons).Y >= buttons.ActualHeight, "The covers lie over the buttons.");
+
+        view.IsEditingRule = true;
+        OffScreen.Flush(window);
+        Assert.Equal(0, window.PlaylistAlbumGrid.Margin.Top);
+    });
+
+    [Fact]
+    public Task Albums_UnderAHeaderThatStays_DoNotFade() => _library.RunAsync(async (window, viewModel) =>
+    {
+        var view = await OpenAsync(viewModel, "All", tracks => tracks);
+        await view.ViewMenu.ToggleAlbumsCommand.ExecuteAsync(null);
+        await view.ViewMenu.SortCommand.ExecuteAsync(view.ViewMenu.SortChoices.Single(choice => choice.Label == "Z–A"));
+        OffScreen.Flush(window);
+        var content = VisualTreeSearch.FindDescendant<ScrollContentPresenter>(window.PlaylistAlbumGrid)!;
+        Assert.Null(content.OpacityMask);
+
+        await view.ViewMenu.ToggleGroupsCommand.ExecuteAsync(null);
+        OffScreen.Flush(window);
+        Assert.NotNull(content.OpacityMask);
+    });
+
+    [Fact]
     public Task Album_CanBePlayedQueuedDraggedAndRemoved() => _library.RunAsync(async (_, viewModel) =>
     {
         var playback = _library.Get<PlaybackService>();
@@ -111,6 +148,35 @@ public sealed class PlaylistAlbumViewTests(WpfApplicationFixture wpf) : IDisposa
         Assert.Equal(new Thickness(0), window.PlaylistPage.Margin);
         Assert.True(viewModel.Playlists.IsPlaylistShown);
     });
+
+    [Fact]
+    public async Task Album_ClickedInAPlaylistWithOneOfItsSongs_ShowsOnlyThatSong()
+    {
+        using var library = new LibraryWindow(wpf) { AlbumsByArtist = new() { ["Alpha"] = 2 }, SongsPerAlbum = 3 };
+        await library.RunAsync(async (window, viewModel) =>
+        {
+            var song = library.Get<ILibraryRepository>().GetAllTracks().First(track => track.TrackNumber == 2);
+            var playlist = await library.Playlists.CreateAsync("One song");
+            await library.Playlists.AddAsync(playlist, [song]);
+            viewModel.Playlists.SelectedItem = viewModel.Playlists.Items.Single(item => item.Playlist.Id == playlist.Id);
+            var view = viewModel.Playlists.View;
+            await LibraryWindow.WaitUntilAsync(() => view.Rows.Count == 1);
+
+            // From the album's name in the list of songs, and from its cover.
+            viewModel.PreviewAlbumCommand.Execute(view.Rows[0]);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
+            Assert.Equal(song.Path, Assert.Single(viewModel.AlbumDetails.Tracks).Track.Path);
+            viewModel.CloseAlbumCommand.Execute(null);
+
+            await view.ViewMenu.ToggleAlbumsCommand.ExecuteAsync(null);
+            viewModel.PreviewAlbumCommand.Execute(view.Albums.Items[0]);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
+            Assert.Equal(song.Path, Assert.Single(viewModel.AlbumDetails.Tracks).Track.Path);
+
+            viewModel.ShowAlbumCommand.Execute(song.AlbumKey);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.Tracks.Count == 3);
+        });
+    }
 
     private async Task<PlaylistViewModel> OpenAsync(MainViewModel viewModel, string name, Func<IEnumerable<Track>, IEnumerable<Track>> pick)
     {

@@ -647,7 +647,7 @@
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition x:Name="PageColumn" Width="*" MinWidth="360" />
+          <ColumnDefinition x:Name="PageColumn" Width="*" MinWidth="280" />
           <ColumnDefinition Width="Auto" />
           <ColumnDefinition x:Name="RightPanelColumn" Width="{DynamicResource RightPanelWidth}" />
         </Grid.ColumnDefinitions>
@@ -1153,7 +1153,7 @@
             <!-- Together, so that whichever shows fills the page -->
             <Grid>
               <!-- The same songs as albums. A tile stands for the playlist's songs from that album. -->
-              <controls:GlidingTileListView x:Name="PlaylistAlbumGrid" Margin="-20,0,-12,-8"
+              <controls:GlidingTileListView x:Name="PlaylistAlbumGrid"
                         Visibility="{Binding Albums.IsShown, Converter={StaticResource BoolToVisibility}}"
                         ItemsSource="{Binding Source={StaticResource PlaylistAlbumGroups}}"
                         IsSynchronizedWithCurrentItem="False"
@@ -1162,7 +1162,6 @@
                         views:DragItems.ClickCommand="{Binding Data.PreviewAlbumCommand, Source={StaticResource Root}}"
                         views:DropTarget.Command="{Binding DropCommand}"
                         views:DropTarget.DropsAnywhere="True"
-                        Style="{StaticResource AlbumGridStyle}"
                         VirtualizingPanel.IsVirtualizing="True"
                         VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                         VirtualizingPanel.VirtualizationMode="Recycling"
@@ -1170,6 +1169,30 @@
                         VirtualizingPanel.CacheLengthUnit="Page"
                         VirtualizingPanel.CacheLength="1"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.Style>
+                  <Style TargetType="ListView" BasedOn="{StaticResource AlbumGridStyle}">
+                    <!-- Covers rest where the fade is all but over -->
+                    <Setter Property="Margin" Value="-20,0,-12,-8" />
+                    <Setter Property="views:TopFade.Height" Value="45" />
+                    <Setter Property="views:TopFade.Room" Value="29" />
+                    <Style.Triggers>
+                      <!-- The header that stays at the top already covers the tiles there, and must stay readable -->
+                      <DataTrigger Binding="{Binding Albums.HasGroups}" Value="True">
+                        <Setter Property="views:TopFade.Height" Value="0" />
+                      </DataTrigger>
+                      <!-- Reaches up to the picture in the header, so that covers fade out there, unless something is in between -->
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding Albums.HasGroups}" Value="False" />
+                          <Condition Binding="{Binding IsEditingRule}" Value="False" />
+                          <Condition Binding="{Binding MissingFiles.IsShown}" Value="False" />
+                          <Condition Binding="{Binding IsEmpty}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Margin" Value="-20,-24,-12,-8" />
+                      </MultiDataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ListView.Style>
                 <ListView.ContextMenu>
                   <ContextMenu views:PluginMenuSection.Entries="{Binding Data.Tools.Plugins.AlbumEntries, Source={StaticResource Root}}">
                     <MenuItem Header="{views:Phrase 'Play from here'}" InputGestureText="Enter" Command="{Binding PlayRowCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -1335,7 +1358,7 @@
 
                       <TextBlock Grid.Column="3" Text="{Binding Album, Mode=OneTime}" Margin="0,0,12,0" VerticalAlignment="Center"
                                  Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Album, Mode=OneTime}"
-                                 views:TextLink.Command="{Binding Data.PreviewAlbumCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding AlbumKey, Mode=OneTime}" />
+                                 views:TextLink.Command="{Binding Data.PreviewAlbumCommand, Source={StaticResource Root}}" views:TextLink.Parameter="{Binding Mode=OneTime}" />
 
                       <TextBlock Grid.Column="4" Text="{Binding Plays, Mode=OneTime}" ToolTip="{Binding PlaysTip, Mode=OneTime}"
                                  TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" VerticalAlignment="Center"

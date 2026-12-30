@@ -8,9 +8,13 @@ namespace Sabtunes.App.Controls;
 /// <summary>
 /// The main window's panels side by side. They have the widths the user gave them while there is room. In a narrower window
 /// the album panel gives way first, then the right panel and last the playlists, so that nothing goes past the window's edge.
+/// The album panel comes and goes with every click, so the others always leave room for it: opening it only narrows the page.
 /// </summary>
 public sealed class PanelsGrid : Grid
 {
+    // The album panel gives way until the page has this much. At its narrowest, the page itself gives way to it.
+    private const double ComfortablePage = 360;
+
     private static readonly double SmallestPlaylists = ThemeCatalog.Get(ThemeKeys.LibraryPanelWidth).Minimum;
     private static readonly double SmallestAlbum = ThemeCatalog.Get(ThemeKeys.AlbumPanelWidth).Minimum;
     private static readonly double SmallestRight = ThemeCatalog.Get(ThemeKeys.RightPanelWidth).Minimum;
@@ -39,16 +43,15 @@ public sealed class PanelsGrid : Grid
 
     private void LimitPanels(Parts parts, double width)
     {
-        var room = width - parts.Middle.MinWidth - MeasureEdges();
-        var playlists = WidthOf(parts.Playlists);
-        var album = WidthOf(parts.Album);
+        var room = width - SumEdges();
+        var reserved = parts.Middle.MinWidth + SmallestAlbum;
         var right = parts.Right.Width.Value;
 
-        parts.Playlists.MaxWidth = Math.Max(SmallestPlaylists, room - Math.Min(album, SmallestAlbum) - Math.Min(right, SmallestRight));
-        room -= Math.Min(playlists, parts.Playlists.MaxWidth);
-        parts.Right.MaxWidth = Math.Max(SmallestRight, room - Math.Min(album, SmallestAlbum));
+        parts.Playlists.MaxWidth = Math.Max(SmallestPlaylists, room - reserved - Math.Min(right, SmallestRight));
+        room -= Math.Min(WidthOf(parts.Playlists), parts.Playlists.MaxWidth);
+        parts.Right.MaxWidth = Math.Max(SmallestRight, room - reserved);
         room -= Math.Min(right, parts.Right.MaxWidth);
-        room = Math.Max(SmallestAlbum, room);
+        room = Math.Max(SmallestAlbum, room - ComfortablePage);
         if (parts.Album.MaxWidth != room)
         {
             parts.Album.MaxWidth = room;
@@ -58,20 +61,8 @@ public sealed class PanelsGrid : Grid
         }
     }
 
-    private double MeasureEdges()
-    {
-        var width = 0d;
-        foreach (UIElement child in InternalChildren)
-        {
-            if (child is ResizeEdge)
-            {
-                child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                width += child.DesiredSize.Width;
-            }
-        }
-
-        return width;
-    }
+    // Hidden ones too: the album panel's edge comes with it.
+    private double SumEdges() => InternalChildren.OfType<ResizeEdge>().Sum(edge => edge.Width);
 
     /// <summary>The panels, and the column between them that takes what is left.</summary>
     /// <param name="Playlists">The playlists at the left.</param>

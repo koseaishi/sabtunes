@@ -27,13 +27,16 @@ public sealed partial class SessionSaver
     }
 
     /// <summary>Saves the window placement, volume and queue.</summary>
-    /// <param name="placement">Where the window is, or <see langword="null"/> to keep the saved placement.</param>
-    public void Save(WindowPlacement? placement)
+    /// <param name="placements">Where the window is.</param>
+    public void Save(WindowPlacements placements)
     {
+        ArgumentNullException.ThrowIfNull(placements);
+
         var session = _session.Capture();
         Update(settings => _player.Capture(settings) with
         {
-            Window = placement ?? settings.Window,
+            Window = placements.Whole,
+            SmallWindow = placements.Small,
             Session = session,
         });
     }
@@ -42,9 +45,12 @@ public sealed partial class SessionSaver
     /// Saves only the window placement. While the app is still loading, the queue and volume were not restored yet,
     /// so saving them would replace the last session with empty defaults.
     /// </summary>
-    /// <param name="placement">Where the window is, or <see langword="null"/> to keep the saved placement.</param>
-    public void SaveWindow(WindowPlacement? placement) =>
-        Update(settings => settings with { Window = placement ?? settings.Window });
+    /// <param name="placements">Where the window is.</param>
+    public void SaveWindow(WindowPlacements placements)
+    {
+        ArgumentNullException.ThrowIfNull(placements);
+        Update(settings => settings with { Window = placements.Whole, SmallWindow = placements.Small });
+    }
 
     private void Update(Func<UserSettings, UserSettings> change)
     {

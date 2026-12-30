@@ -102,6 +102,27 @@ public sealed class PlaylistPageTests(WpfApplicationFixture wpf) : IDisposable
     });
 
     [Fact]
+    public Task AlbumPanel_OpenedInTheSmallestWindow_LeavesTheTitlesRoom() => _library.RunAsync(async (window, viewModel) =>
+    {
+        window.Width = window.MinWidth;
+        window.ShowLibraryPanel();
+        await OpenPlaylistAsync(window, viewModel);
+        var columns = window.PlaylistHeader;
+        var albumWidth = columns.AlbumColumn.ActualWidth;
+        Assert.True(albumWidth > 0);
+
+        viewModel.PreviewAlbumCommand.Execute(viewModel.Playlists.View.Rows[0]);
+        await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum && window.PlaylistPage.Margin.Left == 0);
+        await LibraryWindow.WaitUntilAsync(() => columns.AlbumColumn.ActualWidth == 0);
+        Assert.InRange(columns.TitleColumn.ActualWidth, 90, window.PlaylistPage.ActualWidth);
+        Assert.False(window.PlaylistPageHeader.Icon.IsVisible);
+
+        viewModel.CloseAlbumCommand.Execute(null);
+        await LibraryWindow.WaitUntilAsync(() => columns.AlbumColumn.ActualWidth == albumWidth);
+        Assert.True(window.PlaylistPageHeader.Icon.IsVisible);
+    });
+
+    [Fact]
     public Task ReplaceButtons_ShowOnlyWhileTheRuleIsEdited_AndGetAnotherSong()
     {
         // A mix holds a song only once, and an artist's songs all have the same title here.

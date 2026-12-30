@@ -23,6 +23,9 @@ public sealed record UserSettings
     /// <summary>Gets the main window's last position and size, or <see langword="null"/> before the first close.</summary>
     public WindowPlacement? Window { get; init; }
 
+    /// <summary>Gets where the window last was while it was small, or <see langword="null"/> when it never was.</summary>
+    public WindowPlacement? SmallWindow { get; init; }
+
     /// <summary>Gets a value indicating whether the small window stays in front of other programs.</summary>
     public bool IsSmallWindowPinned { get; init; }
 

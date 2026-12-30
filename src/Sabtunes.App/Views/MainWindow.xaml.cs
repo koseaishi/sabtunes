@@ -44,11 +44,12 @@ public partial class MainWindow : ChromeWindow
         Panels.Attach(new PanelsGrid.Parts(LibraryPanel, AlbumPanel, PageColumn, RightPanelColumn));
         _panelFold = new PanelFold(this, RightPanel, BarSong, BarSongSlot);
         _ = new PagePush(this, AlbumPanel, PlaylistPage, PlaylistTrackList);
+        _ = new NarrowPlaylist(PlaylistPage);
         PictureSlide = new SoundPictureSlide(
             this, SoundPicturePanel, viewModel.Player.Sound, new SoundPictureSlide.QueueSide(RightPanel, NowPlayingRow, QueueRow, QueuePanel, NowPlayingPage));
         AlbumArt.SetLoader(this, thumbnailLoader);
         CoverArt.SetLoader(this, coverLoader);
-        _placement = new MainWindowPlacement(this, settings.Current.Window);
+        _placement = new MainWindowPlacement(this, settings.Current.Window, settings.Current.SmallWindow);
         _nowPlayingReveal = new NowPlayingReveal(NowPlayingPage, viewModel.Pages.NowPlaying);
         _ = new SeekHold(SeekBar, viewModel.Player);
         _ = new SeekHold(CompactPlayer.SeekBar, viewModel.Player);
@@ -144,7 +145,7 @@ public partial class MainWindow : ChromeWindow
         }
 
         _viewModel.CancelBackgroundWork();
-        _viewModel.SaveSession(_placement.Capture());
+        _viewModel.SaveSession(new WindowPlacements(_placement.Capture(), _placement.CaptureSmall()));
         _mediaSession.Dispose();
     }
 

@@ -57,6 +57,12 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
     /// <summary>Gets or sets how many albums each artist has. Each artist is a group in the grid.</summary>
     public Dictionary<string, int> AlbumsByArtist { get; set; } = new() { ["Alpha"] = 30, ["Beta"] = 30, ["Gamma"] = 30 };
 
+    /// <summary>Gets how many songs each album has.</summary>
+    public int SongsPerAlbum { get; init; } = 1;
+
+    /// <summary>Gets the year of an album by its number; by default it has none.</summary>
+    public Func<int, int> YearOf { get; init; } = _ => 0;
+
     /// <summary>Gets where the plugins that come with the app are; by default there are none.</summary>
     public string? BuiltInPluginRoot { get; init; }
 
@@ -167,16 +173,25 @@ internal sealed class LibraryWindow(WpfApplicationFixture wpf) : IDisposable
         {
             for (var number = 1; number <= albumCount; number++)
             {
-                var file = Files.AddFile(MusicFolder, $@"{artist} {number:00}\1.flac");
-                Tags.Tags[file.Path] = new TrackTags
-                {
-                    Title = "Song",
-                    Artist = artist,
-                    AlbumArtist = artist,
-                    Album = $"Album {number:00}",
-                    TrackNumber = 1,
-                };
+                AddAlbum(artist, number);
             }
+        }
+    }
+
+    private void AddAlbum(string artist, int number)
+    {
+        for (var song = 1; song <= SongsPerAlbum; song++)
+        {
+            var file = Files.AddFile(MusicFolder, $@"{artist} {number:00}\{song}.flac");
+            Tags.Tags[file.Path] = new TrackTags
+            {
+                Title = "Song",
+                Artist = artist,
+                AlbumArtist = artist,
+                Album = $"Album {number:00}",
+                TrackNumber = song,
+                Year = YearOf(number),
+            };
         }
     }
 

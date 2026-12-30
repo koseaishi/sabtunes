@@ -255,14 +255,14 @@ public sealed class SoundPictureWindowTests(WpfApplicationFixture wpf) : IDispos
     {
         sound.TogglePictureCommand.Execute(null);
         Pick(sound.PictureKinds, kind);
-        Pick(sound.PictureColors, "Blue");
+        Pick(sound.PictureColors, "Heat");
         await PlayAsync(First);
         await LibraryWindow.WaitUntilAsync(() => sound.Spectrum is not null);
         await LibraryWindow.WaitUntilAsync(() => window.SeekBar.Maximum > 1);
         OffScreen.Flush(window);
 
         var picture = OffScreen.Descendants<SoundPicture>(window.SoundPicturePanel).Single();
-        Assert.Equal(SoundPictureColors.Blue, picture.Colors);
+        Assert.Equal(SoundPictureColors.Heat, picture.Colors);
         Assert.True(picture.IsFollowing);
         Assert.Equal(0, picture.SecondsAt(picture.MarkerPlace), 0.01);
         Assert.Equal(picture.Maximum, picture.SecondsAt(picture.ActualWidth), 0.01);

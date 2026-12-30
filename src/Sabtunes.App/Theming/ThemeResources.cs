@@ -165,6 +165,9 @@ internal static class ThemeResources
         ("PlaylistAlbumColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistAlbumShare), GridUnitType.Star)),
         ("PlaylistPlaysColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistPlaysWidth))),
         ("PlaylistLengthColumnWidth", theme => new GridLength(theme.GetNumber(ThemeKeys.PlaylistLengthWidth))),
+
+        // NarrowPlaylist replaces it on a narrow page.
+        ("WholePlaylistVisibility", _ => Visibility.Visible),
         ("TrackArtistVisibility", theme => Visible(theme, ThemeKeys.ShowTrackArtist)),
         ("PlayedOpacity", theme => theme.GetNumber(ThemeKeys.PlayedOpacity) / PercentScale),
 

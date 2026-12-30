@@ -10,7 +10,8 @@ using Sabtunes.Core.Domain;
 namespace Sabtunes.App.ViewModels;
 
 /// <summary>
-/// The album panel: the selected album's cover, summary and full track list, to preview and play from.
+/// The album panel: the selected album's cover, summary and tracks, to preview and play from. From a playlist it shows only
+/// the tracks the playlist has.
 /// </summary>
 public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposable
 {
@@ -90,38 +91,49 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Gets the album shown (or loading), or <see langword="null"/> when the panel is closed.</summary>
-    public AlbumTileViewModel? ShownAlbum { get; private set; }
+    public AlbumTileViewModel? ShownAlbum => ShownPart?.Album;
+
+    /// <summary>Gets which of its songs are shown (or loading), or <see langword="null"/> when the panel is closed.</summary>
+    public AlbumPart? ShownPart { get; private set; }
 
     /// <summary>Shows the open album again after a scan, with its new songs and tags. One that no longer exists (its
     /// tags now name another album) closes the panel.</summary>
     /// <param name="albums">Every album there is now.</param>
     public void Refresh(IReadOnlyList<AlbumTileViewModel> albums)
     {
-        if (ShownAlbum is { } shown)
+        if (ShownPart is { } shown)
         {
-            ShowCommand.Execute(albums.FirstOrDefault(album => album.AlbumId == shown.AlbumId));
+            var album = albums.FirstOrDefault(album => album.AlbumId == shown.Album.AlbumId);
+            ShowPartCommand.Execute(album is null ? null : shown.In(album));
         }
     }
 
     // Concurrent on purpose: every new selection must start loading; stale results are dropped by version.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ShowAsync(AlbumTileViewModel? album)
+    private Task ShowAsync(AlbumTileViewModel? album) => ShowPartAsync(album is null ? null : AlbumPart.Whole(album));
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowPartAsync(AlbumPart? part)
     {
         var version = ++_loadVersion;
-        if (album is null)
+        if (part is null)
         {
-            // In this order: the window asks which album is closing to keep it in view.
-            HasAlbum = false;
-            ShownAlbum = null;
-            Tracks = [];
+            Close();
             return;
         }
 
-        ShownAlbum = album;
-
-        var tracks = await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId));
+        ShownPart = part;
+        var album = part.Album;
+        var tracks = await Task.Run(() => _repository.GetAlbumTracks(album.AlbumId).Where(track => part.Has(track.Path)).ToList());
         if (version != _loadVersion)
         {
+            return;
+        }
+
+        if (tracks.Count == 0 && !part.IsWhole)
+        {
+            // The playlist's songs are not in this album any more.
+            Close();
             return;
         }
 
@@ -142,12 +154,23 @@ public sealed partial class AlbumDetailsViewModel : ObservableObject, IDisposabl
 
     // A plain click opens the album even when it was already selected (by a box), which changes no selection.
     [RelayCommand]
-    private void Open(AlbumTileViewModel? album)
+    private void Open(AlbumTileViewModel? album) => OpenPart(album is null ? null : AlbumPart.Whole(album));
+
+    [RelayCommand]
+    private void OpenPart(AlbumPart? part)
     {
-        if (album is not null && ShownAlbum != album)
+        if (part is not null && !part.IsSameAs(ShownPart))
         {
-            ShowCommand.Execute(album);
+            ShowPartCommand.Execute(part);
         }
+    }
+
+    // In this order: the window asks which album is closing to keep it in view.
+    private void Close()
+    {
+        HasAlbum = false;
+        ShownPart = null;
+        Tracks = [];
     }
 
     [RelayCommand]

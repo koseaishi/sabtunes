@@ -52,7 +52,7 @@ internal static class NativeMethods
     /// <summary>Makes <see cref="MapVirtualKey"/> give the character a key types.</summary>
     public const uint VirtualKeyToCharacter = 2;
 
-    /// <summary>Makes <see cref="MonitorFromWindow"/> find nothing for a window that is on no screen.</summary>
+    /// <summary>Makes <see cref="MonitorFromWindow"/> and <see cref="MonitorFromRect"/> find nothing where no screen is.</summary>
     public const uint MonitorOrNone = 0;
 
     /// <summary>Lets every process take the foreground from this one.</summary>
@@ -98,6 +98,10 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    public static extern IntPtr MonitorFromRect(ref PixelRect area, uint flags);
 
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

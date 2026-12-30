@@ -57,6 +57,35 @@ public sealed class ScrollGuideTests(WpfApplicationFixture wpf) : IDisposable
         Assert.False(bar.IsLit);
     });
 
+    [Fact]
+    public async Task Shade_OneLongNameAmongTheYears_IsOnlyAsWideAsTheYears()
+    {
+        using var library = new LibraryWindow(wpf)
+        {
+            AlbumsByArtist = new() { ["Alpha"] = 60 },
+            YearOf = number => number > 50 ? 0 : 2000 + (number % 5),
+        };
+        await library.RunAsync(async (window, viewModel) =>
+        {
+            var menu = viewModel.Pages.ViewMenu;
+            await menu.SortCommand.ExecuteAsync(menu.SortChoices.Single(choice => choice.Label == "9–0"));
+            OffScreen.Flush(window);
+            var (guide, _) = Find(window);
+            TurnWheel(window.AlbumGrid);
+            await LibraryWindow.WaitUntilAsync(() => guide.Names.Count == 6 && VisualTreeHelper.GetDrawing(guide) is not null);
+
+            Assert.Contains("Unknown year", guide.Names);
+            Assert.InRange(ShadeWidth(VisualTreeHelper.GetDrawing(guide)), 30, 60);
+        });
+    }
+
+    private static double ShadeWidth(Drawing drawing) => drawing switch
+    {
+        DrawingGroup group => group.Children.Max(ShadeWidth),
+        GeometryDrawing { Geometry: RectangleGeometry shade } => shade.Rect.Width,
+        _ => 0,
+    };
+
     // Reads what is drawn: a drawing stays until the next one, whatever the names are by then.
     [Fact]
     public Task Groups_GoneSinceTheLastTime_LeavesNoOldNames() => _library.RunAsync(async (window, viewModel) =>

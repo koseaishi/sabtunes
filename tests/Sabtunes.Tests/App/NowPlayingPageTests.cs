@@ -415,43 +415,6 @@ public sealed class NowPlayingPageTests(WpfApplicationFixture wpf) : IDisposable
         Assert.Equal("Alpha", viewModel.Pages.ShownArtist);
     });
 
-    [Fact]
-    public Task Placement_Compact_IsStillThatOfTheWholeWindow() => _library.RunAsync((_, _) =>
-    {
-        var window = new Window { Width = 1300, Height = 800, MinWidth = 1160, MinHeight = 560 };
-        var saved = new Sabtunes.Core.Application.Settings.WindowPlacement(40, 30, 1300, 800, IsMaximized: true);
-        var placement = new MainWindowPlacement(window, saved);
-
-        // As when a file starts the app: small before it was ever shown.
-        placement.Shrink();
-        Assert.Equal(WindowState.Normal, window.WindowState);
-        Assert.Equal(saved, placement.Capture());
-
-        placement.Grow();
-        Assert.Equal(WindowState.Maximized, window.WindowState);
-        Assert.Equal((1160, 1300), (window.MinWidth, window.Width));
-        return Task.CompletedTask;
-    });
-
-    [Theory]
-    [InlineData(-1300, 0, 1500, 880)]
-    [InlineData(0, 0, 1160, 560)]
-    [InlineData(0, 0, 1500, 2000)]
-    [InlineData(100000, 0, 1500, 880)]
-    public Task Shrink_NearAnEdge_IsWhollyOnTheScreen(double left, double top, double width, double height) => wpf.RunAsync(() =>
-    {
-        var window = new Window { MinWidth = 1160, MinHeight = 560 };
-        var placement = new MainWindowPlacement(window, new Sabtunes.Core.Application.Settings.WindowPlacement(left, top, width, height, IsMaximized: false));
-
-        placement.Shrink();
-
-        var screen = new Rect(
-            SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-        Assert.InRange(window.Left, screen.Left, screen.Right - window.Width);
-        Assert.InRange(window.Top, screen.Top, Math.Max(screen.Top, screen.Bottom - window.Height));
-        return Task.CompletedTask;
-    });
-
     private static void AssertInTheMiddle(CoverAndNames song)
     {
         var parts = Enumerable.Range(0, 2).Select(index => (UIElement)VisualTreeHelper.GetChild(song, index)).Select(part =>

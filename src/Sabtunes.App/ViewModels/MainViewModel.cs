@@ -144,16 +144,16 @@ public sealed partial class MainViewModel : ObservableObject
     public void CancelBackgroundWork() => RescanCommand.Cancel();
 
     /// <summary>Saves the window placement, volume and queue for the next start.</summary>
-    /// <param name="placement">Where the window is, or <see langword="null"/> to keep the saved placement.</param>
-    public void SaveSession(WindowPlacement? placement)
+    /// <param name="placements">Where the window is.</param>
+    public void SaveSession(WindowPlacements placements)
     {
         if (IsInitialized)
         {
-            _sessionSaver.Save(placement);
+            _sessionSaver.Save(placements);
         }
         else
         {
-            _sessionSaver.SaveWindow(placement);
+            _sessionSaver.SaveWindow(placements);
         }
     }
 
@@ -243,20 +243,20 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void PreviewAlbum(object? album)
     {
-        var albumKey = album is PlaylistAlbumViewModel shown ? shown.Key : album as string;
-        if (_catalog.Find(albumKey) is not { } tile)
+        var songs = Playlists.View.Albums.FindSongs(album);
+        if (_catalog.Find(songs is [var first, ..] ? first.AlbumKey : album as string) is not { } tile)
         {
             return;
         }
 
         if (Pages.IsAlbumsShown && Albums.Contains(tile))
         {
-            ShowAlbumCommand.Execute(albumKey);
+            ShowAlbumCommand.Execute(tile.Album.Key);
         }
         else
         {
             Pages.NowPlaying.Close();
-            AlbumDetails.OpenCommand.Execute(tile);
+            AlbumDetails.OpenPartCommand.Execute(new AlbumPart(tile, songs.Select(song => song.Path)));
         }
     }
 

@@ -23,6 +23,13 @@ public sealed class ThemeTests
     public void Constructor_BlankName_UsesDefaultName() => Assert.Equal(Theme.DefaultName, new Theme("  ").Name);
 
     [Fact]
+    public void Default_IsBlueThroughout()
+    {
+        Assert.Equal(Theme.Default.GetColor(ThemeKeys.AccentColor), Theme.Default.GetColor(ThemeKeys.SliderFillColor));
+        Assert.Equal(nameof(SoundPictureColors.Blue), Theme.Default.GetValue(ThemeKeys.SoundPictureColors));
+    }
+
+    [Fact]
     public void With_ChangesOneValueAndLeavesTheOriginal()
     {
         var changed = Theme.Default.With(ThemeKeys.GridArtSize, "200");

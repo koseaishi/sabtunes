@@ -42,6 +42,25 @@ public sealed class PanelsGridTests(WpfApplicationFixture wpf) : IDisposable
             AssertInside(window, window.QueueList);
         });
 
+    [Theory]
+    [InlineData("298", "328", "285")]
+    [InlineData("500", "760", "820")]
+    public Task AlbumOpened_SmallestWindow_LeavesTheOtherPanelsAsTheyAre(string playlists, string album, string right) => RunWithWidthsAsync(
+        [playlists, album, right],
+        async (window, viewModel) =>
+        {
+            window.Width = window.MinWidth;
+            window.ShowLibraryPanel();
+            OffScreen.Flush(window);
+            var before = (window.LibraryPanel.ActualWidth, window.RightPanelColumn.ActualWidth);
+
+            viewModel.AlbumDetails.OpenCommand.Execute(viewModel.Albums[0]);
+            await LibraryWindow.WaitUntilAsync(() => viewModel.AlbumDetails.HasAlbum);
+            AssertInside(window, window.QueueList);
+
+            Assert.Equal(before, (window.LibraryPanel.ActualWidth, window.RightPanelColumn.ActualWidth));
+        });
+
     [Fact]
     public Task WindowWithRoom_PanelsHaveTheWidthsTheyWereGiven() => RunWithWidthsAsync(
         ["200", "400", "400"],

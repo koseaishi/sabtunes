@@ -28,9 +28,9 @@ public sealed class ScrollGuide : FrameworkElement
     private const double CurrentFontSize = 15;
     private const double BarGap = 10;
 
-    // How far the background reaches beyond the longest name, fading out.
-    private const double FadeWidth = 48;
-    private const double BackOpacity = 0.9;
+    // The background is as wide as most names. This much of it, on the left, is its soft edge.
+    private const double FadeWidth = 12;
+    private const double BackOpacity = 0.6;
 
     // Fainter than this cannot be seen.
     private const double LeastOpacity = 0.01;
@@ -47,6 +47,9 @@ public sealed class ScrollGuide : FrameworkElement
     // The groups the names belong to.
     private IReadOnlyList<object> _groups = [];
     private double _thumbTop;
+
+    // Null until it is needed, and when the names are written anew.
+    private double? _usualWidth;
 
     private ScrollViewer? _scroller;
     private GuidedScrollBar? _bar;
@@ -100,10 +103,7 @@ public sealed class ScrollGuide : FrameworkElement
 
         var corner = track.TranslatePoint(default, this);
         var right = corner.X - BarGap;
-        var widest = _names.Names.Select(name => TextOf(name.Group, isCurrent: false))
-            .Concat(_names.Headings.Keys.Select(group => TextOf(group, isCurrent: true)))
-            .Max(text => text.Width);
-        DrawBack(drawingContext, right - widest - FadeWidth, corner.X);
+        DrawBack(drawingContext, right - (_usualWidth ??= FindUsualWidth()), corner.X);
 
         foreach (var name in _names.Names)
         {
@@ -127,11 +127,24 @@ public sealed class ScrollGuide : FrameworkElement
         }
     }
 
+    // The middle one of all widths: a single long name, such as "Unknown year" among the years, would widen the background for all.
+    private double FindUsualWidth()
+    {
+        var widths = Enumerable.Range(0, _groups.Count).Select(group => TextOf(group, isCurrent: true).Width).Order().ToList();
+        return widths[widths.Count / 2];
+    }
+
     // Drawn again too: what was drawn last would otherwise stay, over a list it has nothing to do with.
     private void Clear()
     {
         _names.Reset();
         InvalidateVisual();
+    }
+
+    private void ForgetTexts()
+    {
+        _texts.Clear();
+        _usualWidth = null;
     }
 
     private void Advance(TimeSpan elapsed)
@@ -155,7 +168,7 @@ public sealed class ScrollGuide : FrameworkElement
         if (!groups.SequenceEqual(_groups))
         {
             _names.Reset();
-            _texts.Clear();
+            ForgetTexts();
             _groups = groups.ToList();
         }
 
@@ -265,7 +278,7 @@ public sealed class ScrollGuide : FrameworkElement
         if (isLit)
         {
             // The theme, or the screen it is on, may be another one since.
-            _texts.Clear();
+            ForgetTexts();
             Clear();
             _frames.Update();
         }
